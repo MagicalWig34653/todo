@@ -8,6 +8,29 @@ final class ComputeDeviceTests: XCTestCase {
     private static let commit = String(repeating: "a", count: 40)
     private static var limits: [String: Any] { ["cpu": 50, "ram": 50, "disk": 100, "when": "always"] }
 
+    func testStoredDevicePolicyRequiresAnUnrestrictedSelection() {
+        let project = UUID(), other = UUID(), group = UUID()
+        let visible: Set<UUID> = [project, other]
+        let restricted: [SelectionRule?] = [
+            nil,
+            SelectionRule(),
+            SelectionRule(groupIDs: [group]),
+            SelectionRule(mode: SelectionRule.allExcept, excludedProjectIDs: [UUID()]),
+            SelectionRule(mode: SelectionRule.allExcept, excludedGroupIDs: [group]),
+            SelectionRule(mode: "unknown"),
+        ]
+        for rule in restricted {
+            XCTAssertFalse(MCPController.permitsWholeDeviceChanges(rule: rule, visible: visible, reachable: visible),
+                           "A restricted selection stays restricted even when every current project is reachable: \(String(describing: rule))")
+        }
+        XCTAssertFalse(MCPController.permitsWholeDeviceChanges(rule: nil, visible: [], reachable: []))
+        let all = SelectionRule(mode: SelectionRule.allExcept)
+        XCTAssertTrue(MCPController.permitsWholeDeviceChanges(rule: all, visible: visible, reachable: visible))
+        XCTAssertTrue(MCPController.permitsWholeDeviceChanges(rule: all, visible: [], reachable: []))
+        XCTAssertFalse(MCPController.permitsWholeDeviceChanges(rule: all, visible: visible, reachable: [project]),
+                       "The person's other visible projects still require coverage")
+    }
+
     private struct Fixture {
         let f: OAuthFixture
         var test: TestApp { f.test }
@@ -275,8 +298,8 @@ final class ComputeDeviceTests: XCTestCase {
         }
     }
 
-    /// A connection that does not reach every project of the person assigns only its own ones; changes to a device as a whole
-    /// need one that does. Stopping stays open to every administrator connection.
+    /// Project assignment stays within the connection; whole-device changes also require the stored unrestricted rule.
+    /// Stopping stays open to every administrator connection.
     func testARestrictedConnectionOnlyAssignsItsProjects() async throws {
         try await fixture { x in
             let d = try await x.device()
@@ -284,6 +307,10 @@ final class ComputeDeviceTests: XCTestCase {
             let scope = "projects:read tasks:read devices:write"
             let narrow = try await x.f.tokens(scope: scope).access
             let wide = try await x.f.tokens(scope: scope, projects: [x.f.project, x.f.other]).access
+            let grants = try await OAuthGrant.query(on: x.test.app.db).all()
+            let grant = try XCTUnwrap(grants.first { $0.explicitProjects.count == 2 })
+            try await ProjectSelectionResolver(userID: x.f.user.requireID(), db: x.test.app.db)
+                .store(SelectionRule(mode: SelectionRule.allExcept), of: grant.requireID())
             func refused(_ name: String, _ args: [String: Any], _ access: String) async throws -> Bool {
                 let r = try await x.f.rpc("tools/call", ["name": name, "arguments": args], access: access)
                 let result = try XCTUnwrap(r.body?["result"] as? [String: Any], String(describing: r.body))
@@ -317,6 +344,75 @@ final class ComputeDeviceTests: XCTestCase {
                 let no = try await refused(name, args, wide)
                 XCTAssertFalse(no, "\(name) \(args)")
             }
+        }
+    }
+
+    func testExplicitCurrentProjectsKeepDeviceChangesRestrictedForFutureProjects() async throws {
+        try await fixture { x in
+            let d = try await x.device(projects: choice(x.projectID))
+            _ = try await x.beat(d.token)
+            let access = try await x.f.tokens(scope: "projects:read tasks:read devices:write",
+                                              projects: [x.f.project, x.f.other]).access
+            func tool(_ name: String, _ args: [String: Any], denied: Bool,
+                      reason: String? = nil, file: StaticString = #filePath, line: UInt = #line) async throws {
+                let reply = try await x.f.rpc("tools/call", ["name": name, "arguments": args], access: access)
+                let result = try XCTUnwrap(reply.body?["result"] as? [String: Any], file: file, line: line)
+                XCTAssertEqual(result["isError"] as? Bool, denied, name, file: file, line: line)
+                if let reason {
+                    let text = (result["content"] as? [[String: Any]])?.first?["text"] as? String
+                    XCTAssertEqual(text, reason, name, file: file, line: line)
+                }
+            }
+            let changes: [(String, [String: Any])] = [
+                ("add_compute_device", ["limits": Self.limits]),
+                ("set_compute_device_projects", ["deviceID": d.id, "newTests": true]),
+                ("set_compute_device_projects", ["deviceID": d.id, "newBuilds": true]),
+                ("set_compute_device_projects", ["deviceID": d.id, "newTests": false, "projects": choice(x.f.other.id!.uuidString)]),
+                ("update_compute_device", ["deviceID": d.id, "name": "Changed"]),
+                ("update_compute_device", ["deviceID": d.id, "limits": ["cpu": 30, "ram": 30, "disk": 50, "when": "night"]]),
+                ("update_compute_device", ["deviceID": d.id, "paused": false]),
+                ("update_compute_device", ["deviceID": d.id, "paused": true, "name": "Changed"]),
+                ("remove_compute_device", ["deviceID": d.id, "running": "revoke"]),
+            ]
+            func snapshot() async throws -> Data {
+                let detail = try await x.call(.GET, "/v1/devices/\(d.id)")
+                return try JSONSerialization.data(withJSONObject: detail, options: [.sortedKeys])
+            }
+            let before = try await snapshot()
+            for (name, args) in changes {
+                try await tool(name, args, denied: true, reason: "connection_restricted")
+            }
+            let after = try await snapshot()
+            XCTAssertEqual(after, before, "Rejected whole-device changes preserve settings and project allocation")
+            let count = try await ComputeDevice.query(on: x.test.app.db).count()
+            XCTAssertEqual(count, 1)
+
+            let later = Project(ownerID: x.f.user.id!, parentID: nil, name: "Created later")
+            try await later.save(on: x.test.app.db)
+            let laterID = try later.requireID().uuidString
+            let detail = try await x.call(.GET, "/v1/devices/\(d.id)")
+            XCTAssertEqual(detail["newTests"] as? Bool, false)
+            XCTAssertEqual(detail["newBuilds"] as? Bool, false)
+            let projects = try XCTUnwrap(detail["projects"] as? [[String: Any]])
+            let laterChoice = try XCTUnwrap(projects.first { $0["projectID"] as? String == laterID })
+            XCTAssertEqual(laterChoice["tests"] as? Bool, false)
+            XCTAssertEqual(laterChoice["builds"] as? Bool, false)
+            let ownChoice = try XCTUnwrap(projects.first { $0["projectID"] as? String == x.projectID })
+            XCTAssertEqual(ownChoice["tests"] as? Bool, true)
+            for (name, args) in changes {
+                try await tool(name, args, denied: true, reason: "connection_restricted")
+            }
+            let unchanged = try await x.call(.GET, "/v1/devices/\(d.id)")
+            XCTAssertEqual(try JSONSerialization.data(withJSONObject: unchanged, options: [.sortedKeys]),
+                           try JSONSerialization.data(withJSONObject: detail, options: [.sortedKeys]))
+            try await tool("set_compute_device_projects", ["deviceID": d.id, "projects": choice(laterID)], denied: true)
+            try await tool("queue_compute_job", ["projectID": laterID, "recipe": "python-unittest"], denied: true)
+            let stillUnchanged = try await snapshot()
+            XCTAssertEqual(stillUnchanged, try JSONSerialization.data(withJSONObject: detail, options: [.sortedKeys]))
+            try await tool("set_compute_device_projects", ["deviceID": d.id, "projects": choice(x.f.other.id!.uuidString)], denied: false)
+            try await tool("queue_compute_job", ["projectID": x.projectID, "recipe": "python-unittest"], denied: false)
+            try await tool("update_compute_device", ["deviceID": d.id, "paused": true], denied: false)
+            try await tool("stop_compute_devices", [:], denied: false)
         }
     }
 
