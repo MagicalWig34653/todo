@@ -6,7 +6,7 @@
 	import { DecisionHolds, HOLD_MS, keyAction, orderStack, yesNo, type DecisionItem, type DecisionStackPage, type StackRef } from '#lib/decisionStack.js';
 	import { describeError } from '#lib/errors.js';
 	import { t } from '#lib/i18n/index.js';
-	import { instant } from '#lib/instant.svelte.js';
+	import { instant, isUnanswered } from '#lib/instant.svelte.js';
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
 	import { attempt, notice, refusedAnswer } from '#lib/notice.svelte.js';
 	import { settle, settleKey } from '#lib/settle.svelte.js';
@@ -212,10 +212,11 @@
 						},
 						refresh: [reload],
 						text: typed ? { key: unsentKey(id, typed), value: text } : undefined,
-						// A refused answer is named with its question (card 2ECC9F8C).
+						// A refused answer is named with its question (card 2ECC9F8C); a lost one the component calls unclear.
 						onrefused:
 							target.kind === 'question'
 								? (e) => {
+										if (isUnanswered(e)) return false;
 										notice.text = refusedAnswer(target.title, label, describeError(e));
 										notice.conflict = e instanceof ApiError && e.isConflict;
 									}

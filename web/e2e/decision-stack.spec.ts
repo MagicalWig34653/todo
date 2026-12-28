@@ -342,3 +342,19 @@ test('a refused own answer comes back with its text, also after a reload', async
 	await card().getByTestId('decision-send').click();
 	await expect.poll(async () => (await state('refused')).answer, { timeout: 15_000 }).toBe('Schön, dass du da warst');
 });
+
+test('a lost answer is not called "not saved"', async () => {
+	await ask('lost', shop.id, 'Aushang', 'Welche Überschrift soll der Aushang bekommen?');
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/for-you');
+	await expect(title()).toContainText('Aushang');
+	await page.route('**/v1/questions/*/answer', (route) => route.abort('connectionfailed'));
+	await card().getByTestId('decision-field').fill('Sommerfest');
+	await card().getByTestId('decision-send').click();
+	await expect(page.getByText('Unklar, ob').first()).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByText('wurde nicht gespeichert')).toHaveCount(0);
+	await expect(card().getByTestId('decision-field')).toHaveValue('Sommerfest');
+	await page.unroute('**/v1/questions/*/answer');
+	await card().getByTestId('decision-send').click();
+	await expect.poll(async () => (await state('lost')).answer, { timeout: 15_000 }).toBe('Sommerfest');
+});
