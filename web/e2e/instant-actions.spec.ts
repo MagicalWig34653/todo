@@ -807,3 +807,41 @@ test('criterion, subtask and milestone whose answer is lost are there once, with
 	await expect(page.getByTestId('milestone').filter({ hasText: 'Probe am Freitag' })).toHaveCount(1);
 	await expect(page.getByLabel('Neuer Meilenstein')).toHaveValue('');
 });
+
+type Listed = Card & { labels?: string[]; planning?: { dueAt?: string | null; priority?: number } };
+const listed = async (title: string) => (await api<Listed[]>('get', `/v1/tasks?projectID=${ids.project}&includeLabels=true`)).filter((x) => x.title === title);
+
+test('a quick-add line with date, priority and label keeps them when the answer is lost', async () => {
+	const c = await api<Card>('post', '/v1/tasks', { projectID: ids.project, title: 'Deko planen', columnID: ids.todo });
+	await open('list', c);
+	const field = page.getByLabel('Aufgabe hinzufügen in Offen');
+	const complete = async (title: string) => {
+		const [made, ...more] = await listed(title);
+		expect(more).toEqual([]);
+		expect(made.planning?.dueAt).toBeTruthy();
+		expect(made.planning?.priority).toBeGreaterThan(0);
+		expect(made.labels).toEqual(['Einkauf']);
+	};
+	const restore = await loseAnswers(/\/v1\/tasks(\?|$)/, false);
+	await field.fill('Girlanden kaufen morgen p1 @Einkauf');
+	await field.press('Enter');
+	await calm();
+	await restore();
+	await complete('Girlanden kaufen');
+	await expect(page.getByTestId('notice')).toHaveCount(0);
+	await expect(field).toHaveValue('');
+
+	// The date does not get through either: said, the text stays, and sending it again completes the one card.
+	const planning = /\/v1\/planning\/tasks\//;
+	await page.route(planning, (route) => route.abort());
+	await field.fill('Ballons kaufen morgen p1 @Einkauf');
+	await field.press('Enter');
+	await expect(page.getByTestId('notice')).toContainText('„Ballons kaufen morgen p1 @Einkauf“ ist angelegt, aber', { timeout: 15_000 });
+	await expect(field).toHaveValue('Ballons kaufen morgen p1 @Einkauf');
+	await shot('angaben-fehlen');
+	await page.unroute(planning);
+	await field.press('Enter');
+	await calm();
+	await expect(field).toHaveValue('');
+	await complete('Ballons kaufen');
+});

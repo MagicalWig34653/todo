@@ -53,6 +53,16 @@ export async function createQuickTask(api: CreateApi, parsed: QuickAddParse, ctx
 	if (!title) throw new Error('empty_title');
 
 	const task = await api.createTask(project.id, title, columnID ? { columnID } : {});
+	return { task, projectID: project.id, ...(await completeQuickTask(api, task, parsed, ctx)) };
+}
+
+/** The steps after the task itself; each one can be repeated on a card that already has it. */
+export async function completeQuickTask(
+	api: Omit<CreateApi, 'createTask' | 'projectBoard'>,
+	task: Pick<Task, 'id' | 'projectID'>,
+	parsed: QuickAddParse,
+	ctx: Pick<QuickAddContext, 'labels' | 'parent' | 'asFeature'>
+): Promise<Pick<QuickAddOutcome, 'failed' | 'newLabels'>> {
 	const failed: QuickAddOutcome['failed'] = [];
 	const newLabels: Label[] = [];
 
@@ -86,7 +96,7 @@ export async function createQuickTask(api: CreateApi, parsed: QuickAddParse, ctx
 		}
 	}
 	const structure: { parentTaskID?: string; kind?: string } = {};
-	if (ctx.parent && ctx.parent.projectID === project.id) structure.parentTaskID = ctx.parent.id;
+	if (ctx.parent && ctx.parent.projectID === task.projectID) structure.parentTaskID = ctx.parent.id;
 	if (ctx.asFeature) structure.kind = 'feature';
 	if (Object.keys(structure).length) {
 		try {
@@ -95,5 +105,5 @@ export async function createQuickTask(api: CreateApi, parsed: QuickAddParse, ctx
 			failed.push('structure');
 		}
 	}
-	return { task, failed, projectID: project.id, newLabels };
+	return { failed, newLabels };
 }

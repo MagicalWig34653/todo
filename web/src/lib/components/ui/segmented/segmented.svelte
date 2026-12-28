@@ -166,12 +166,12 @@
 				<DotGlyph name={option.glyph} />
 			{:else if loading && option.value === value}
 				<!-- Same three dots as a loading key: visible even when nothing may move. -->
-				<span class="opacity-0" data-label>{option.label}</span>
+				<span class="opacity-0" data-label><span class="reserve" data-text={option.label}>{option.label}</span></span>
 				<span class="absolute inset-0 flex items-center justify-center gap-1" aria-hidden="true">
 					{#each { length: 3 }, i (i)}<i class="busy-dot size-1.5 rounded-full bg-current" style:--i={i}></i>{/each}
 				</span>
 			{:else}
-				<span class="inline-block" data-label>{option.label}{@render extra?.(option.value)}</span>
+				<span class="inline-block" data-label><span class="reserve" data-text={option.label}>{option.label}</span>{@render extra?.(option.value)}</span>
 			{/if}
 		</button>
 		{/if}
@@ -199,6 +199,19 @@
 			width: calc((100% - 10px) / 2);
 			transform: translate(calc(var(--column) * 100%), calc(var(--row) * (100% + 3px)));
 		}
+	}
+	/* The chosen label is bold: every label keeps room for its bold width, so the control never changes size with the choice. */
+	.reserve {
+		display: inline-flex;
+		flex-direction: column;
+		align-items: center;
+	}
+	.reserve::after {
+		content: attr(data-text);
+		height: 0;
+		overflow: hidden;
+		visibility: hidden;
+		font-weight: 600;
 	}
 	.sign {
 		color: var(--text-3);
