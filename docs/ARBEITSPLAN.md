@@ -2,7 +2,7 @@
 
 ## Checkpoint 28.12.2026 – Geräte-Härtung (Karte `6C6FC1E0`, PR #419)
 
-- Gerätevertrag und Prüfungen sind integriert. Nächster Schritt: MCP-Rechte abschließen und den vollständigen Ablauf vom Einbinden bis zur entfernten Installation mit dem echten Geräteprogramm nachweisen. Danach folgt die Nachprüfung vor dem Zusammenführen. Kein Deploy. Stand in [STATUS](STATUS.md).
+- Gerätevertrag und MCP-Rechte sind integriert und auf SQLite geprüft. Nächster Schritt: MariaDB, CI und den vollständigen Ablauf vom Einbinden bis zum Entfernen mit dem echten Geräteprogramm prüfen. Danach folgt die Nachprüfung vor dem Zusammenführen. Kein Deploy. Stand in [STATUS](STATUS.md).
 
 ## Checkpoint 27.12.2026 – iPhone-Vorladesignal für Fragen und Reviews (`48E56CE8`, f-de4f7d27)
 

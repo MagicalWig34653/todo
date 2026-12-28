@@ -3,9 +3,10 @@ version: 1.0.0
 
 auth: |
   Administrator accounts only. REST: web session. MCP: scope devices:write, limited to the projects of the grant.
-  A connection is "restricted" when it does not reach every project the administrator sees. It may list, read, assign its
-  own projects, queue jobs for them, pause one device (`paused: true` alone) and use the emergency stop. Adding and removing
-  devices, names, limits, resume and the default for new projects need an unrestricted connection (403 connection_restricted).
+  An unrestricted connection includes all owned projects without exclusions and reaches every project the administrator sees.
+  A restricted connection may list, read, assign projects within its selection, queue jobs for them, pause one device
+  (`paused: true` alone) and use the emergency stop. Adding and removing devices, names, limits, resume and the default
+  for new projects need an unrestricted connection (403 connection_restricted).
   Run tokens of a runner never get devices:* scopes.
 
 rules:

@@ -173,7 +173,8 @@
 
 ## 27.12.2026: Härtung der Geräte (Karte `6C6FC1E0`, f-781edb60)
 
-- Eine MCP-Verbindung, die nicht alle Projekte der Person erreicht, darf lesen, ihre Projekte zuteilen, dafür Aufträge einreihen, ein Gerät anhalten und den Not-Aus auslösen. Hinzufügen, Entfernen, Weiter, Name, Grenzen und die Voreinstellung für neue Projekte brauchen eine unbeschränkte Verbindung. Grund: Diese Schritte wirken auf alle Projekte; Anhalten ist die sichere Richtung.
+- Eine projektbeschränkte MCP-Verbindung darf lesen, ihre Projekte zuteilen, dafür Aufträge einreihen, ein Gerät anhalten und den Not-Aus auslösen. Hinzufügen, Entfernen, Weiter, Name, Grenzen und die Voreinstellung für neue Projekte verlangen eine unbeschränkte Verbindung. Grund: Diese Schritte wirken auf alle Projekte; Anhalten ist die sichere Richtung.
+- Präzisiert am 28.12.2026: Für die Geräteverwaltung umfasst eine unbeschränkte Verbindung alle eigenen Projekte ohne Ausschlüsse und erreicht alle sichtbaren Projekte. Eine einzeln gewählte Projektliste bleibt auf ihre Auswahl beschränkt. So gilt die erteilte Projektfreigabe auch dann weiter, wenn Projekte hinzukommen.
 - Der Einmalcode steht nicht im Befehl; das Gerät fragt ihn unsichtbar ab (als Argument weiter möglich, für unbeaufsichtigtes Einrichten). Grund: nichts Geheimes in Befehlszeile und Verlauf.
 - Ohne bestätigte Verbindung endet laufende Arbeit nach 5 Minuten; Anhalten zeigt „angefordert“, „bestätigt“, „nicht erreichbar“. Grund: Ein Stopp, den das Gerät nicht hört, darf nicht wie ausgeführt aussehen.
 - Der Einbinde-Dialog sagt, wer bestimmt, welcher Code läuft. Die vom Server unabhängige Prüfung des Installationspakets ist Bedingung vor dem ersten Gerät einer fremden Person (offen).
