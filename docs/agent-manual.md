@@ -1,4 +1,4 @@
-<!-- manual-version: 1.115.0 -->
+<!-- manual-version: 1.116.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -469,7 +469,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `get_project_prefs` | projects:read | Your display settings for a project plus the revision. |
 | `update_project_prefs` | projects:write | Change your display settings for a project (pass the revision). |
 | `get_settings` | account:read | Your appearance settings and start-page widget layout plus the revision. |
-| `update_settings` | account:write | Change your appearance settings or the start-page widget layout `dashboardWidgets` (pass the revision). |
+| `update_settings` | account:write | Change your appearance settings, the start-page widget layout `dashboardWidgets` or what the desktop device rail shows (`railGauge`: day, agents, load); pass the revision. |
 | `get_notification_prefs` | account:read | Your push notification preferences. |
 | `update_notification_prefs` | account:write | Change your push notification preferences. |
 | `get_profile_picture` | account:read | A profile picture as image content plus `{userID, version}`; your own without `userID`, another person only when you share a project granted to this connection. |
@@ -500,6 +500,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboarding and keeping Todolino current").
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
+
+**Changed in 1.116.0:** choosable gauge of the desktop device rail (card A7041CE6, `contracts/identity.yaml`), additive, no new tool or scope. `get_settings` answers `rail.gauge` (`day`, `agents`, `load`); `update_settings {railGauge}` changes it.
 
 **Changed in 1.115.0:** real working time in the timeline (card 7DEEAC43, `planning-ext.yaml` 1.6.0), additive, no new tool, parameter or scope. `get_timeline` rows of finished and running cards carry `workStart` (first claim) and `workEnd` (last status change of a `done` or `in_review` card; omitted while `in_progress`, a running card reaches today), computed from the card's history, so old cards without any date are rows too. A card set to `in_progress` by hand and never claimed runs since that status change. Open cards (also released ones) and finished cards nobody claimed get no work bar. `start`/`end` still mean the plan. `unscheduledCount` no longer counts cards that have a work bar. To give your own work a real bar: `claim_task` before you start.
 

@@ -13,6 +13,7 @@
 		loading = false,
 		title,
 		pressed,
+		checked,
 		state
 	}: {
 		onclick: () => void;
@@ -28,6 +29,8 @@
 		title?: string;
 		/** A choice of a group (status): named as pressed for screen readers and marked with a check, not only by colour. */
 		pressed?: boolean;
+		/** A choice in a menu (`role="menuitemradio"`); the menu moves the focus with the arrow keys. */
+		checked?: boolean;
 	} = $props();
 </script>
 
@@ -38,6 +41,9 @@
 	data-state={state}
 	{title}
 	aria-pressed={pressed}
+	role={checked === undefined ? undefined : 'menuitemradio'}
+	aria-checked={checked}
+	tabindex={checked === undefined ? undefined : -1}
 	data-testid={testid}
 	class={cn(
 		'tactile-flat flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-accent data-[state=hover]:bg-accent disabled:opacity-50',
@@ -48,5 +54,5 @@
 >
 	{@render children()}
 	{#if loading}<i class="busy-dot ml-auto size-1.5 rounded-full bg-current" aria-hidden="true"></i>{/if}
-	{#if pressed}<Check class="text-foreground ml-auto size-4" aria-hidden="true" />{/if}
+	{#if pressed || checked}<Check class="text-foreground ml-auto size-4" aria-hidden="true" />{/if}
 </button>

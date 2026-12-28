@@ -65,6 +65,19 @@ describe('theme store', () => {
 	});
 
 
+	it('takes the gauge of the device rail from the account and sends it only when it was chosen here', async () => {
+		const { theme, dom } = await load({ ...server('dark', 'orange', 'off'), rail: { gauge: 'agents' } });
+		await theme.reconcile('u1');
+		expect(theme.gauge).toBe('agents');
+		expect(dom.store.get('todo.railGauge')).toBe('agents');
+		theme.setMode('light');
+		await theme.flush();
+		expect(calls.filter((c) => c.method === 'PUT').at(-1)!.body).not.toHaveProperty('rail');
+		theme.setGauge('load');
+		await theme.flush();
+		await vi.waitFor(() => expect(calls.filter((c) => c.method === 'PUT').at(-1)!.body).toMatchObject({ rail: { gauge: 'load' } }));
+	});
+
 	it('offers cream as a light design of its own', async () => {
 		const { theme, dom } = await load(server('cream', 'blue', 'subtle'));
 		await theme.reconcile('u1');
