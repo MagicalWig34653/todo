@@ -13,6 +13,8 @@
 				default: 'tactile bg-[var(--primary-bottom)] bg-[linear-gradient(180deg,var(--primary-top),var(--primary-bottom))] text-[var(--primary-text)] [--rim-color:var(--primary-rim)]',
 				outline: neutral,
 				secondary: neutral,
+				/* The orange of the talk key, for answering in one's own words. Dark writing: white is too weak on this orange. */
+				talk: 'tactile bg-[var(--talk-bottom)] bg-[linear-gradient(180deg,var(--talk-top),var(--talk-bottom))] text-(--signal-ink) [--rim-color:var(--talk-rim)]',
 				destructive: `${neutral} text-destructive`,
 				ghost: 'tactile-flat hover:bg-accent hover:text-foreground data-[state=hover]:bg-accent aria-expanded:bg-accent aria-expanded:text-foreground',
 				link: 'tactile-flat text-primary underline-offset-4 hover:underline'

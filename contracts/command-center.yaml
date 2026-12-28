@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino – Steuerzentrale, Agentenhandbuch, Fragen, Reviews, Fortschritt, Build-Screenshots
-  version: 1.22.0
+  version: 1.23.0
   description: 'Seit 1.13.0 (ADR 0046) trägt card.task zusätzlich createdVia (app|web|mcp) und bei mcp createdViaName; fehlt bei Altdaten.
 
     ADR 0014. Alle Pfade außer /v1/manual verlangen Sitzung oder Bearer. Unsichtbare/fremde Objekte: 404, zu geringe Rolle: 403,
@@ -193,13 +193,13 @@ paths:
       responses: {'200': {description: 'QuestionDTO[]'}}
     post:
       operationId: askQuestion
-      summary: '{prompt, options?, blocking?, agentName?, idempotencyKey?, assigneeID?, alarm?}; seit 1.22.0 tragen QuestionDTO und die Fragen der Uebersicht alarm (Sicherheitsalarm, Karte 6B3F41C9)'
+      summary: '{prompt, options?, blocking?, agentName?, idempotencyKey?, assigneeID?, alarm?, harmless?, recommendation?}; seit 1.23.0 (Karte 8D7100AF) harmless (nur dann Wischen, contracts/decision-stack.yaml) und recommendation (eine der options, sonst 422 invalid_recommendation); seit 1.22.0 tragen QuestionDTO und die Fragen der Uebersicht alarm (Sicherheitsalarm, Karte 6B3F41C9)'
       responses: {'201': {description: QuestionDTO}}
   /v1/tasks/{id}/review:
     post:
       operationId: requestReview
-      summary: '{summary, assigneeID? (= reviewerID), agentName?, variants?, attachmentIDs?}; Status in_review'
-      description: 'variants: 2 bis 4 Einträge {id, label, description?, attachmentID?} (siehe 1.8.0). Erneutes Anfordern durch denselben Anfragenden ersetzt Zusammenfassung, Varianten und attachmentIDs. attachmentIDs: 1 bis 20 fertige Anhänge derselben Aufgabe (siehe 1.15.0).'
+      summary: '{summary, assigneeID? (= reviewerID), agentName?, variants?, attachmentIDs?, harmless?}; Status in_review'
+      description: 'variants: 2 bis 4 Einträge {id, label, description?, attachmentID?} (siehe 1.8.0). Erneutes Anfordern durch denselben Anfragenden ersetzt Zusammenfassung, Varianten und attachmentIDs. attachmentIDs: 1 bis 20 fertige Anhänge derselben Aufgabe (siehe 1.15.0). harmless (1.23.0): Annehmen kann nichts anrichten, dann darf gewischt werden; erneutes Anfordern muss es erneut sagen.'
       responses: {'200': {description: 'ReviewDTO (variants nur mit Varianten)'}, '409': {description: review_already_pending}, '422': {description: 'invalid_variants, invalid_variant_attachment, invalid_review_attachments'}}
   /v1/tasks/{id}/review/decision:
     post:

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { chooseMode } from './support/project';
+import { bringUp, SENT } from './support/stack';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/question-overflow.spec.ts --project=chromium
@@ -78,7 +79,7 @@ for (const width of [320, 390]) {
 			await page.emulateMedia({ colorScheme: scheme });
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto('/for-you');
-			const card = page.getByTestId('needs-card').filter({ hasText: 'Frage Fuer dich' });
+			const card = page.getByTestId('decision-card').filter({ hasText: 'Frage Fuer dich' });
 			await expect(card).toBeVisible();
 			await shot(`for-you-${width}-${scheme}`);
 			await expectContained(card);
@@ -96,7 +97,7 @@ test('For you: 200% font size keeps options inside the card', async () => {
 	await page.setViewportSize({ width: 320, height: 900 });
 	await page.goto('/for-you');
 	await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-	const card = page.getByTestId('needs-card').filter({ hasText: 'Frage Fuer dich' });
+	const card = page.getByTestId('decision-card').filter({ hasText: 'Frage Fuer dich' });
 	await expect(card).toBeVisible();
 	await expectContained(card);
 	await shot('for-you-320-200pct');
@@ -114,12 +115,12 @@ test('Overview card and task detail: long options wrap (320px, 200%)', async () 
 	await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
 	// Known and older than these views: the toolbar, the view tabs and the header of a project are wider than 320 px at 200 % text.
 	// This test is about the options, so only the question and the card are measured here.
-	await page.getByRole('tab', { name: /Offene Fragen/ }).click();
-	await expect(page.getByTestId('question').first()).toBeVisible();
-	for (const question of await page.getByTestId('question').all()) await expectContained(question, { page: false });
+	await page.getByTestId('cc-section-decide').click();
+	// The stack of this project holds its own question only.
+	await expectContained(await bringUp(page, { hasText: 'Frage Ueberblick' }), { page: false });
 	await shot('overview-320-200pct');
 
-	// Board card (question inline) and its detail dialog.
+	// Board card (says that a question waits) and its detail dialog.
 	await page.getByRole('tab', { name: 'Board' }).click();
 	const ocCard = page.getByTestId('oc-card').filter({ hasText: 'Ueberblick' }).first();
 	await expect(ocCard).toBeVisible();
@@ -134,8 +135,8 @@ test('Overview card and task detail: long options wrap (320px, 200%)', async () 
 test('answering with a long option sends it', async () => {
 	await page.setViewportSize({ width: 390, height: 900 });
 	await page.goto('/for-you');
-	const card = page.getByTestId('needs-card').filter({ hasText: 'Frage Fuer dich' });
+	const card = await bringUp(page, { hasText: 'Frage Fuer dich' });
 	await card.getByRole('button', { name: /^Sehr ausfuehrliche/ }).click();
 	await expect(card).toHaveCount(0);
-	await expect(page.getByTestId('post-card').filter({ hasText: 'Frage beantwortet' }).first()).toBeVisible();
+	await expect(page.getByTestId('post-card').filter({ hasText: 'Frage beantwortet' }).first()).toBeVisible(SENT);
 });

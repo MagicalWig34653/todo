@@ -2,10 +2,40 @@
 
 ## 28.12.2026: Geräte-Härtung und Vertragsabgleich (Karte `6C6FC1E0`, PR #419)
 
-- Arbeitszweig `brain/devices-security-6c6fc1e0` auf dem Stand von PR #419 (`010b7343c`) mit `main` (`a7d9b7534`). Gerätevertrag und Test in `2a8d68272`: `diskUsedBytes` beginnt bei null, wie im Server. Keine Migration und kein Deploy.
+- Arbeitszweig `brain/devices-security-6c6fc1e0` auf dem Stand von PR #419 (`010b7343c`) mit dem aktuellen `main` (`b28eeb684`). Gerätevertrag und Test in `2a8d68272`: `diskUsedBytes` beginnt bei null, wie im Server. Keine Migration und kein Deploy.
 - `DeviceNodeContractTests`: zuerst 1 erwarteter Schemafehler, danach 2/2 SQLite-Tests bestanden. Alle vier Zeitfenster laufen vom erzeugten Befehl über den Geräteparser und das Lebenszeichen bis zum gespeicherten Bericht. Das Geräteprogramm bestand 50/50 Unit-Tests, der Vertragstest verwendet simulierte Systemaufrufe.
 - MCP-Rechte in `3b0cfe4d1`: Geräteweite Änderungen verlangen die unbeschränkte Projektauswahl; Anhalten und Not-Aus bleiben Administratoren mit Geräte-Scope zugänglich. `ComputeDeviceTests`: 18/18 SQLite-Tests bestanden, einschließlich einer vollständigen Einzelauswahl und eines später angelegten Projekts.
+- Auf `cf05c3f8a` waren 18 CI-Checks grün. Der erste Lauf auf Debian bestätigte die Einrichtung, den lokalen Stopp nach 299 s ohne Verbindung und die Entfernung aller 13 Teile. Für die Schlussprüfung wird der Lauf am neuen Commit wiederholt. Der kalte MariaDB-Testbau erreichte das Speicherlimit.
 - Nächster Schritt: MariaDB und CI prüfen und den Geräteablauf an einer isolierten Linux-Testinstanz mit Bildern belegen. Die unabhängige Paketprüfung bleibt Voraussetzung für das erste fremde Gerät.
+
+## 28.12.2026: Entscheidungsstapel auf dem Baustein „sofortige Wirkung“ (`8D7100AF`, f-5b3e9306; PR #424, kein Merge, kein Deploy)
+
+- `main` (`133f29cc9`) eingemischt; Handbuch jetzt 1.117.0 (1.116.0 gehört `main`).
+- Der Stapel sendet über `web/src/lib/instant.svelte.ts`; abgelehnter Antworttext bleibt auch nach dem Neuladen im Feld.
+- Belege: `decision-stack.spec.ts` 12 grün, `check` 0 Fehler, vitest grün; eine verlorene Antwort heißt „Unklar, ob …“, nicht „nicht gespeichert“; Bilder `abgelehnt-*.png`.
+
+## 27.12.2026: Entscheidungsstapel, zweite Runde (Karte `8D7100AF`, f-5b3e9306; Branch `brain/decision-stack-8d7100af`, PR #424, kein Merge, kein Deploy)
+
+- `main` eingemischt; Handbuch 1.117.0, `oauth-mcp` 1.53.0.
+- Wischen nur noch mit `harmless: true` des fragenden Agents, sonst nur Antippen; Empfehlung nur, wenn genannt; Lösch-, Rollen- und Zugriffsanfragen auch im Projekt-Stapel und per MCP.
+- Oberfläche nach dem Entwurf: Bild, Tasten, „Rückgängig“/„Antworten“, „Danach“, „Gerade entschieden“; Wischen mit dem Finger auch auf Text und Bild; am Handy erste Karte ohne Scrollen; Board-Karten entscheiden nichts mehr; Bild öffnet den vorhandenen Anhang-Betrachter.
+- Offen für Lino: Sammelfreigabe in der Web-App ist weg (REST und MCP bleiben).
+- Nach der Abnahme behoben: ein „Rückgängig“, neutraler Sperrsatz, Tasten am Rechner ohne Scrollen, verständliches „Danach“, Meldung am Handy oben. CI fährt die geänderten Browser-Specs gegen den Server des Branches (`web-e2e-branch`).
+- Unveränderte Specs rund um „Für dich“ und Überblick lokal nachgefahren (`timeline` einmal mit gesperrter SQLite-Datei, `overview-filter` einmal wackelig, dann grün).
+- Entscheidungen: `docs/ENTSCHEIDUNGEN.md`; Bilder: `docs/screenshots/decision-stack/`.
+
+## 26.12.2026: Entscheidungsstapel in Server und PWA (Karte `8D7100AF`, f-58d62e49; Branch `brain/decision-stack-8d7100af`, kein Deploy)
+
+- Server: `GET /v1/decision-stack` und MCP `get_decision_stack` (Handbuch 1.117.0); Vertrag `contracts/decision-stack.yaml`, auch für die iPhone-App.
+- PWA: ein Stapel in „Für dich“ (alles) und im Projekt-Überblick unter „Entscheiden“ (nur das Projekt); Regeln in `docs/ENTSCHEIDUNGEN.md` und `docs/GESTALTUNG.md` (`swipe-deck`).
+- Weggefallen: die alten Listen samt Sammelfreigabe in der Web-App (REST und MCP bleiben) – Frage an Lino.
+- Tests: `DecisionStackTests`, `web/tests/decisionStack.test.ts`, `web/e2e/decision-stack.spec.ts`.
+- Stand 26.12. 23:55 UTC: `npm run check` 0 Fehler, vitest 2703 grün, Swift-Auswahl (Stapel, Feed, Zuweisung, MCP-Lauftoken, Verträge, Handbuch) grün.
+- Browser-Tests (Chromium, SQLite, lokal auf der VM): `decision-stack` 7 von 7 grün; die angepassten Dateien grün, ein Teil davon nur vor den letzten Stapel-Korrekturen gelaufen.
+- Rot, auf main (`2ac9e797`) ebenso: `card-detail` (Label-Auswahl doppelt), `speed` („Start“ beim ersten Aufruf), `nav-denksekunde` (wackelt); die Tests danach in diesen Dateien liefen nicht.
+- Stand 27.12. 07:35 UTC: Zustände leer, Laden, Fehler, nur Lesen (`decision-stack-states.spec.ts`, 4 grün) und `decision-stack.spec.ts` 7 grün; behoben: Laden und Fehler waren in „Für dich“ unsichtbar.
+- Bilder und Soll/Ist: `docs/screenshots/decision-stack/` (`INVENTAR.md`). Der Abnahmebericht f-58d62e49 lag nur auf dem Mac und ist nicht abgearbeitet.
+- Offen: Push/PR/CI (vom Mac), Vergleich mit dem Entwurf (auf der VM nicht lesbar), Vergleichsbilder des Katalogs im festen Image neu erzeugen, Bilder an die Karte hängen.
 
 ## 27.12.2026: iPhone-Vorladesignal für Fragen und Reviews (`48E56CE8`, f-de4f7d27)
 

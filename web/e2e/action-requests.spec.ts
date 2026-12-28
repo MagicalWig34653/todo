@@ -1,3 +1,4 @@
+import { bringUpExtra } from './support/stack';
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, test, type Page } from './support/systemprotokolle';
 
@@ -74,8 +75,7 @@ test('agent asks to delete projects; the card confirms one (name typed) and reje
 	expect(JSON.parse(second.text).error).toBe('confirmation_required');
 
 	await page.goto('/for-you');
-	const card = page.getByTestId('confirm-card').filter({ hasText: 'Löschprojekt' });
-	await expect(card).toBeVisible();
+	const card = await bringUpExtra(page, 'confirm-card', { hasText: 'Löschprojekt' });
 	await expect(card.getByTestId('confirm-summary')).toContainText('mit 1 Aufgabe');
 	await expect(card).toContainText('Test-Agent');
 
@@ -94,7 +94,8 @@ test('agent asks to delete projects; the card confirms one (name typed) and reje
 	expect(JSON.parse(got.text).state).toBe('executed');
 
 	// Rejecting changes nothing.
-	const other = page.getByTestId('confirm-card').filter({ hasText: 'Behaltprojekt' });
+	await page.getByTestId('decision-done').click();
+	const other = await bringUpExtra(page, 'confirm-card', { hasText: 'Behaltprojekt' });
 	await other.getByRole('button', { name: 'Ablehnen', exact: true }).click();
 	await expect(other.getByTestId('confirm-outcome')).toContainText('Abgelehnt');
 	expect(await projectNames()).toContain('Behaltprojekt');

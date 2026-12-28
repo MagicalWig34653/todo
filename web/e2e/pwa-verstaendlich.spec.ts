@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { bringUp, SENT } from './support/stack';
 
 // Card 5F92BD16: the question card on "Für dich" and the login page say in plain words what to do. Needs a fresh backend
 // database (bootstrap happens here): scripts/web-check.sh pwa-verstaendlich
@@ -66,17 +67,15 @@ test('"Für dich" on the phone: plain words and answer buttons across the card',
 	await page.setViewportSize(PHONE);
 	await page.goto('/for-you');
 	await expect(page.getByTestId('tab-attention')).toHaveAttribute('data-count', '1');
-	await expect(page.getByTestId('for-you').getByRole('button', { name: 'Nur an mich' })).toHaveText('Nur an mich');
-	await expect(page.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' })).toHaveText('Ganzes Team');
-	await page.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' }).click();
-	const card = page.getByTestId('needs-card').filter({ hasText: PROMPT });
+	const card = await bringUp(page, { hasText: PROMPT });
 	await expect(card.getByRole('button', { name: 'Jemand anderem geben', exact: true })).toBeVisible();
 
-	const options = await boxes(page, 'question-option');
+	const options = await boxes(page, 'decision-option');
 	expect(options).toHaveLength(2);
 	for (const o of options) expect(o.h).toBeGreaterThanOrEqual(48);
 	// Side by side, together as wide as the answer field below them.
-	const field = await card.getByTestId('question-answer').locator('xpath=ancestor::form').boundingBox();
+	await card.getByTestId('decision-reply').click();
+	const field = await card.getByTestId('decision-field').locator('xpath=ancestor::form').boundingBox();
 	expect(options[0].left).toBeLessThanOrEqual(field!.x + 1);
 	expect(options[1].right).toBeGreaterThanOrEqual(field!.x + field!.width - 1);
 	expect(Math.abs(options[0].w - options[1].w)).toBeLessThanOrEqual(2);
@@ -87,9 +86,7 @@ test('"Für dich" on the phone: plain words and answer buttons across the card',
 test('"Für dich" at the computer: the card is at most 720 px wide', async () => {
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/for-you');
-	await page.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' }).click();
-	const card = page.getByTestId('needs-card').filter({ hasText: PROMPT });
-	await expect(card).toBeVisible();
+	const card = await bringUp(page, { hasText: PROMPT });
 	const box = await card.boundingBox();
 	expect(box!.width).toBeLessThanOrEqual(720);
 	expect(box!.width).toBeGreaterThan(600);
@@ -105,9 +102,8 @@ test('long answers wrap instead of overflowing; several waiting things are named
 	await page.setViewportSize(PHONE);
 	await page.goto('/for-you');
 	await expect(page.getByTestId('tab-attention')).toHaveAttribute('data-count', '2');
-	await page.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' }).click();
-	await expect(page.getByTestId('needs-card').filter({ hasText: 'Welcher Drucker?' })).toBeVisible();
-	for (const o of await boxes(page, 'question-option')) expect(o.right).toBeLessThanOrEqual(PHONE.width);
+	await expect(await bringUp(page, { hasText: 'Welcher Drucker?' })).toBeVisible();
+	for (const o of await boxes(page, 'decision-option')) expect(o.right).toBeLessThanOrEqual(PHONE.width);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
 	await shoot(page, 'fuer-dich-lange-antworten');
 
@@ -119,25 +115,24 @@ test('long answers wrap instead of overflowing; several waiting things are named
 test('answering with one of the big buttons: a failure keeps the card, then it goes and the count drops', async () => {
 	await page.setViewportSize(PHONE);
 	await page.goto('/for-you');
-	await page.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' }).click();
-	const card = page.getByTestId('needs-card').filter({ hasText: PROMPT });
+	const card = await bringUp(page, { hasText: PROMPT });
 	const top = card.getByRole('button', { name: 'Oben', exact: true });
 	await page.route('**/v1/questions/*/answer', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":true,"reason":"Testfehler"}' }));
 	await top.click();
-	await expect(page.getByTestId('notice')).toBeVisible();
+	await expect(page.getByTestId('notice')).toBeVisible(SENT);
 	await expect(top).toBeEnabled();
 	await shoot(page, 'antwort-fehler');
 	await page.unroute('**/v1/questions/*/answer');
 
 	await page.setViewportSize(PHONE);
 	await page.goto('/for-you');
-	await page.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' }).click();
+	await bringUp(page, { hasText: PROMPT });
 	// Tap like a person, after the page settled: a counter request still in flight at the tap takes the answer off twice.
 	await expect(page.getByTestId('tab-attention')).toHaveAttribute('data-count', '3');
 	await page.waitForTimeout(3_000);
 	await top.click();
 	await expect(card).toHaveCount(0);
-	await expect(page.getByTestId('tab-attention')).toHaveAttribute('data-count', '2');
+	await expect(page.getByTestId('tab-attention')).toHaveAttribute('data-count', '2', SENT);
 	await shoot(page, 'nach-antwort');
 	await expect(page.getByTestId('tab-attention')).toHaveAttribute('data-count', '2');
 });
