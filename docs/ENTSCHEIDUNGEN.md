@@ -1653,6 +1653,7 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 ## 28.12.2026: „Schreiben · Vorschau“ ist der gemeinsame Umschalter (Karte 7052F82F, f-bd956797)
 
 - Die Maske „neue Aufgabe“ nutzt `ui/segmented` statt zweier eigener Tasten; das Vorschaufeld hat Ecken und Innenabstand des Schreibfelds. Grund: Lino 28.12. („UI Bug“, Umschalter markiert); die eigene Fassung hatte ungleich breite Tasten, eine runde Mulde um eine eckige Taste und keinen Gleiter.
+- Nachtrag nach Abnahme: In `ui/segmented` hält jede Beschriftung Platz für ihre fette Fassung, sonst springt die Leiste beim Wechsel (gilt überall). Die Vorschau hat die Höhe des Schreibfelds und rollt wie dieses.
 
 ## 25.12.2026: Reiter sind der Schieber, jede Zahl nur einmal (Karte 7A066404, f-ba27e8f0)
 

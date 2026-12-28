@@ -147,24 +147,28 @@ for (const scheme of ['light', 'dark'] as const) {
 // Card 7052F82F: "Schreiben/Vorschau" is the shared switch (equal segments, a thumb that slides), flush with the field, and
 // the field keeps its place and shape when the view changes.
 test('write/preview is the shared switch and nothing shifts when it changes', async () => {
-	const measured: { where: string; switch: Box; keys: Box[]; thumb: Box | null; field: Box; radius: string; preview: Box; previewRadius: string; motion: string }[] = [];
+	const measured: { where: string; writing: Box[]; switch: Box; keys: Box[]; thumb: Box | null; field: Box; radius: string; preview: Box; previewRadius: string; motion: string }[] = [];
 	for (const scheme of ['light', 'dark'] as const) {
-		for (const [width, height] of [[1280, 860], [390, 844]] as const) {
+		for (const [width, height] of [[1280, 860], [820, 1180], [390, 844]] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
 			await page.setViewportSize({ width, height });
 			await page.goto('/');
 			await page.getByTestId(width < 600 ? 'fab' : 'create-task-open').click();
 			await expect(draft()).toBeVisible();
 			await draft().getByLabel('Titel', { exact: true }).fill('Flyer für das Sommerfest');
-			await description().fill('**Bis Freitag** drucken lassen\n\n- Entwurf abstimmen\n- Angebot einholen');
+			// Longer than the field on purpose: the preview keeps the field's height and scrolls like the field does.
+			await description().fill(`**Bis Freitag** drucken lassen\n\n- Entwurf abstimmen\n- Angebot einholen${'\n- Plakat aufhängen'.repeat(12)}`);
+			await description().evaluate((e) => e.blur());
 			const group = draft().getByRole('group', { name: 'Beschreibung' });
 			const section = draft().locator('section').first();
 			const where = `${width}-${scheme}`;
 			const box = (l: Locator) => l.evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
 			const radius = (l: Locator) => l.evaluate((e) => getComputedStyle(e).borderTopLeftRadius);
-			await section.screenshot({ path: join(SHOTS, `switch-write-${where}.png`) });
+			await section.screenshot({ animations: 'disabled', path: join(SHOTS, `switch-write-${where}.png`) });
 			const field = await box(description());
 			const fieldRadius = await radius(description());
+			const keys = async () => Promise.all([group, ...(await group.getByRole('button').all())].map(box));
+			const writing = await keys();
 			await group.getByRole('button', { name: 'Vorschau' }).click();
 			await page.mouse.move(0, 0);
 			const previewField = draft().getByTestId('draft-preview-field');
@@ -172,10 +176,10 @@ test('write/preview is the shared switch and nothing shifts when it changes', as
 			const thumb = group.locator('.slide-thumb');
 			const motion = (await thumb.count()) ? await thumb.evaluate((e) => `${getComputedStyle(e).transitionProperty} ${getComputedStyle(e).transitionDuration}`) : '';
 			if (await thumb.count()) await thumb.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
-			await section.screenshot({ path: join(SHOTS, `switch-preview-${where}.png`) });
-			await page.screenshot({ path: join(SHOTS, `switch-window-${where}.png`) });
+			await section.screenshot({ animations: 'disabled', path: join(SHOTS, `switch-preview-${where}.png`) });
+			await page.screenshot({ animations: 'disabled', path: join(SHOTS, `switch-window-${where}.png`) });
 			measured.push({
-				where, motion,
+				where, motion, writing,
 				switch: await box(group),
 				keys: await Promise.all((await group.getByRole('button').all()).map(box)),
 				thumb: (await thumb.count()) ? await box(thumb) : null,
@@ -185,7 +189,7 @@ test('write/preview is the shared switch and nothing shifts when it changes', as
 			// Large text: the labels stay whole (the switch wraps or stacks).
 			await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
 			await expect.poll(() => group.locator('[data-label]').evaluateAll((all) => all.filter((l) => l.getBoundingClientRect().right > l.closest('button')!.getBoundingClientRect().right + 0.5).length), `${where}: whole labels at 200 %`).toBe(0);
-			await section.screenshot({ path: join(SHOTS, `switch-large-${where}.png`) });
+			await section.screenshot({ animations: 'disabled', path: join(SHOTS, `switch-large-${where}.png`) });
 			await page.evaluate(() => (document.documentElement.style.fontSize = ''));
 			// Back to writing: the text is still there.
 			await group.getByRole('button', { name: 'Schreiben' }).click();
@@ -196,6 +200,8 @@ test('write/preview is the shared switch and nothing shifts when it changes', as
 	}
 	console.log(JSON.stringify(measured));
 	for (const m of measured) {
+		// Neither the switch nor a key moves or changes size with the choice (the chosen label is bold).
+		expect([m.switch, ...m.keys], `${m.where}: same size in both positions`).toEqual(m.writing);
 		expect(Math.abs(m.keys[0]!.width - m.keys[1]!.width), `${m.where}: equal segments`).toBeLessThan(1);
 		expect(m.thumb, `${m.where}: sliding thumb`).not.toBeNull();
 		expect(Math.abs(m.thumb!.x - m.keys[1]!.x), `${m.where}: thumb on the chosen key`).toBeLessThan(1);
