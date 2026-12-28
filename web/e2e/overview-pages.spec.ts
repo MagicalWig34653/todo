@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
+import { bringUp } from './support/stack';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/overview-pages.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -211,7 +212,7 @@ test('every overview page renders its content without an error', async ({ browse
 	});
 
 	await healthy('/for-you', async () => {
-		await visible(page.getByTestId('for-you').getByText('Soll die Liste gekürzt werden?'));
+		await bringUp(page, { hasText: 'Soll die Liste gekürzt werden?' });
 	});
 
 	await healthy('/activity', async () => {

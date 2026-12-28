@@ -131,7 +131,7 @@ final class RunMCPTokenTests: XCTestCase {
         "complete_task_upload", "create_column", "create_milestone", "create_task", "decide_deletion_requests", "decide_plan",
         "decide_review", "delete_attachment", "delete_attachments", "delete_column", "delete_comment", "delete_criterion",
         "delete_milestone", "delete_project_comment", "delete_task", "find_project_by_repository", "get_action_request",
-        "get_attachment", "get_attachment_download", "get_command_center", "get_connection", "get_daily_brief", "get_deploy",
+        "get_attachment", "get_attachment_download", "get_command_center", "get_connection", "get_daily_brief", "get_decision_stack", "get_deploy",
         "get_manual", "get_overview_now", "get_pipeline_settings", "get_progress", "get_project_prefs", "get_project_structure",
         "get_question", "get_stale_projects", "get_sync_status", "get_task", "get_task_context", "get_task_live",
         "get_task_pipeline", "get_task_planning", "get_timeline", "import_plan", "list_action_requests", "list_activity",

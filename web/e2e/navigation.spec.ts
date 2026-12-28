@@ -267,12 +267,13 @@ test('phone: a shared project shows no label cut off either (card 2759A4CB, "Get
 	}
 });
 
-test('"Braucht dich" and "Weitere Ansichten" start at the same left edge (card 0C5168EA)', async () => {
+// The stack (card 8D7100AF) has no heading of its own; its first line is what "Weitere Ansichten" lines up with.
+test('the stack and "Weitere Ansichten" start at the same left edge (card 0C5168EA)', async () => {
 	const task = await (await page.request.post('/v1/tasks', { ...json, data: { projectID, title: 'Zaun streichen' } })).json();
 	expect((await page.request.post(`/v1/tasks/${task.id}/questions`, { ...json, data: { prompt: 'Welche Farbe für den Zaun?', options: ['Grün', 'Braun'] } })).status()).toBe(201);
 	// Left edge of the letters, not of the box: a padding inside the heading must count.
-	const textLeft = (name: RegExp) =>
-		page.getByRole('heading', { name }).evaluate((el) => {
+	const textLeft = (of: import('@playwright/test').Locator) =>
+		of.evaluate((el) => {
 			const range = document.createRange();
 			range.selectNodeContents(el);
 			return range.getBoundingClientRect().left;
@@ -280,8 +281,9 @@ test('"Braucht dich" and "Weitere Ansichten" start at the same left edge (card 0
 	for (const width of [390, 1280]) {
 		await page.setViewportSize({ width, height: 844 });
 		await page.goto('/for-you');
-		await expect(page.getByRole('heading', { name: /^Braucht dich/ })).toBeVisible();
-		expect(await textLeft(/^Weitere Ansichten$/), `${width} px`).toBeCloseTo(await textLeft(/^Braucht dich/), 0);
+		const count = page.getByTestId('stack-count');
+		await expect(count).toBeVisible();
+		expect(await textLeft(page.getByRole('heading', { name: /^Weitere Ansichten$/ })), `${width} px`).toBeCloseTo(await textLeft(count), 0);
 	}
 });
 

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from './support/systemprotokolle';
 import { inProjectMenu } from './support/project';
+import { bringUpExtra } from './support/stack';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/connections.spec.ts --project=chromium
@@ -140,18 +141,18 @@ test('agent asks for a project outside its grant: notice in Für dich, allow or 
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/for-you');
 	const cards = page.getByTestId('access-card');
-	await expect(cards).toHaveCount(2);
-	const card = cards.filter({ hasText: 'Gesperrt' });
+	await expect(page.getByTestId('stack-count')).toContainText('2 Entscheidungen');
+	const card = await bringUpExtra(page, 'access-card', { hasText: 'Gesperrt' });
 	await expect(card.getByTestId('access-title')).toHaveText('Build-Mac wollte auf Gesperrt zugreifen');
 	await expect(card).not.toContainText('Geheime Aufgabe');
 	await expect(page.getByRole('button', { name: /^Für dich 2 warten auf dich/ })).toBeVisible();
 
 	// One click allows; the agent reads the project right away.
 	await card.getByTestId('access-allow').click();
-	await expect(cards).toHaveCount(1);
+	await expect(cards.filter({ hasText: 'Gesperrt' })).toHaveCount(0);
 	expect((await mcp('list_tasks', { projectID: locked.id })).isError).toBe(false);
 	// Ignoring silences the other one.
-	await cards.getByTestId('access-ignore').click();
+	await (await bringUpExtra(page, 'access-card')).getByTestId('access-ignore').click();
 	await expect(cards).toHaveCount(0);
 	expect(await mcp('list_tasks', { projectID: ignored.id })).toEqual({ isError: true, text: 'not_found' });
 });

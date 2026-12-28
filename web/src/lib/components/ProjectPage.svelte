@@ -530,7 +530,7 @@
 		<div class="flex max-w-full items-center gap-3 max-menu:w-full">
 			{#if routeApplied}
 				<div class={['max-menu:flex-1', switchPending && 'invisible']} data-testid="view-switch">
-					<Segmented class="max-menu:w-full" label={t('display.view')} value={shownView} options={switchViews.map((v) => ({ value: v, label: t(VIEW_LABEL[v]) }))} extra={viewMark} onchange={chooseView} />
+					<Segmented class="max-menu:w-full max-[26rem]:[&_button]:px-1" label={t('display.view')} value={shownView} options={switchViews.map((v) => ({ value: v, label: t(VIEW_LABEL[v]) }))} extra={viewMark} onchange={chooseView} />
 				</div>
 			{/if}
 		</div>

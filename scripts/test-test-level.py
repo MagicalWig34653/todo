@@ -127,12 +127,21 @@ class Gate(unittest.TestCase):
         for selection in (select('README.md'), select('web/src/lib/timeline.ts'), self.FULL):
             self.assertEqual(tl.gate(self.needs(selection)), [], selection['level'])
 
+    def test_full_runs_the_changed_specs_against_the_backend_of_the_branch(self):
+        got = select('Sources/TodoKit/MCP/MCPSharingTools.swift', 'web/e2e/calendar.spec.ts', 'web/e2e/polish-pages.spec.ts',
+                     'web/e2e/support/stack.ts', 'web/e2e/gone.spec.ts')
+        self.assertEqual((got['level'], got['branch_specs']), ('full', 'calendar'))
+        self.assertIn('web-e2e-branch', tl.expected(tl.outputs(got)))
+        without = tl.outputs(select('Sources/TodoKit/MCP/MCPSharingTools.swift'))
+        self.assertEqual(without['branch_specs'], '')
+        self.assertNotIn('web-e2e-branch', tl.expected(without))
+
     def test_jobs_per_level(self):
         self.assertEqual(tl.expected(tl.outputs(select('README.md'))), ['docs'])
         self.assertEqual(tl.expected(tl.outputs(select('web/src/lib/timeline.ts'))), ['docs', 'web', 'web-e2e'])
         self.assertEqual(tl.expected(tl.outputs(select('Sources/TodoKit/MCP/MCPCompact.swift'))), ['docs', 'backend-small'])
         full = tl.expected(tl.outputs(self.FULL))
-        self.assertEqual(sorted(full), sorted(set(tl.JOBS) - {'level', 'web-e2e', 'backend-small'}))
+        self.assertEqual(sorted(full), sorted(set(tl.JOBS) - {'level', 'web-e2e', 'backend-small', 'web-e2e-branch'}))
 
     def test_expected_jobs_must_succeed(self):
         for result in ('failure', 'cancelled', 'skipped'):

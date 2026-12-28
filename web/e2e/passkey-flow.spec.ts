@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { waitForStableVisuals } from './support/visuals';
 import { inProjectMenu, openDisplay, openView } from './support/project';
+import { bringUp, SENT } from './support/stack';
 
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 
@@ -907,6 +908,7 @@ test('command center: board, questions, reviews, updates, project scope, brief a
 				.map((e) => `${e.tagName.toLowerCase()} ${e.getAttribute('data-testid') ?? e.getAttribute('class')?.slice(0, 80)} ${Math.round(e.getBoundingClientRect().right)}`)
 				.slice(0, 8)
 		}));
+		if (w.doc > w.inner) console.log(await page.evaluate(() => [...document.querySelectorAll('[data-testid=command-center], [data-testid=command-center] > *, #cc-panel, [data-testid=cc-board], [role=tablist]')].map((e) => { const r = e.getBoundingClientRect(); return `${e.getAttribute('data-testid') ?? e.id ?? e.tagName} ${Math.round(r.left)}-${Math.round(r.right)} sw=${e.scrollWidth}`; }).join(' | ')));
 		expect(w.doc, `${label}: page overflows ${w.wide.join(' | ')}`).toBeLessThanOrEqual(w.inner);
 	};
 
@@ -925,8 +927,8 @@ test('command center: board, questions, reviews, updates, project scope, brief a
 	await post(`/v1/tasks/${login.id}/progress-notes`, { note: 'Grundgerüst steht, Passkey-Button fehlt noch', percent: 40 });
 	await post(`/v1/tasks/${db.id}/questions`, { prompt: 'Welche Datenbank soll das Projekt nutzen?', options: ['MariaDB', 'SQLite'], blocking: true, agentName: 'Claude Code' });
 	await post(`/v1/tasks/${guide.id}/questions`, { prompt: 'Für wen ist die Anleitung gedacht?', agentName: 'Claude Code' });
-	await post(`/v1/tasks/${notes.id}/review`, { summary: 'Entwurf der Release-Notes ist fertig', agentName: 'Claude Code' });
-	await post(`/v1/tasks/${docs.id}/review`, { summary: 'Doku ist durchgesehen', agentName: 'Claude Code' });
+	await post(`/v1/tasks/${notes.id}/review`, { harmless: true, summary: 'Entwurf der Release-Notes ist fertig', agentName: 'Claude Code' });
+	await post(`/v1/tasks/${docs.id}/review`, { harmless: true, summary: 'Doku ist durchgesehen', agentName: 'Claude Code' });
 	await put(`/v1/tasks/${legacy.id}/structure`, { blockedReason: 'Wartet auf Freigabe des Teams' });
 	// A build screenshot on the running card (result attachment + build registration).
 	const png = Array.from(PNG_1X1);
@@ -993,47 +995,58 @@ test('command center: board, questions, reviews, updates, project scope, brief a
 	}
 
 	// ---- all open questions: answer one with an option button ------------------------------------------------------
-	await page.getByTestId('cc-section-questions').click();
-	await expect(page.getByTestId('cc-questions').getByTestId('question')).toHaveCount(2);
+	await page.getByTestId('cc-section-decide').click();
+	await expect(page.getByTestId('cc-count-decide')).toHaveText(/\d+/);
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-fragen.png` });
-	const dbQuestion = page.getByTestId('cc-questions').getByTestId('question').filter({ hasText: 'Welche Datenbank' });
-	await expect(dbQuestion).toContainText('Datenbank wählen in Agentenlauf');
+	const dbQuestion = await bringUp(page, { hasText: 'Welche Datenbank' });
+	await expect(dbQuestion).toContainText('Agentenlauf · Datenbank wählen');
+	const dbAnswered = page.waitForResponse((r) => r.url().includes('/answer'), SENT);
 	await dbQuestion.getByRole('button', { name: 'SQLite' }).click();
-	await expect(page.getByTestId('cc-questions').getByTestId('question')).toHaveCount(1);
+	await expect(dbQuestion).toHaveCount(0);
+	await dbAnswered;
 	const answered = (await (await page.request.get(`/v1/questions?projectID=${project.id}&state=answered`)).json()) as { prompt: string; answer: string }[];
 	expect(answered.map((q) => q.answer)).toEqual(['SQLite']);
 
 	// ---- free-text answer directly on the card -------------------------------------------------------------------------
 	await page.getByTestId('cc-section-board').click();
-	const guideCard = cardIn('question', 'Anleitung schreiben');
+	// A board card only says that something waits; answering happens in the card (or the stack), card 8D7100AF.
+	await expect(cardIn('question', 'Anleitung schreiben').getByTestId('question-answer')).toHaveCount(0);
+	await cardIn('question', 'Anleitung schreiben').getByTestId('oc-question-waits').click();
+	const guideCard = page.getByTestId('card-dialog');
 	await expect(guideCard.getByTestId('question-option')).toHaveCount(0);
 	await expect(guideCard.getByTestId('question-send')).toBeDisabled();
 	await guideCard.getByTestId('question-answer').fill('Für neue Teammitglieder');
 	await guideCard.getByTestId('question-send').click();
+	await expect(guideCard.getByTestId('question-answered')).toHaveText('Für neue Teammitglieder');
+	await page.keyboard.press('Escape');
+	await expect(guideCard).toHaveCount(0);
 	await expect(lane('question').getByTestId('oc-card')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: /^Für dich 2 warten auf dich/ })).toBeVisible();
 	const answers = (await (await page.request.get(`/v1/questions?projectID=${project.id}&state=answered`)).json()) as { answer: string }[];
 	expect(answers.map((q) => q.answer).sort()).toEqual(['Für neue Teammitglieder', 'SQLite']);
 
 	// ---- review: changes need a note, the decision moves the card -----------------------------------------------------
-	const notesCard = cardIn('review', 'Release-Notes');
+	await cardIn('review', 'Release-Notes').getByTestId('oc-review-waits').click();
+	const notesCard = page.getByTestId('card-dialog');
 	await notesCard.getByTestId('review-changes').click();
 	await expect(notesCard.getByRole('alert')).toContainText('Bitte beschreibe');
 	await notesCard.getByTestId('review-note').fill('Bitte die Breaking Changes nach oben');
 	await notesCard.getByTestId('review-changes').click();
+	await page.keyboard.press('Escape');
+	await expect(notesCard).toHaveCount(0);
 	await expect(lane('review').getByTestId('oc-card').filter({ hasText: 'Release-Notes' })).toHaveCount(0);
 	await expect(cardIn('running', 'Release-Notes')).toBeVisible();
 	const reviews = (await (await page.request.get(`/v1/reviews?projectID=${project.id}&state=all`)).json()) as { state: string; decisionNote?: string }[];
 	expect(reviews.find((r) => r.state === 'changes_requested')?.decisionNote).toBe('Bitte die Breaking Changes nach oben');
 
-	// accept from the reviews section
-	await page.getByTestId('cc-section-reviews').click();
-	const docsReview = page.getByTestId('cc-reviews').getByTestId('review');
-	await expect(docsReview).toHaveCount(1);
-	await expect(docsReview).toContainText('Doku prüfen in Agentenlauf');
-	await docsReview.getByTestId('review-accept').click();
-	await expect(page.getByTestId('cc-reviews').getByTestId('review')).toHaveCount(0);
-	await expect(page.getByText('Keine fälligen Reviews')).toBeVisible();
+	// accept from the decision stack
+	await page.getByTestId('cc-section-decide').click();
+	const docsReview = await bringUp(page, { hasText: 'Doku prüfen' });
+	await expect(docsReview).toHaveAttribute('data-kind', 'review');
+	const docsAccepted = page.waitForResponse((r) => r.url().includes('/review/decision'), SENT);
+	await docsReview.getByTestId('decision-yes').click();
+	await expect(docsReview).toHaveCount(0);
+	await docsAccepted;
 	await page.getByTestId('cc-section-board').click();
 	await expect(cardIn('done', 'Doku prüfen')).toBeVisible();
 	await expect(cardIn('done', 'Doku prüfen').getByTestId('oc-progress')).toContainText('100 %');
@@ -1061,7 +1074,7 @@ test('command center: board, questions, reviews, updates, project scope, brief a
 	await openView(page, 'overview');
 	await expect(page.getByTestId('command-center')).toHaveAttribute('data-scope', 'project');
 	await expect(page.getByTestId('oc-card').filter({ hasText: 'Login-Seite bauen' })).toBeVisible();
-	await expect(page.getByTestId('cc-count-questions')).toHaveCount(0);
+	await expect(page.getByTestId('cc-count-decide')).toHaveCount(0);
 
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-projekt.png` });
 	// brief: written, saved, still there after a reload
@@ -1094,8 +1107,8 @@ test('command center: board, questions, reviews, updates, project scope, brief a
 	await expect(page.getByTestId('cc-board')).toBeVisible();
 	await noOverflow('overview kanban');
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-mobil.png` });
-	await page.getByTestId('cc-section-questions').click();
-	await noOverflow('overview questions');
+	await page.getByTestId('cc-section-decide').click();
+	await noOverflow('overview decisions');
 	await page.setViewportSize({ width: 1280, height: 720 });
 });
 

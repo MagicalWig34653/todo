@@ -219,8 +219,6 @@ export const dePipeline = {
 	'forYou.post.planApproved': 'hat den Plan freigegeben',
 	'forYou.post.planChanges': 'hat Änderungen am Plan angefragt',
 	'forYou.post.plan': 'hat den Plan geändert',
-	'forYou.planCommentPlaceholder': 'Was soll am Plan geändert werden?',
-	'forYou.planCommentRequired': 'Beschreibe, was am Plan geändert werden soll.',
 	'cc.card.planWaiting': 'Plan wartet auf Freigabe',
 	'cc.summary.plansWaiting': 'Pläne warten auf Freigabe: {count}',
 	'cc.update.planWritten': '{who} hat einen Plan geschrieben',

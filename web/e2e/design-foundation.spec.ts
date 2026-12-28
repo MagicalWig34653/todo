@@ -39,7 +39,7 @@ for (const mode of ['light', 'dark'] as const) {
 			await page.setViewportSize({ width, height });
 			// Per area: address and something that only shows once its data is there.
 			const areas: [string, string, () => Locator][] = [
-				['for-you', '/for-you', () => page.getByTestId('needs-card')],
+				['for-you', '/for-you', () => page.getByTestId('decision-card')],
 				['tasks', '/tasks/inbox', () => page.getByText('Bezahlseite gestalten')],
 				['board', projectPath, () => page.getByText('Versandregeln festlegen')],
 				['card', `/for-you?card=task:${taskID}`, () => page.getByTestId('card-dialog').getByTestId('card-title')],

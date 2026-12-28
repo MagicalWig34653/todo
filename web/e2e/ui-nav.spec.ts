@@ -83,7 +83,7 @@ test('overview tabs: arrow keys, Home and End move between sections', async () =
 	await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
 	await expect(tabs.nth(1)).toBeFocused();
 	await page.keyboard.press('End');
-	await expect(tabs.nth(3)).toHaveAttribute('aria-selected', 'true');
+	await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
 	await page.keyboard.press('Home');
 	await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
 	await expect(page.getByRole('tabpanel')).toBeVisible();

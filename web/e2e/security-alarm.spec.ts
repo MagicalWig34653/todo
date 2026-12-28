@@ -1,3 +1,4 @@
+import { bringUp } from './support/stack';
 import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -62,11 +63,11 @@ const alarmQuestion = () => page.getByTestId('question').filter({ hasText: ALARM
 
 test('for you: the alarm carries its word, the ordinary question does not', async () => {
 	await pictures('for-you', '/for-you', async () => {
-		const cards = page.locator('[data-testid="for-me-card"], [data-testid="needs-card"]');
-		await expect(cards.filter({ hasText: ALARM })).toContainText('Sicherheitsalarm');
-		await expect(cards.filter({ hasText: ORDINARY })).toBeVisible();
-		await expect(cards.filter({ hasText: ORDINARY })).not.toContainText('Sicherheitsalarm');
-		await centre(cards.filter({ hasText: ALARM }).first());
+		const ordinary = await bringUp(page, { hasText: ORDINARY });
+		await expect(ordinary).not.toContainText('Sicherheitsalarm');
+		const alarm = await bringUp(page, { hasText: ALARM });
+		await expect(alarm).toContainText('Sicherheitsalarm');
+		await centre(alarm);
 	});
 });
 

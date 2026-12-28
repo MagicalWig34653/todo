@@ -1,4 +1,5 @@
 <script lang="ts">
+	let swiped = $state<string | null>(null);
 	import { onMount, type Snippet } from 'svelte';
 	import { Avatar } from '#lib/components/ui/avatar/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -16,6 +17,7 @@
 	import { Answer, ChoicePicker, Choices, Question } from '#lib/components/ui/question/index.js';
 	import { Stepper } from '#lib/components/ui/stepper/index.js';
 	import { TickSlider } from '#lib/components/ui/tick-slider/index.js';
+	import { SwipeDeck } from '#lib/components/ui/swipe-deck/index.js';
 	import { Toast } from '#lib/components/ui/toast/index.js';
 	import { CheckToggle } from '#lib/components/ui/check-toggle/index.js';
 	import { CountScreen } from '#lib/components/ui/count-screen/index.js';
@@ -66,7 +68,7 @@
 	let yesNo = $state<string | null>(null);
 	let picked = $state<string | null>(null);
 	const choices = ['Als Fenster an der Seite', 'Auf einer eigenen Seite'];
-	const glyphNames: Record<GlyphName, string> = { left: 'Links', right: 'Rechts', dash: 'Nichts', bang: 'Achtung', trash: 'Löschen' };
+	const glyphNames: Record<GlyphName, string> = { left: 'Links', right: 'Rechts', dash: 'Nichts', bang: 'Achtung', check: 'Erledigt', trash: 'Löschen' };
 
 	const ranges = [
 		{ value: 'week', label: 'Woche' },
@@ -97,6 +99,17 @@
 		setTimeout(() => (waiting = false), 1600);
 	}
 </script>
+
+{#snippet decks()}
+	<div class="grid gap-4 sm:grid-cols-2">
+		<SwipeDeck behind={2} labels={{ yes: 'Ja', no: 'Nein', later: 'Später' }} onswipe={(a) => (swiped = a)}>
+			<Card><div data-swipe-handle><span class="font-semibold">Stapel mit zwei Karten dahinter</span></div><p class="text-muted-foreground text-sm" data-testid="swiped">{swiped ?? 'Nach rechts, links oder unten ziehen.'}</p></Card>
+		</SwipeDeck>
+		<SwipeDeck labels={{ later: 'Später' }} onswipe={() => undefined}>
+			<Card><div data-swipe-handle><span class="font-semibold">Letzte Karte, nur „Später“</span></div></Card>
+		</SwipeDeck>
+	</div>
+{/snippet}
 
 {#snippet block(id: string, title: string, note: string, code: string, body: Snippet)}
 	<section class="flex min-w-0 flex-col gap-3" data-testid={`block-${id}`} {id}>
@@ -164,6 +177,7 @@
 		<div class="flex flex-wrap items-center gap-3">
 			<Button onclick={load} loading={waiting} data-testid="key-try">Ausprobieren</Button>
 			<Button variant="secondary">Nebentaste</Button>
+			<Button variant="talk">Antworten</Button>
 			<Button variant="destructive">Löschen</Button>
 			<Button variant="ghost">Flach</Button>
 			<Button variant="link">Verweis</Button>
@@ -734,6 +748,7 @@
 			<span class="text-muted-foreground inline-flex items-center gap-2"><RouteMark route="api" muted />Geht gerade nicht</span>
 		</div>
 	{/snippet}
+	{@render block('swipe-deck', 'Kartenstapel', 'Die oberste Karte, dahinter höchstens zwei Kanten. Wischen nur, wo ein Wort dazu steht; Tasten und Vorlesen nutzen die Knöpfe.', '<SwipeDeck behind={2} labels={{ yes: \'Ja\' }} onswipe={decide}>…</SwipeDeck>', decks)}
 	{@render block('route-mark', 'Antwortweg', 'API violett mit Wolke, Runner türkis mit Laptop; das Wort steht immer daneben.', '<RouteMark route="api" />', routes)}
 
 	{#snippet flow()}

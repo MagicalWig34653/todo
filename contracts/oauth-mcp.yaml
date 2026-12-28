@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.52.0
+  version: 1.53.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.53.0 (Karte 8D7100AF, additiv, Handbuch 1.115.0, contracts/decision-stack.yaml 1.0.0): neues Werkzeug get_decision_stack (tasks:read, mit requests der eigenen Verbindung); ask_question nimmt optional harmless und recommendation, request_review optional harmless.
     1.51.0 (Karte D091535A, Handbuch 1.111.0, contracts/deploy.yaml 1.28.0): test_deploy_target verlangt projects:write (vorher
     projects:read), weil der Verbindungstest eine Probedatei schreibt.
     1.50.0 (Karte 837D3736, ADR 0055, Handbuch 1.110.0): neu list_project_connections (sharing:read). list_project_grants, list_agent_jobs und
