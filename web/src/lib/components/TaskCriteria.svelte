@@ -51,7 +51,16 @@
 			patch: (list) => [...list, line],
 			send: () => api.createCriterion(to, v),
 			adopt: (made) => (read = [...read.filter((x) => x.id !== made.id), made]),
-			text: { key, value: v }
+			text: { key, value: v },
+			created: {
+				title: v,
+				known: read.map((c) => c.id),
+				list: async () => {
+					const next = await api.listCriteria(to);
+					if (to === taskID) read = next;
+					return next.map((c) => ({ id: c.id, title: c.text }));
+				}
+			}
 		});
 	}
 	const newest = (c: Criterion) => read.find((x) => x.id === c.id) ?? c;

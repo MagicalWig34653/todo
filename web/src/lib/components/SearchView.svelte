@@ -27,7 +27,7 @@
 		projects,
 		onopen,
 		initial = {}
-	}: { projects: Project[]; onopen: (projectID: string) => void; initial?: { labelID?: string; filterID?: string } } = $props();
+	}: { projects: Project[]; onopen: (projectID: string) => void; initial?: { labelID?: string; filterID?: string; q?: string } } = $props();
 
 	let q = $state('');
 	let projectID = $state('');
@@ -127,7 +127,10 @@
 			// Opened from "Filter und Etiketten": run the chosen filter or label right away.
 			const f = initial.filterID ? filters.find((x) => x.id === initial.filterID) : undefined;
 			if (f) await applyFilter(f);
-			else if (initial.labelID) {
+			else if (initial.q) {
+				q = initial.q;
+				await run();
+			} else if (initial.labelID) {
 				labelID = initial.labelID;
 				await run();
 			}

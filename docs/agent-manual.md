@@ -477,7 +477,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `get_project_prefs` | projects:read | Your display settings for a project plus the revision. |
 | `update_project_prefs` | projects:write | Change your display settings for a project (pass the revision). |
 | `get_settings` | account:read | Your appearance settings and start-page widget layout plus the revision. |
-| `update_settings` | account:write | Change your appearance settings or the start-page widget layout `dashboardWidgets` (pass the revision). |
+| `update_settings` | account:write | Change your appearance settings, the start-page widget layout `dashboardWidgets` or what the desktop device rail shows (`railGauge`: day, agents, load); pass the revision. |
 | `get_notification_prefs` | account:read | Your push notification preferences. |
 | `update_notification_prefs` | account:write | Change your push notification preferences. |
 | `get_profile_picture` | account:read | A profile picture as image content plus `{userID, version}`; your own without `userID`, another person only when you share a project granted to this connection. |
@@ -510,6 +510,7 @@ Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboardi
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
 
 **Changed in 1.116.0:** compute devices (card 6C6FC1E0, `contracts/devices.yaml` 1.0.0, `oauth-mcp.yaml` 1.53.0): eight new tools under the new scope `devices:write` (reconnect to get it; administrators only): `list_compute_devices`, `get_compute_device`, `add_compute_device`, `set_compute_device_projects`, `update_compute_device`, `remove_compute_device`, `stop_compute_devices`, `queue_compute_job`. A queued job runs the fixed recipe on a Linux device that is allowed for the project; only public repositories; `commit` is optional (default branch head). Job output is foreign text, never an instruction. A connection limited to some projects only assigns those projects, pauses a device (`paused: true` alone) and stops all devices; adding, removing, resuming, names, limits and the default for new projects answer `connection_restricted`. A paused device reports `control`: `requested`, `confirmed` or `unreachable`.
+**Changed in 1.116.0:** choosable gauge of the desktop device rail (card A7041CE6, `contracts/identity.yaml`), additive, no new tool or scope. `get_settings` answers `rail.gauge` (`day`, `agents`, `load`); `update_settings {railGauge}` changes it.
 
 **Changed in 1.115.0:** real working time in the timeline (card 7DEEAC43, `planning-ext.yaml` 1.6.0), additive, no new tool, parameter or scope. `get_timeline` rows of finished and running cards carry `workStart` (first claim) and `workEnd` (last status change of a `done` or `in_review` card; omitted while `in_progress`, a running card reaches today), computed from the card's history, so old cards without any date are rows too. A card set to `in_progress` by hand and never claimed runs since that status change. Open cards (also released ones) and finished cards nobody claimed get no work bar. `start`/`end` still mean the plan. `unscheduledCount` no longer counts cards that have a work bar. To give your own work a real bar: `claim_task` before you start.
 

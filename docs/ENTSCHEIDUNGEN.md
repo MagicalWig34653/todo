@@ -3,6 +3,7 @@
 ## Inhalt
 
 - [Bestätigte Nutzervorgaben](#bestätigte-nutzervorgaben)
+- [Fragen und Reviews zum Vorladen ankündigen (27.12.2026, Karte 48E56CE8)](#27122026-fragen-und-reviews-zum-vorladen-ankündigen-karte-48e56ce8)
 - [Arbeitsannahmen, noch keine endgültigen Nutzerentscheidungen](#arbeitsannahmen-noch-keine-endgültigen-nutzerentscheidungen)
 - [Früh zu klären oder technisch zu entscheiden](#früh-zu-klären-oder-technisch-zu-entscheiden)
 - [Referenzsichtung vom 25.10.2026](#referenzsichtung-vom-25102026)
@@ -1480,6 +1481,19 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 
 Vorgabe Lino (HITL 16:13/16:16): v2-Form (Geräteleiste und Tafel), eigene Umsetzung, Punkte bleiben. Eigene Entscheidungen beim Bau: Die Sprechtaste folgt der wählbaren Akzentfarbe (Vorlage: Orange). Die Flächen sind deckend wie in der Vorlage v2, nicht durchscheinend; „Transparenz reduzieren“ braucht darum keine Sonderform. Die Tagesanzeige ist reine Anzeige (kein Zeiger, kein Fokus) und zählt offene, heute fällige samt überfälliger Aufgaben plus die erledigten mit Fälligkeit heute; überfällige, die heute erledigt wurden, zählen mit (Aufgaben tragen keinen Erledigt-Zeitpunkt, darum gilt die letzte Änderung). Einstellungen und Konto liegen nur auf der Taste der Geräteleiste; der Name oben in der Tafel ist Anzeige. Keine Doto-Schrift in neuen Teilen. Das Handy bleibt bis zu Linos Entscheidung unverändert.
 
+## 25.12.2026: Geräteleiste wählbar (Karte A7041CE6) und Suche direkt im Feld (Karte 17D0D217)
+
+Vorgabe Lino: Entwürfe „Ja bau das so.“ Ersetzt aus dem Eintrag vom 22.12. „Die Tagesanzeige ist reine Anzeige (kein Zeiger, kein Fokus)“ für den Rechner; am Handy bleibt sie so. Eigene Entscheidungen beim Bau:
+
+- Gezählt werden nur die eigenen gemeldeten Plätze, nicht geteilte Plätze anderer. Grund: Die Summe soll der Kopfzeile von „Jetzt“ entsprechen.
+- Ein belegter Platz ohne Einschätzung zählt als „arbeitet“, „wartet grundlos“ als „wartet“. Gesperrte Plätze sind blass wie freie, Tooltip und Vorlesetext nennen sie getrennt. Grund: Der Entwurf kennt vier Farben; „frei“ darf keine gesperrten mitzählen.
+- Die Wahl steht in den Kontoeinstellungen als `rail.gauge` (MCP: `update_settings {railGauge}`). Die PWA schickt den Abschnitt nur, wenn hier gewählt wurde; so überschreibt eine Farbschema-Änderung keine Wahl von einem anderen Rechner.
+- Suchfeld: Treffer kommen aus `/v1/search` wie auf der Suchseite (auch Fundstellen in Beschreibung und Projektname); fett ist nur eine Fundstelle im Titel. Kurz-IDs sucht weiter nur die Suchseite, das Feld sagt das.
+- ⌘K springt ins Feld; ohne Seitenleiste (Handy) öffnet es weiter die Suchseite.
+- 28.12.: Punkte und Striche nutzen die Markenfarbe (`--ok-fill`), die markierte Zeile den Menü-Hover der App, der Punkt „offen“ die ruhige Textfarbe zu 45 %. Grund: Das entspricht dem Entwurf ohne neue Farbwerte.
+- 28.12.: Die gemeinsame Plätze-Abfrage wird verworfen, sobald niemand sie mehr liest. Grund: Eine hängende Abfrage blieb sonst für immer stehen, auch über einen Kontowechsel.
+- 28.12.: Die Tests `rail-gauge` und `sidebar-search` laufen in der vollen CI gegen das gebaute Backend (Job „Backend E2E“). Grund: Sie brauchen das neue Feld `rail.gauge`.
+
 ## Regelwerk in Todolino: Konzeptentscheidungen (05.12.2026, Karte 3C7CD471)
 
 Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheidet Lino.
@@ -1663,6 +1677,10 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 - **Graph-Spalten** richten sich nach der Breite des Graphen (Container), nicht des Fensters. Grund: am Tablet nimmt die Seitenleiste den Platz.
 - 25.12.2026, Nachbesserung nach Abnahme (f-75d3aafc): Umschalter wachsen mit der Schrift (Höhe auch in rem); die Aufgaben-Reiter brechen bei großer Schrift in eine zweite Zeile um, statt seitlich zu rollen (sonst ist ein Reiter nicht erkennbar). Die Pipeline zeigt „nichts unterwegs“ erst nach einer Antwort seit dem Öffnen. Bei großer Schrift zählt eine Silbentrennung als sauberer Umbruch (kein Zerfallen in Buchstaben). Ein Ladefehler steht nur im betroffenen Abschnitt, nicht zusätzlich als Meldung oben.
 - 26.12.2026, Abnahme Nachprüfung 1 (f-75d3aafc): Textgrößen stehen in `rem`, nie in festen Pixeln, damit sie mit der eingestellten Schrift wachsen. Ausnahme ist die untere Leiste am Handy (wie eine System-Reiterleiste): Namen, Suchtaste und Abstände bleiben fest, sonst laufen die Namen ineinander.
+
+## 28.12.2026: „Schreiben · Vorschau“ ist der gemeinsame Umschalter (Karte 7052F82F, f-bd956797)
+
+- Die Maske „neue Aufgabe“ nutzt `ui/segmented` statt zweier eigener Tasten; das Vorschaufeld hat Ecken und Innenabstand des Schreibfelds. Grund: Lino 28.12. („UI Bug“, Umschalter markiert); die eigene Fassung hatte ungleich breite Tasten, eine runde Mulde um eine eckige Taste und keinen Gleiter.
 
 ## 25.12.2026: Reiter sind der Schieber, jede Zahl nur einmal (Karte 7A066404, f-ba27e8f0)
 
@@ -1955,6 +1973,8 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Karten:** Alle Ansichten zeigen Karten über `web/src/lib/taskChanges.ts`. Eine Änderung im Kartenfenster steht damit im selben Moment in Liste, Board, Eingang und Zählern.
 - **Reihenfolge:** Änderungen an derselben Karte gehen nacheinander hinaus, jede mit der neuesten Version. Verschiedene Karten gehen gleichzeitig, nur Verschiebungen auf einem Board nacheinander (sonst stimmt die Stelle nicht).
 - **Ablehnung:** Der Hinweis nennt den Eintrag. Er liegt am unteren Rand (am Handy über der Tableiste) über der Seite und verschiebt nichts (27.12., Grund: sonst traf der nächste Tipp eine andere Karte; oben verdeckte er „Mehr Optionen“ im Projektkopf, gefunden vom vollen Browser-Lauf 52160518541). Getippter Text geht zurück ins Feld; steht dort schon neuer Text, wartet er daneben mit „Wieder einsetzen“, jede abgelehnte Fassung für sich.
+- **Verlorene Antwort (28.12., Abnahme f-c7c88788):** Ohne Antwort (Netz weg, 408, 502, 504) heißt es nie „nicht gespeichert“. Legt die Aktion aus Getipptem einen Eintrag an (Karte, Kommentar, Kriterium, Unteraufgabe, Meilenstein), liest die Web-App die Liste nach: Eintrag da = gespeichert; nicht da = abgelehnt; Server nicht erreichbar = „Unklar“, und vor dem nächsten Senden desselben Textes wird erst nachgesehen (auch nach dem Neuladen). Grund für Nachlesen statt Vorgangsnummer: Nur Kommentare haben serverseitig einen Idempotency-Key; so bleibt es eine reine Web-Änderung mit einem Weg für alle. Grenze: Geht bei einer Schnelleingabe mit Datum oder Label die Antwort verloren, steht die Karte ohne diese Angaben da.
+- **Abgelehnter Projektname/-beschreibung (28.12.):** Der Kasten mit dem Text liegt über der Seite am unteren Rand und nennt den Grund; der Seitenhinweis entfällt dafür, solange das Projekt offen ist.
 - **Titel und Beschreibung** (27.12., Kartenkommentar 26.12.): Das Feld bleibt offen, der Text bleibt, der Grund steht am Feld mit „Nochmal speichern“ und „Verwerfen“. Ein zweiter Hinweis erscheint nur, wenn die Karte schon zu ist.
 - **Zeitleiste** (27.12.): Ist die Detailansicht schon zu, nennt der Hinweis der Seite die Karte.
 - **Seite eines Projekts** (27.12.): Der gemerkte Stand wird nur beim Wechsel des Projekts eingesetzt. Vorher setzte jedes erfolgreiche Speichern die Seite zurück und löschte den Hinweis auf eine gleichzeitig abgelehnte Änderung.
@@ -1963,3 +1983,8 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Entscheidungen in „Für dich“** bleiben bei `settle.svelte.ts` (Karte 8D7100AF). Der Stapel kann `instant.run` für das Zurücknehmen übernehmen.
 - **Seite neu laden oder schließen:** Eine abgeschickte Änderung kommt trotzdem an (`keepalive`, bis 60 KB gleichzeitig). Solange etwas unterwegs ist oder abgelehnter Text wartet, fragt der Browser vor dem Verlassen nach. Grund: Früher hielt die gesperrte Taste so lange auf; ohne sie brach ein schnelles Neuladen die Speicherung ab (gefunden von `project-head.spec.ts`).
 - **Abgelehnter Text übersteht Neuladen** (27.12., Grund: „Text geht nie verloren“, Safari fragt am iPhone nicht nach): Er liegt je Konto im Speicher des Geräts, bis er gesendet oder verworfen wird; „Abmelden“ löscht ihn.
+
+## 27.12.2026: Fragen und Reviews zum Vorladen ankündigen (Karte 48E56CE8)
+
+- Auftrag zu C7C51871 (Lino 26.12.): Der Server ergänzt bei Fragen und Reviews `aps.content-available: 1`, damit die iPhone-App im Hintergrund laden kann. Der bisherige Hinweis bleibt sichtbar. Kennungen, Texte und die Einstellung „Inhalte anzeigen“ bleiben gleich, damit keine weiteren vertraulichen Inhalte auf dem Sperrbildschirm stehen.
+- Die App-Umsetzung und der Nachweis auf dem iPhone gehören zu C7C51871. iOS entscheidet, wann es die App dafür aufweckt. Nach manuellem Beenden startet iOS die App dafür bis zum erneuten Öffnen nicht automatisch. [Apple-Dokumentation](https://developer.apple.com/documentation/uikit/uiapplicationdelegate/application(_:didreceiveremotenotification:fetchcompletionhandler:))

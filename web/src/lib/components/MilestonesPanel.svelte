@@ -59,7 +59,12 @@
 				if (id === project.id) items = [...items, { milestone, tasks: [] }];
 			},
 			refresh: [load],
-			text: { key: `milestone:${id}`, value: name }
+			text: { key: `milestone:${id}`, value: name },
+			created: !loaded ? undefined : {
+				title: name,
+				known: items.map((m) => m.milestone.id),
+				list: async () => (await api.milestones(id)).map((m) => ({ id: m.milestone.id, title: m.milestone.title }))
+			}
 		});
 		if (!ok && !due) due = when;
 	}

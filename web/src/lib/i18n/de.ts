@@ -26,6 +26,7 @@ import { deAssistant } from './de-assistant.js';
 import { deAssistantChat } from './de-assistant-chat.js';
 import { dePhone } from './de-phone.js';
 import { deReactions } from './de-reactions.js';
+import { deSidebar } from './de-sidebar.js';
 
 export const de = {
 	...deDashboard,
@@ -34,6 +35,7 @@ export const de = {
 	...deAssistantChat,
 	...dePhone,
 	...deReactions,
+	...deSidebar,
 	...deVoicePrivacy,
 	...deNotify,
 	...deNotifyProject,
@@ -110,11 +112,15 @@ export const de = {
 
 	'instant.refused': '{what} wurde nicht gespeichert. {reason}',
 	'instant.refusedMany': 'Nicht gespeichert: {what}. {reason}',
+	'instant.unsure': 'Unklar, ob {what} gespeichert wurde. {reason}',
+	'instant.unsureMany': 'Unklar, ob gespeichert: {what}. {reason}',
 	'instant.creating': 'Wird angelegt',
 	'instant.unsent': 'Nicht gespeichert, dein Text ist noch da:',
+	'instant.unsent.unsure': 'Unklar, ob gespeichert. Dein Text ist noch da:',
 	'instant.unsent.restore': 'Wieder einsetzen',
 	'instant.unsent.discard': 'Verwerfen',
 	'instant.field': 'Nicht gespeichert. {reason}',
+	'instant.fieldUnsure': 'Unklar, ob gespeichert. {reason}',
 	'instant.field.retry': 'Nochmal speichern',
 	'conflict.title': 'Zwischenzeitlich geändert',
 	'conflict.body':

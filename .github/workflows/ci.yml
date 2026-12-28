@@ -289,7 +289,7 @@ jobs:
       # ADR 0018: project onboarding with real HTTP, OAuth and MCP calls; SQLite mode, no Docker.
       - name: Onboarding E2E (import_plan, record_sync, OAuth PKCE, MCP)
         run: E2E_MODE=sqlite scripts/onboarding-e2e.sh "$RUNNER_TEMP/onboarding-e2e"
-      # Browser specs against the binary built above (cards B8B5E8F6, 76496935, B03E21B4, 837D3736, D091535A, DD631E39): one call,
+      # Browser specs against the binary built above (cards B8B5E8F6, 76496935, B03E21B4, 837D3736, D091535A, DD631E39, A7041CE6, 17D0D217): one call,
       # so the PWA is installed and built once; every spec still gets its own backend and database, and a red one does not stop
       # the others. The full browser matrix stays in e2e.yml. svelte-check and vitest run in the job "PWA" (WEB_CHECK_UNIT=0).
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -303,7 +303,7 @@ jobs:
           export PROFILE_SHOTS="$RUNNER_TEMP/profile-shots" TRASH_SHOTS="$RUNNER_TEMP/trash-shots"
           export VISIBILITY_SHOTS="$RUNNER_TEMP/visibility-shots" E2E_SHOTS="$RUNNER_TEMP/deploy-reader-shots"
           WEB_CHECK_UNIT=0 E2E_NATIVE=.build/debug/App scripts/web-check.sh pipeline-stage-one pipeline-stage-two machines \
-            invite-confirmation profile-picture trash visibility deploy-reader project-delete-runner devices
+            invite-confirmation profile-picture trash visibility deploy-reader project-delete-runner devices rail-gauge sidebar-search
       - name: Keep the profile pictures
         if: failure()
         continue-on-error: true

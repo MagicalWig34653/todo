@@ -34,6 +34,18 @@
 		title = '';
 		const line: Task = { id: temporaryID(), projectID: task.projectID, title: v, description: '', status: 'open', version: 0 };
 		const parent = task;
+		const known = [...shown, ...workspace.tasks].map((s) => s.id);
+		/** The server's subtasks; a card made just now whose parent was not set (lost answer) is attached first. */
+		const list = async () => {
+			const subs = (await api.taskContext(parent.id)).subtasks;
+			if (subs.some((s) => !known.includes(s.id) && s.title === v)) return subs;
+			const loose = (await api.listTasks(parent.projectID, false, { compact: true })).find(
+				(s) => !known.includes(s.id) && s.title === v && Date.parse(s.createdAt ?? '') > Date.now() - 10 * 60_000
+			);
+			if (!loose) return subs;
+			await api.setTaskStructure(loose.id, { parentTaskID: parent.id });
+			return [...subs, loose];
+		};
 		void instant.run<Task[], void>(key, {
 			what: v,
 			patch: (list) => [...list, line],
@@ -48,7 +60,8 @@
 				}
 			},
 			refresh: behind(),
-			text: { key, value: v }
+			text: { key, value: v },
+			created: { title: v, known, list }
 		});
 		input?.focus();
 	}

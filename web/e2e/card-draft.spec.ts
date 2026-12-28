@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from './support/systemprotokolle';
+import type { Locator } from '@playwright/test';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/card-draft.spec.ts --project=chromium
@@ -27,6 +28,7 @@ const draft = () => page.getByTestId('card-draft');
 const select = (name: string) => draft().getByRole('combobox', { name, exact: true });
 const description = () => draft().getByRole('textbox', { name: 'Beschreibung', exact: true });
 const due = () => draft().locator('input[type="date"][aria-label="Fälligkeit"]');
+type Box = { x: number; y: number; width: number; height: number };
 type ListedTask = { id: string; title: string; description: string; columnID?: string | null; labels?: string[] };
 const tasks = async () => (await (await page.request.get(`/v1/tasks?projectID=${projectID}&includeLabels=true`)).json()) as ListedTask[];
 const shot = (name: string) => page.screenshot({ path: join(SHOTS, `${name}.png`) });
@@ -141,6 +143,70 @@ for (const scheme of ['light', 'dark'] as const) {
 		expect((await tasks()).length).toBe(before);
 	});
 }
+
+// Card 7052F82F: "Schreiben/Vorschau" is the shared switch (equal segments, a thumb that slides), flush with the field, and
+// the field keeps its place and shape when the view changes.
+test('write/preview is the shared switch and nothing shifts when it changes', async () => {
+	const measured: { where: string; switch: Box; keys: Box[]; thumb: Box | null; field: Box; radius: string; preview: Box; previewRadius: string; motion: string }[] = [];
+	for (const scheme of ['light', 'dark'] as const) {
+		for (const [width, height] of [[1280, 860], [390, 844]] as const) {
+			await page.emulateMedia({ colorScheme: scheme });
+			await page.setViewportSize({ width, height });
+			await page.goto('/');
+			await page.getByTestId(width < 600 ? 'fab' : 'create-task-open').click();
+			await expect(draft()).toBeVisible();
+			await draft().getByLabel('Titel', { exact: true }).fill('Flyer für das Sommerfest');
+			await description().fill('**Bis Freitag** drucken lassen\n\n- Entwurf abstimmen\n- Angebot einholen');
+			const group = draft().getByRole('group', { name: 'Beschreibung' });
+			const section = draft().locator('section').first();
+			const where = `${width}-${scheme}`;
+			const box = (l: Locator) => l.evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+			const radius = (l: Locator) => l.evaluate((e) => getComputedStyle(e).borderTopLeftRadius);
+			await section.screenshot({ path: join(SHOTS, `switch-write-${where}.png`) });
+			const field = await box(description());
+			const fieldRadius = await radius(description());
+			await group.getByRole('button', { name: 'Vorschau' }).click();
+			await page.mouse.move(0, 0);
+			const previewField = draft().getByTestId('draft-preview-field');
+			await expect(previewField).toContainText('Bis Freitag');
+			const thumb = group.locator('.slide-thumb');
+			const motion = (await thumb.count()) ? await thumb.evaluate((e) => `${getComputedStyle(e).transitionProperty} ${getComputedStyle(e).transitionDuration}`) : '';
+			if (await thumb.count()) await thumb.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+			await section.screenshot({ path: join(SHOTS, `switch-preview-${where}.png`) });
+			await page.screenshot({ path: join(SHOTS, `switch-window-${where}.png`) });
+			measured.push({
+				where, motion,
+				switch: await box(group),
+				keys: await Promise.all((await group.getByRole('button').all()).map(box)),
+				thumb: (await thumb.count()) ? await box(thumb) : null,
+				field, radius: fieldRadius,
+				preview: await box(previewField), previewRadius: await radius(previewField)
+			});
+			// Large text: the labels stay whole (the switch wraps or stacks).
+			await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+			await expect.poll(() => group.locator('[data-label]').evaluateAll((all) => all.filter((l) => l.getBoundingClientRect().right > l.closest('button')!.getBoundingClientRect().right + 0.5).length), `${where}: whole labels at 200 %`).toBe(0);
+			await section.screenshot({ path: join(SHOTS, `switch-large-${where}.png`) });
+			await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+			// Back to writing: the text is still there.
+			await group.getByRole('button', { name: 'Schreiben' }).click();
+			await expect(description()).toHaveValue(/Bis Freitag/);
+			await page.keyboard.press('Escape');
+			await expect(dialog()).toHaveCount(0);
+		}
+	}
+	console.log(JSON.stringify(measured));
+	for (const m of measured) {
+		expect(Math.abs(m.keys[0]!.width - m.keys[1]!.width), `${m.where}: equal segments`).toBeLessThan(1);
+		expect(m.thumb, `${m.where}: sliding thumb`).not.toBeNull();
+		expect(Math.abs(m.thumb!.x - m.keys[1]!.x), `${m.where}: thumb on the chosen key`).toBeLessThan(1);
+		expect(Math.abs(m.thumb!.width - m.keys[1]!.width), `${m.where}: thumb as wide as the key`).toBeLessThan(1);
+		expect(m.motion, `${m.where}: thumb slides`).toMatch(/transform|all/);
+		expect(Math.abs(m.switch.x + m.switch.width - (m.field.x + m.field.width)), `${m.where}: flush with the field`).toBeLessThan(1);
+		expect(m.preview, `${m.where}: preview sits where the field sits`).toEqual(m.field);
+		expect(m.previewRadius, `${m.where}: same corners`).toBe(m.radius);
+	}
+	await page.setViewportSize({ width: 1280, height: 860 });
+});
 
 test('phone: the "+" in the bottom bar opens the same draft', async () => {
 	await page.emulateMedia({ colorScheme: 'light' });
