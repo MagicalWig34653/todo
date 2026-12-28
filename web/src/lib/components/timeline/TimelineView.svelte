@@ -3,12 +3,13 @@
 	import { api } from '#lib/api.js';
 	import { TIME_ZONE } from '#lib/calendar.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { startLiveRefresh } from '#lib/liveRefresh.js';
 	import type { ProjectGroup } from '#lib/projectGroups.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import {
-		addDays, dayOf, extraMilestones, GROUPINGS, groupRows, STEP_DAYS, parseView, viewQuery, windowOf, ZOOMS,
+		addDays, dayOf, extraMilestones, GROUPINGS, groupRows, STEP_DAYS, TIMELINE_ROWS, parseView, viewQuery, windowOf, ZOOMS,
 		type TimelineResponse, type TimelineUnscheduled, type ViewState
 	} from '#lib/timeline.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -26,6 +27,7 @@
 	import TimelineChart from './TimelineChart.svelte';
 	import TimelineList from './TimelineList.svelte';
 	import TimelineDetail from './TimelineDetail.svelte';
+	import TimelineLegend from './TimelineLegend.svelte';
 
 	/** Main area "Zeitleiste" (UX concept §6, step 8): reading the plan; −/+ in the detail moves a date by one day. */
 	let { query = '', onquery, ontasks }: { query?: string; onquery: (query: string) => void; ontasks: () => void } = $props();
@@ -53,7 +55,13 @@
 	let wide = $state(false);
 	let ready = $state(false);
 
-	let data = $state<TimelineResponse | null>(null);
+	/** As read from the server; `data` shows the moves of this tab over it. */
+	let read = $state.raw<TimelineResponse | null>(null);
+	const data = $derived.by(() => {
+		if (!read) return null;
+		const rows = instant.show(TIMELINE_ROWS, read.rows);
+		return rows === read.rows ? read : { ...read, rows };
+	});
 	let truncated = $state(false);
 	let failed = $state<'load' | 'missing' | null>(null);
 	let loading = $state(true);
@@ -74,9 +82,13 @@
 	const scope = $derived(view.projectGroup ? { groupID: view.projectGroup } : view.project ? { projectID: view.project } : {});
 	const selection = $derived(view.projectGroup ? `g:${view.projectGroup}` : view.project ? `p:${view.project}` : '');
 	const empty = $derived(!!data && groups.length === 0);
+	const manyRows = $derived(groups.reduce((sum, group) => sum + group.rows.length, 0) > 10);
 
 	let seq = 0;
-	async function load() {
+	/** An answer overtaken by a newer read waits for that one: whoever reloads can rely on the page being fresh. */
+	let newest: Promise<void> = Promise.resolve();
+	const load = (): Promise<void> => (newest = readRows());
+	async function readRows(): Promise<void> {
 		const mine = ++seq;
 		const r = range, s = scope;
 		try {
@@ -88,16 +100,16 @@
 				all.rows = [...all.rows, ...page.rows];
 				all.edges = [...all.edges, ...page.edges];
 			}
-			if (mine !== seq) return;
-			data = all;
+			if (mine !== seq) return newest;
+			read = all;
 			truncated = !!page.nextCursor;
 			failed = null;
 			if (undatedOpen) void loadUndated();
 			else undated = null;
 		} catch (e) {
-			if (mine !== seq) return;
+			if (mine !== seq) return newest;
 			failed = (e as { status?: number }).status === 404 ? 'missing' : 'load';
-			if (failed === 'missing') data = null;
+			if (failed === 'missing') read = null;
 		} finally {
 			if (mine === seq) loading = false;
 		}
@@ -160,7 +172,7 @@
 		const id = value.slice(2);
 		view = value.startsWith('p:') ? { zoom, group, project: id } : value.startsWith('g:') ? { zoom, group, projectGroup: id } : { zoom, group };
 		selected = null;
-		data = null;
+		read = null;
 	}
 	function step(dir: 1 | -1) {
 		jumpTo = null;
@@ -173,6 +185,8 @@
 	}
 	const openCard = (id: string) => cardDetail.open({ type: 'task', id });
 </script>
+
+{#snippet legend()}<TimelineLegend arrows={!phone && !!data?.edges.length} />{/snippet}
 
 {#snippet zoom()}
 	<Segmented
@@ -248,6 +262,8 @@
 		{#if truncated}<p class="text-warning mb-2 text-sm" role="status">{t('timeline.truncated')}</p>{/if}
 		<div class="flex min-w-0 items-start gap-4">
 			<div class="min-w-0 flex-1">
+				<!-- With many rows the key would be out of sight below them, so it stands above. -->
+				{#if !empty && manyRows}<div class="mb-3">{@render legend()}</div>{/if}
 				{#if empty}
 					<EmptyState title={t('timeline.empty')} icon={CalendarRange}>
 						<p>{t('timeline.emptyHint')}</p>
@@ -263,6 +279,8 @@
 				{:else}
 					<TimelineChart {groups} edges={data.edges} from={data.from} days={range.days} zoom={view.zoom} {today} {jump} focus={jumpTo ?? anchor} by={view.group} milestones={data.milestones} {selected} {collapsed} onselect={(id) => (selected = id)} />
 				{/if}
+
+				{#if !empty && !manyRows}{@render legend()}{/if}
 
 				{#if data.unscheduledCount > 0 && (!empty || undatedOpen)}
 					<section class="mt-4">

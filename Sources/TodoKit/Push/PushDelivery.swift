@@ -21,6 +21,7 @@ struct PushMessage: Equatable, Sendable {
 
     func payload() throws -> Data {
         var aps: [String: Any] = ["alert": ["title": title, "body": body], "sound": "default", "mutable-content": 1, "category": category]
+        if kind == "question" || kind == "review" { aps["content-available"] = 1 }
         if timeSensitive { aps["interruption-level"] = "time-sensitive" }
         if let badge { aps["badge"] = badge }
         if let threadID { aps["thread-id"] = threadID }

@@ -97,15 +97,16 @@ test('wide screens: rail and panel have the measures of the design template, ope
 	await page.getByRole('button', { name: 'Seitenleiste einblenden' }).click();
 });
 
-test('the day gauge shows today and cannot be operated', async () => {
+test('the day gauge shows today and is a key for the choice', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/for-you');
 	const gauge = page.getByTestId('day-meter');
-	await expect(gauge).toHaveAccessibleName('Heute 1 von 3 erledigt');
+	await expect(gauge).toHaveAccessibleName('Heute 1 von 3 erledigt. Anzeige wählen');
 	await expect(gauge.getByTestId('day-done')).toHaveText('1');
 	await expect(gauge.locator('i[data-on]')).not.toHaveCount(0);
-	const state = await gauge.evaluate((el) => ({ cursor: getComputedStyle(el).cursor, focusable: el.matches('[tabindex], button, a, input') || !!el.querySelector('[tabindex], button, a, input') }));
-	expect(state).toEqual({ cursor: 'default', focusable: false });
+	// Card A7041CE6: a click opens the choice of what the gauge shows.
+	await expect(gauge).toHaveAttribute('aria-haspopup', 'dialog');
+	expect(await gauge.evaluate((el) => getComputedStyle(el).cursor)).toBe('pointer');
 });
 
 test('keys show keyboard focus, a low window shows fewer ticks', async () => {

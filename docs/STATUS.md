@@ -1,19 +1,13 @@
 # Status
 
-## 24.12.2026: Board abnahmereif, Belege von main (Karte `9E99565E`, f-c71c2de7, PR #321; kein Deploy)
+## 27.12.2026: iPhone-Vorladesignal für Fragen und Reviews (`48E56CE8`, f-de4f7d27)
 
-- Abnahme f-c71c2de7: Kopfzeile bei „nur lesen“ nennt nichts Wartendes mehr; leeres Board bietet „Erste Aufgabe anlegen“.
-- Behoben: Wort unter der Sprechtaste („Kein Anruf“/„Anruflimit“), Projektname und „⋯“ am schmalen Handy, gekürzter Projektname in der Seitenleiste am Tablet.
-- `board-v2` E2E nimmt die Zustände (Laden, Fehler, leer, volle Spalte, nur lesen) an Rechner und Handy, hell und dunkel auf.
-- Bilder und Abweichungsliste: `orchestrator/berichte/todolino-board-abnahme-c71c2de7/`. Die Vergleichsbilder mit den Daten des Entwurfs erzeugt `board-draft-pictures.spec.ts` von dort (nicht Teil von main, Lauf über `e2e.yml` von einem kurzlebigen Branch).
-- Offen: Linos Ja zu den Punkten „bewusst anders“; Server-Deploy.
+- Server in `brain/push-prefetch-48e56ce8`: `aps.content-available: 1` bei `question` und `review` für C7C51871. Sichtbarer Alert, Texte und `showContent` wie bisher. Additiver APNs-Vertrag 1.9.0, siehe ADR 0021. Keine Migration und kein Deploy.
+- Der Versandtest `PushTests.testQuestionAndReviewReachCollaboratorsButNotTheirAuthor` war zuerst rot, weil das Feld in beiden Nutzlasten fehlte (1 Test, 2 erwartete Fehler). Mit der Änderung sind lokal 67 Tests auf SQLite grün (`PushTests|SecurityAlarmTests|ProjectNotifyTests|AssignmentViewDataTests`). YAML und `git diff --check` sind grün.
+- Stand: Code `a2b13bc95`, `main` aus PR #433 ohne Überschneidung im Server eingearbeitet. [PR #434](https://github.com/MagicalWig34653/todo/pull/434) dokumentiert den Linux-Prüfstand und die Übernahme nach `main`. Die ersten beiden gezielten MariaDB-Läufe erreichten beim Kompilieren das Speicherlimit der Test-VM. App-Test und Messung folgen mit C7C51871.
 
-## 26.12.2026: Browser-Tests auf `main` wieder grün (Karte `7A066404`, f-3d98c785; Branch `brain/e2e-main-green-7a066404-1226`; kein Deploy, kein TestFlight)
 
-- `card-design` war durch PR #385 schon behoben. Behoben hier: `nav-denksekunde`, `speed` (Produkt), `lists-design`, `card-detail`, `passkey-flow` (Test).
-- Lokal gegen das veröffentlichte Backend-Image mit der PWA des Zweigs grün: `nav-denksekunde` 9/9, `speed`, `card-detail`, `lists-design`; vitest 2692/2692.
-- Zusammengeführt: PR #397 und #401. Voller E2E-Lauf auf `main` grün: 51945663765 (`b8243b45f`, 214/214), später auch 51961881347 (`f8c9d4e84`, 214/214).
-- Spätere volle Läufe mit neueren Änderungen anderer Karten waren teils wieder rot (u. a. 51975645032: `review-undo`, `square-keys`); nicht Teil dieses Auftrags.
+## 26.12.2026: Knöpfe wirken sofort, Teil A Web-App (Karte `AC2D6402`, f-a1c8ed67 und f-c7c88788; Branch `brain/resume-f-a1c8ed67`, kein Deploy)
 
 ## 26.12.2026: Projekt mit Rechner-Vorgeschichte löschen (Karte `E4213909`, f-4de87dd3; Branch `brain/project-delete-e4213909-1226`; kein Deploy, kein Release)
 
@@ -47,7 +41,7 @@
 
 ## 25.12.2026: Verbindungen mit Unterprojekten (Karte `BBD9F607`, f-e0fe1901; Branch `brain/oauth-subprojects-bbd9f607-1225`, kein Deploy)
 
-- Haken „mit Unterprojekten“ auf der Zustimmungsseite, unter „Verbundene Apps“ und in `set_connection_projects`; spätere Unterprojekte gehören dazu, abgewählte nie (ADR 0056, Handbuch 1.115.0, Migration `AddSelectionSubtrees`).
+- Haken „mit Unterprojekten“ auf der Zustimmungsseite, unter „Verbundene Apps“ und in `set_connection_projects`; spätere Unterprojekte gehören dazu, abgewählte nie (ADR 0056, Handbuch 1.117.0, Migration `AddSelectionSubtrees`).
 - Ein Satz vor „Erlauben“ sagt, was gilt. „Alle meine“ zählt verwaltete Teamprojekte mit; Server-Verwaltung wird nur Server-Admins angeboten.
 - Nicht freigegebenes Projekt: Assistenten bekommen `project_not_released` statt `not_found`, wenn die Person es lesen kann.
 - Rot belegt (26.12., Tests aus `98de2038a` gegen `Sources` von `8e17b6548`, `swift test --filter ConnectionSubprojectsTests`): u. a. `testNewSubprojectIsReachedWithoutAnyFurtherStep` und `testDeselectedSubprojectNeverComesBack` scheitern; `testForeignProjectsStayInvisible` ist schon dort grün, es sichert eine bestehende Grenze.
@@ -1018,3 +1012,11 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 ## Hinweise zur PWA-Werkzeugkette
 - `shadcn-svelte init` ist ohne TTY nicht nutzbar (fragt Preset) und `svelte-kit` 3 erzeugt kein `tsconfig` für die CLI (`$app/tsconfig`). Workaround: `components.json` von Hand, `add` mit temporär vereinfachter `tsconfig.json`; `src/lib/utils.ts` (cn) von Hand. Neue Komponenten ebenso hinzufügen und Importe auf `.../index.js` setzen.
 - pnpm nicht installiert; es wird npm verwendet.
+
+- Abhaken, Status und Spalte, Zuständige, Titel und Text, Unteraufgaben, Labels, Kriterien, Termine, Zeitleiste, Kommentare, Reaktionen, Favorit und Mitteilungs-Schalter zeigen ihr Ergebnis sofort. Lehnt der Server ab, springt nur dieser Eintrag zurück.
+- Code: `web/src/lib/instant.svelte.ts` (Baustein), `web/src/lib/taskChanges.ts` (Karten), `web/src/lib/pendingCards.ts`. Regeln und bewusst wartende Aktionen: `docs/ENTSCHEIDUNGEN.md`.
+- 27.12.: Hinweis liegt am unteren Rand. `speed.spec.ts` (Frage „Variante 1“) war schon auf main veraltet, seit „Für dich“ das Neueste zuerst zeigt (229A5A87): prüft jetzt „Variante 12“. Die main-Läufe von `e2e.yml` seit 12:58 UTC, die „success“ melden, haben die Browser-Prüfung übersprungen oder nur einen Spec gefahren.
+- Tests: `web/tests/instant.test.ts`, `taskChanges.test.ts`, `instantRule.test.ts`; `web/e2e/instant-actions.spec.ts` (2 s Verzögerung, höchstens 100 ms bis zum Ergebnis, Ablehnung je Aktion). Gemessen am 27.12.2026: vorher 2.000 bis über 6.000 ms, danach höchstens 45 ms (39 Aktionen).
+- Meilensteine (Anlegen, Zuordnen, Lösen) wirken seit 27.12. ebenfalls sofort.
+- Termin und Priorität tragen keine Version: Nach dem Speichern liest sich deshalb auch die Projektseite hinter dem Kartenfenster neu (`workspace.refreshOpenProject`).
+- Offen: Teil B (langsame Anfragen sichtbar machen, Server beschleunigen) und die iPhone-App sind eigene Aufträge.

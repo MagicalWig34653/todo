@@ -2,6 +2,7 @@
 	import { api, type OAuthGrant, type Project } from '#lib/api.js';
 	import type { BrainMandate } from '#lib/brainMandate.js';
 	import { t } from '#lib/i18n/index.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { buildTree, flatten, type DropPlan } from '#lib/projectTree.js';
 	import { isOwner } from '#lib/access.js';
@@ -111,7 +112,7 @@
 		const ok = await attempt(async () => {
 			const project = await api.createProject(name, addParent || null);
 			created = project;
-			workspace.projects = [...workspace.projects, project];
+			workspace.adoptProject(project);
 			if (addGroupIDs.length) await api.setGroupsOfProject(project.id, $state.snapshot(addGroupIDs));
 			if (addAccess.length) await share(project.id, { known: addAccess.map((c) => c.grantID), checked: $state.snapshot(addAccessIDs) });
 		});
@@ -133,23 +134,23 @@
 		for (const m of plan.mandates) await api.putBrainMandateSelection(m.grantID, m.selection);
 	}
 
-	const patch = (updated: Project) => (workspace.projects = workspace.projects.map((p) => (p.id === updated.id ? updated : p)));
-	const reload = () => workspace.reloadProjects();
-	const rename = (p: Project, name: string) => attempt(async () => patch(await api.renameProject(p, name)), reload);
-	const move = (p: Project, parentID: string | null) => attempt(async () => patch(await api.moveProject(p, parentID)), reload);
+	const reload = workspace.refreshProjects;
+	const rename = (p: Project, name: string) => workspace.changeProject(p.id, (x) => ({ ...x, name }), (now) => api.renameProject(now, name));
+	const move = (p: Project, parentID: string | null) => attempt(async () => workspace.adoptProject(await api.moveProject(p, parentID)), reload);
 	const addSub = (parentID: string, name: string) =>
-		attempt(async () => (workspace.projects = [...workspace.projects, await api.createProject(name, parentID)]));
-	const favorite = (p: Project) => attempt(() => workspace.toggleFavorite(p.id));
+		attempt(async () => workspace.adoptProject(await api.createProject(name, parentID)));
+	const favorite = (p: Project) => workspace.toggleFavorite(p.id);
 	/** Own order only unless the parent changes (then `manage` is needed and the project version is sent). */
 	const reorder = (p: Project, plan: DropPlan) =>
 		attempt(async () => {
 			await api.putProjectPosition(p, plan.index, plan.reparent ? plan.parentID : undefined);
-			await workspace.reloadProjects();
+			instant.refresh([workspace.refreshProjects]);
 		}, reload);
 	const remove = (p: Project) =>
 		attempt(async () => {
 			await api.deleteProject(p.id);
-			await Promise.all([workspace.reloadProjects(), workspace.reloadTasks()]);
+			workspace.projects = workspace.projects.filter((x) => x.id !== p.id);
+			instant.refresh([workspace.refreshProjects, workspace.refreshTasks]);
 		}, reload);
 </script>
 

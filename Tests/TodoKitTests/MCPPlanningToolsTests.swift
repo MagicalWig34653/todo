@@ -205,6 +205,14 @@ final class MCPPlanningToolsTests: XCTestCase {
             XCTAssertTrue(missing.0); XCTAssertEqual(missing.1, "invalid_window")
             let wide = try await call(f, "get_timeline", ["from": "2027-01-01", "to": "2028-03-01"], token)
             XCTAssertTrue(wide.0); XCTAssertEqual(wide.1, "window_too_large")
+            // The real working time from the history reaches agents too (card 7DEEAC43).
+            try await appendActivity(taskID: undated.requireID(), actorType: .person, actorID: owner, kind: "task.claimed", subjectID: nil, on: db)
+            undated.status = "in_progress"; try await undated.save(on: db)
+            let worked = try await call(f, "get_timeline", ["from": "2020-01-01", "to": "2021-01-01"], token)
+            XCTAssertEqual(((worked.2 as? [String: Any])?["rows"] as? [[String: Any]])?.count, 0, "work of today is not in an old window")
+            let today = CalendarDay(Date(), in: TimeZone(identifier: "UTC")!)
+            let now = try await call(f, "get_timeline", ["from": today.adding(days: -7).text, "to": today.adding(days: 7).text], token)
+            XCTAssertNotNil(((now.2 as? [String: Any])?["rows"] as? [[String: Any]])?.first { $0["title"] as? String == "Undated" }?["workStart"] as? String)
         } catch { await f.test.shutdown(); throw error }
         await f.test.shutdown()
     }

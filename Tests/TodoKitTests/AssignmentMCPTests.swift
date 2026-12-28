@@ -30,6 +30,24 @@ final class AssignmentMCPTests: XCTestCase {
         await f.test.shutdown()
     }
 
+    /// Card 229A5A87: `list_for_me` cuts at `limit` from the old end.
+    func testListForMeKeepsTheNewestQuestionsAtTheLimit() async throws {
+        try await with { f, access, _, task in
+            let me = try f.user.requireID().uuidString
+            var ids: [String] = []
+            for i in 0..<3 {
+                let asked = try await call(f, "ask_question", ["taskID": task, "prompt": "q\(i)", "assigneeID": me], access)
+                let id = try XCTUnwrap(asked.json?["id"] as? String, asked.text)
+                ids.append(id)
+                try await TaskQuestion.query(on: f.test.app.db).filter(\.$id == XCTUnwrap(UUID(uuidString: id)))
+                    .set(\.$createdAt, to: Date(timeIntervalSince1970: 1_800_000_000 + Double(i) * 60)).update()
+            }
+            let mine = try await call(f, "list_for_me", ["limit": 2], access)
+            XCTAssertEqual((mine.json?["questions"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, [ids[2], ids[1]], mine.text)
+            XCTAssertEqual(mine.json?["truncated"] as? Bool, true)
+        }
+    }
+
     func testAgentAssignsAndForMeShowsItOnlyToThatPerson() async throws {
         try await with { f, access, designer, task in
             let me = try f.user.requireID().uuidString, other = try designer.requireID().uuidString

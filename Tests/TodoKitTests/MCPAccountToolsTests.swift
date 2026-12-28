@@ -72,6 +72,18 @@ final class MCPAccountToolsTests: XCTestCase {
         }
     }
 
+    func testSettingsRailGaugeThroughMCP() async throws {
+        try await fixture { f, access in
+            let u = try await self.call(f, "update_settings", ["revision": 0, "railGauge": "load"], access)
+            XCTAssertFalse(u.isError, u.text)
+            XCTAssertEqual(((u.json as? [String: Any])?["rail"] as? [String: Any])?["gauge"] as? String, "load")
+            let kept = try await self.call(f, "update_settings", ["revision": 1, "glow": "off"], access)
+            XCTAssertEqual(((kept.json as? [String: Any])?["rail"] as? [String: Any])?["gauge"] as? String, "load")
+            let bad = try await self.call(f, "update_settings", ["revision": 2, "railGauge": "cpu"], access)
+            XCTAssertTrue(bad.isError)
+        }
+    }
+
     func testNotificationPrefs() async throws {
         try await fixture { f, access in
             let read = try await self.call(f, "get_notification_prefs", [:], access)

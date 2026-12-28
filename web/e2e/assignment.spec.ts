@@ -324,11 +324,24 @@ test('a waiting plan of an own card is also under "Für mich"', async () => {
 	await expect(plan).toContainText('Plan fuer Ben');
 	await ben.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' }).click();
 	await expect(ben.locator('[data-testid="needs-card"][data-kind="plan"]')).toHaveCount(1);
+	// Card 229A5A87: ten newer questions push the plan out of "Ganzes Team", but not out of the own things.
+	const filler = await createTask('Neuere Fragen');
+	await ben.waitForTimeout(1100);
+	const fillers: string[] = [];
+	for (let i = 1; i <= 10; i++) fillers.push((await call<{ id: string }>(anna, 'post', `/v1/tasks/${filler}/questions`, { prompt: `Neuer ${i}?`, options: [] })).id);
+	await ben.reload();
+	await ben.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' }).click();
+	await expect(ben.locator('[data-testid="needs-card"]')).toHaveCount(10);
+	await expect(ben.locator('[data-testid="needs-card"][data-kind="plan"]')).toHaveCount(0);
+	await ben.getByTestId('for-you').getByRole('button', { name: 'Nur an mich' }).click();
+	await expect(plan).toHaveCount(1);
 	// The card belongs to Ben, so the plan is not among Anna's own things.
 	await anna.goto('/for-you');
 	await anna.getByTestId('for-you').getByRole('button', { name: 'Nur an mich' }).click();
 	await expect(forMeCard(anna, 'Review von Anna')).toBeVisible();
 	await expect(forMe(anna)).not.toContainText('Plan fuer Ben');
+	// The later tests look for older entries in the list again.
+	for (const id of fillers) await call(anna, 'post', `/v1/questions/${id}/answer`, { answer: 'Ja' });
 });
 
 test('a failing "Für mich" does not take the feed with it', async () => {

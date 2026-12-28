@@ -86,8 +86,16 @@
 		e.preventDefault();
 		const name = text.trim();
 		if (!name) return;
-		const ok = mode === 'rename' ? await onrename(project, name) : await onadd(project.id, name);
-		if (ok) mode = 'none';
+		if (mode === 'sub') {
+			if (await waitFor(() => onadd(project.id, name))) mode = 'none';
+			return;
+		}
+		// The new name stands in the row at once; a refused one comes back into the field.
+		mode = 'none';
+		if (!(await onrename(project, name)) && mode === 'none') {
+			mode = 'rename';
+			text = name;
+		}
 	}
 
 	/**
@@ -179,8 +187,19 @@
 		await onreorder(dragged, plan);
 	}
 
+	/** Moving, deleting and new sub-projects wait for the server; the pressed key shows it. */
+	let busy = $state(false);
+	async function waitFor(action: () => Promise<boolean>) {
+		if (busy) return false;
+		busy = true;
+		try {
+			return await action();
+		} finally {
+			busy = false;
+		}
+	}
 	async function moveTo(value: string) {
-		if (await onmove(project, value === '' ? null : value)) mode = 'none';
+		if (await waitFor(() => onmove(project, value === '' ? null : value))) mode = 'none';
 	}
 </script>
 
@@ -289,13 +308,13 @@
 					/>
 					<div class="flex justify-end gap-1">
 						<Button type="button" size="lg" variant="ghost" onclick={() => open('none')}>{t('common.cancel')}</Button>
-						<Button type="submit" size="lg">{t('common.save')}</Button>
+						<Button type="submit" size="lg" loading={busy}>{t('common.save')}</Button>
 					</div>
 				</form>
 			{:else if mode === 'move'}
 				<label class="flex items-center gap-2 text-sm">
 					{t('projects.moveTo')}
-					<Select class="flex-1" value={project.parentID ?? ''} onchange={(e) => moveTo(e.currentTarget.value)}>
+					<Select class="flex-1" disabled={busy} value={project.parentID ?? ''} onchange={(e) => moveTo(e.currentTarget.value)}>
 						<option value="">{t('projects.root')}</option>
 						{#each targets as target (target.project.id)}
 							<option value={target.project.id}>{'  '.repeat(target.depth)}{target.project.name}</option>
@@ -306,7 +325,7 @@
 			{:else if mode === 'delete'}
 				<p class="text-sm">{t('projects.deleteConfirm', { name: project.name })}</p>
 				<div class="flex gap-1">
-					<Button size="sm" variant="destructive" onclick={() => ondelete(project)}>{t('common.delete')}</Button>
+					<Button size="sm" variant="destructive" loading={busy} onclick={() => waitFor(() => ondelete(project))}>{t('common.delete')}</Button>
 					<Button size="sm" variant="ghost" onclick={() => open('none')}>{t('common.cancel')}</Button>
 				</div>
 			{/if}
