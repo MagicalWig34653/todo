@@ -74,6 +74,8 @@ jobs:
           key: swift-6.2-noble-${{ hashFiles('Package.resolved') }}
       - name: Build (App and tests)
         run: swift build --build-tests
+      - name: Device contract test runtime
+        run: apt-get update -qq && apt-get install -y -qq python3
       - name: Test the changed classes
         env:
           CLASSES: ${{ needs.level.outputs.swift }}
@@ -201,6 +203,8 @@ jobs:
           path: ${{ runner.temp }}
       - name: Unpack the built binaries
         run: mkdir -p .build/debug && tar -xzf "$RUNNER_TEMP/backend-build.tar.gz" -C .build/debug
+      - name: Device contract test runtime
+        run: apt-get update -qq && apt-get install -y -qq python3
       # MariaDB-only tests are skipped.
       - name: Test (shard ${{ matrix.shard }}/2)
         run: scripts/ci-test-shard.sh ${{ matrix.shard }} 2

@@ -74,7 +74,7 @@ paths:
                   description: What this device can run; everything else is shown as locked.
                   items: {$ref: '#/components/schemas/Recipe'}
                 runningJobIDs: {type: array, items: {type: string, format: uuid}}
-                diskUsedBytes: {type: integer}
+                diskUsedBytes: {type: integer, minimum: 0}
                 paused: {type: boolean, description: Whether the device has taken over the pause; confirms it to the server.}
                 os: {type: string, maxLength: 100, description: Name of the system.}
                 cpuPercent: {type: integer, minimum: 0, maximum: 100, description: Share of the whole machine the jobs use right now.}
