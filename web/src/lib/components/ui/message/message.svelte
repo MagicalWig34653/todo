@@ -23,5 +23,5 @@
 		{#if title}<p class="font-semibold">{title}</p>{/if}
 		{#if children}<p class={title ? 'text-muted-foreground' : undefined}>{@render children()}</p>{/if}
 	</div>
-	{#if action}<span class="ms-auto shrink-0">{@render action()}</span>{/if}
+	{#if action}<span class="ms-auto max-w-full min-w-0 [&_button]:h-auto [&_button]:min-h-8 [&_button]:max-w-full [&_button]:shrink [&_button]:whitespace-normal">{@render action()}</span>{/if}
 </div>

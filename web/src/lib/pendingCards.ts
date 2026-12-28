@@ -14,15 +14,27 @@ export const unsentCard = (projectID: string, place: string) => `new-card:${proj
 /** `place` is the group or lane the line belongs to. */
 export function addCard(projectID: string, place: string, columnID: string | null, title: string, reload: () => unknown, oncreated?: (taskID: string) => void): Promise<boolean> {
 	const line = { id: temporaryID(), place, title };
+	const parsed = parseQuickAdd(title);
 	return instant.run<PendingCard[], void>(pendingKey(projectID), {
 		what: title,
 		patch: (shown) => [...shown, line],
 		send: async () => {
 			await workspace.ensureMeta();
-			const made = await createQuickTask(api, parseQuickAdd(title), { projects: workspace.projects, labels: workspace.labels, defaultProjectID: projectID, columnID });
+			const made = await createQuickTask(api, parsed, { projects: workspace.projects, labels: workspace.labels, defaultProjectID: projectID, columnID });
 			oncreated?.(made.task.id);
 		},
 		refresh: [reload, workspace.refreshTasks],
-		text: { key: unsentCard(projectID, place), value: title }
+		text: { key: unsentCard(projectID, place), value: title },
+		created: {
+			title: parsed.title,
+			known: workspace.tasks.map((x) => x.id),
+			// Unknown `#project` and `/section` words stay in the stored title behind the parsed one.
+			list: async () =>
+				(await api.listTasks(undefined, false, { compact: true })).map((x) => ({
+					id: x.id,
+					title: x.title.startsWith(`${parsed.title} #`) || x.title.startsWith(`${parsed.title} /`) ? parsed.title : x.title,
+					createdAt: x.createdAt
+				}))
+		}
 	});
 }
