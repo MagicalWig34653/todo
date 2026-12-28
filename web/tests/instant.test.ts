@@ -162,4 +162,61 @@ describe('instant', () => {
 		stop();
 		expect(seen).toEqual([false, true]);
 	});
+
+	// The server may have saved although no answer came (card AC2D6402): never claim "not saved", never make it twice.
+	const lost = () => Promise.reject(new ApiError(0, 'network'));
+	const made = (id: string, title: string) => ({ id, title, createdAt: new Date().toISOString() });
+	const offline = () => Promise.reject(new ApiError(0, 'network'));
+	const entry = (list: () => Promise<{ id: string; title: string; createdAt?: string }[]>, send: () => Promise<unknown> = lost) =>
+		instant.run('list', { what: 'Hallo', patch: tick('a'), send, text: { key: 'comment', value: 'Hallo' }, created: { title: 'Hallo', known: ['old'], list } });
+
+	it('a lost answer for an entry the server has counts as saved: no message, no kept text', async () => {
+		expect(await entry(async () => [made('old', 'Hallo'), made('new', 'Hallo')])).toBe(true);
+		expect(notice.text).toBeFalsy();
+		expect(instant.unsent('comment')).toEqual([]);
+	});
+
+	it('a lost answer for an entry the server does not have is "not saved", the text is kept', async () => {
+		expect(await entry(async () => [made('old', 'Hallo'), { id: 'x', title: 'Hallo', createdAt: '2000-01-01T00:00:00Z' }])).toBe(false);
+		expect(notice.text).toContain('wurde nicht gespeichert');
+		expect(instant.unsent('comment')[0].unsure).toBeFalsy();
+	});
+
+	it('when the server cannot be asked, it is "unclear", and sending again does not make a second entry', async () => {
+		instant.open('me');
+		expect(await entry(offline)).toBe(false);
+		expect(notice.text).toContain('Unklar, ob „Hallo“ gespeichert wurde.');
+		expect(notice.text).not.toContain('nicht gespeichert');
+		expect(instant.unsent('comment')[0].unsure).toBe(true);
+		// After a reload as well: the field takes the text and sends it again.
+		instant.reset();
+		instant.open('me');
+		instant.take('comment');
+		const send = vi.fn(lost);
+		expect(await entry(async () => [made('new', 'Hallo')], send)).toBe(true);
+		expect(send).not.toHaveBeenCalled();
+		localStorage.clear();
+	});
+
+	it('still offline at the second try: nothing is sent, it stays unclear', async () => {
+		await entry(offline);
+		instant.take('comment');
+		const send = vi.fn(lost);
+		expect(await entry(offline, send)).toBe(false);
+		expect(send).not.toHaveBeenCalled();
+		expect(instant.unsent('comment')[0].unsure).toBe(true);
+	});
+
+	it('a discarded unclear text is new when typed again', async () => {
+		await entry(offline);
+		instant.discard('comment', 'Hallo');
+		const send = vi.fn(async () => undefined);
+		await entry(async () => [made('new', 'Hallo')], send);
+		expect(send).toHaveBeenCalled();
+	});
+
+	it('a change without a new entry whose answer is lost is "unclear" too', async () => {
+		await instant.run('list', { what: 'Milch', patch: tick('a'), send: lost });
+		expect(notice.text).toContain('Unklar, ob „Milch“ gespeichert wurde.');
+	});
 });

@@ -43,7 +43,7 @@ class Workspace {
 		this.#projects = this.#projects.some((x) => x.id === p.id) ? this.#projects.map((x) => (x.id === p.id ? p : x)) : [...this.#projects, p];
 	}
 	/** Changes a project at once; `send` gets the newest version. A refusal springs back. */
-	changeProject(id: string, patch: (p: Project) => Project, send: (now: Project) => Promise<Project | void>, text?: { key: string; value: string }) {
+	changeProject(id: string, patch: (p: Project) => Project, send: (now: Project) => Promise<Project | void>, text?: { key: string; value: string }, onrefused?: (e: unknown) => unknown) {
 		return instant.run<Project[], void>('projects', {
 			what: this.projects.find((p) => p.id === id)?.name ?? '',
 			patch: (shown) => shown.map((p) => (p.id === id ? patch(p) : p)),
@@ -54,7 +54,8 @@ class Workspace {
 				if (saved) this.adoptProject(saved);
 			},
 			refresh: [this.refreshProjects],
-			text
+			text,
+			onrefused
 		});
 	}
 	refreshProjects = () => this.reloadProjects();
