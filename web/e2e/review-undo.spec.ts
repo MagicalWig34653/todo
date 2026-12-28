@@ -55,6 +55,8 @@ test.beforeAll(async ({ browser }) => {
 	for (const id of [windowTask.id, toastTask.id, phoneTask.id, timeTask.id]) await post(`/v1/tasks/${id}/review`, { harmless: true, summary: 'Fertig zum Ansehen.', agentName: 'Claude Code' });
 });
 test.afterAll(async () => {
+	// The stack reads its lists again in the background; an intercepted read may still be under way.
+	await page?.unrouteAll({ behavior: 'ignoreErrors' });
 	await page?.context().close();
 });
 
