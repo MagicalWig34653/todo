@@ -88,6 +88,9 @@ test('the person marks their own message and takes it back', async () => {
 	await shot('chat-reactions-review', page.locator('[data-testid="comment"]', { hasText: 'ein Detail noch' }));
 	await mine.locator('[data-testid="reaction"][data-kind="received"]').click();
 	await expect(mine.locator('[data-testid="reaction"][data-kind="received"]')).toHaveCount(0);
-	const after = (await (await page.request.get(`/v1/tasks/${ids.task}/comments`)).json()) as { id: string; reactions?: { kind: string }[] }[];
-	expect(after.find((c) => c.id === ids.cardMessage)?.reactions?.map((r) => r.kind)).toEqual(['forwarded']);
+	// The mark is gone at once, the server hears of it right after.
+	await expect.poll(async () => {
+		const after = (await (await page.request.get(`/v1/tasks/${ids.task}/comments`)).json()) as { id: string; reactions?: { kind: string }[] }[];
+		return after.find((c) => c.id === ids.cardMessage)?.reactions?.map((r) => r.kind);
+	}).toEqual(['forwarded']);
 });

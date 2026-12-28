@@ -3,8 +3,9 @@
 	import { untrack } from 'svelte';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { api, type Label } from '#lib/api.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { t } from '#lib/i18n/index.js';
-	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
+	import { attemptLoad } from '#lib/notice.svelte.js';
 	import { collectAll } from '#lib/planning.js';
 	import { onMount } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
@@ -12,14 +13,16 @@
 	/** `compact` (card sidebar): no placeholder text; the picker shows only while `showPicker`. */
 	let { taskID, compact = false, showPicker = true, readonly = false }: { taskID: string; compact?: boolean; showPicker?: boolean; readonly?: boolean } = $props();
 
-	let assigned = $state<Label[]>([]);
+	/** As read from the server; `assigned` shows the changes of this tab over it. */
+	let read = $state.raw<Label[]>([]);
+	const key = $derived(`labels:${taskID}`);
+	const assigned = $derived(instant.show(key, read));
 	let all = $state<Label[]>([]);
-	let pick = $state('');
 
 	const free = $derived(all.filter((l) => !assigned.some((a) => a.id === l.id)));
 
 	async function load() {
-		[assigned, all] = await Promise.all([
+		[read, all] = await Promise.all([
 			api.taskLabels(taskID).then((p) => p.items),
 			collectAll((c) => api.shareNext(() => api.listLabels(c)))
 		]);
@@ -32,23 +35,33 @@
 	});
 	onMount(() =>
 		startLiveRefresh(async () => {
-			const before = assigned;
+			const before = read;
 			const next = await api.taskLabels(taskID).then((p) => p.items);
-			if (assigned === before && !sameList(assigned, next)) assigned = next;
+			if (read === before && !sameList(read, next)) read = next;
 		}, { guardEditing: true })
 	);
 
-	async function add() {
-		if (!pick) return;
-		const id = pick;
-		if (await attempt(() => api.addTaskLabel(taskID, id), load)) {
-			pick = '';
-			await attempt(load);
-		}
+	function add(e: Event & { currentTarget: HTMLSelectElement }) {
+		const label = free.find((l) => l.id === e.currentTarget.value);
+		e.currentTarget.value = '';
+		if (!label) return;
+		const to = taskID;
+		void instant.run<Label[], void>(key, {
+			what: label.name,
+			patch: (list) => (list.some((l) => l.id === label.id) ? list : [...list, label]),
+			send: () => api.addTaskLabel(to, label.id),
+			refresh: [load]
+		});
 	}
-	const remove = async (l: Label) => {
-		if (await attempt(() => api.removeTaskLabel(taskID, l.id), load)) await attempt(load);
-	};
+	function remove(label: Label) {
+		const from = taskID;
+		void instant.run<Label[], void>(key, {
+			what: label.name,
+			patch: (list) => list.filter((l) => l.id !== label.id),
+			send: () => api.removeTaskLabel(from, label.id),
+			refresh: [load]
+		});
+	}
 </script>
 
 <div class="flex flex-wrap items-center gap-1">
@@ -63,7 +76,7 @@
 		<Select
 			
 			aria-label={t('labels.add')}
-			bind:value={pick}
+			value=""
 			onchange={add}
 		>
 			<option value="">{t('labels.pick')}</option>

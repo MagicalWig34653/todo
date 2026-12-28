@@ -2,22 +2,26 @@
 	import { untrack } from 'svelte';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { api, type Task } from '#lib/api.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
+	import { attemptLoad } from '#lib/notice.svelte.js';
 	import { candidateTasks } from '#lib/planning.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 
 	/** `compact` (card sidebar): no placeholder or hint; the add form shows only while `adding`. `readonly`: without edit rights, no removing. */
 	let { task, onchanged, compact = false, adding = true, readonly = false }: { task: Task; onchanged?: () => unknown; compact?: boolean; adding?: boolean; readonly?: boolean } = $props();
 
-	let prerequisites = $state<Task[]>([]);
+	/** As read from the server; `prerequisites` shows the changes of this tab over it. */
+	let read = $state.raw<Task[]>([]);
+	const key = $derived(`dependencies:${task.id}`);
+	const prerequisites = $derived(instant.show(key, read));
 	let projectTasks = $state<Task[]>([]);
 	let pick = $state('');
 
 	const options = $derived(candidateTasks(projectTasks, task.id, prerequisites));
 
 	async function load() {
-		[prerequisites, projectTasks] = await Promise.all([api.dependencies(task.id), api.listTasks(task.projectID, false, { compact: true })]);
+		[read, projectTasks] = await Promise.all([api.dependencies(task.id), api.listTasks(task.projectID, false, { compact: true })]);
 	}
 	/** Primitive on purpose: a live refresh replaces the object, the effects below must only rerun for another id. */
 	const taskKey = $derived(task.id);
@@ -27,21 +31,20 @@
 		untrack(() => attemptLoad(load));
 	});
 
-	async function add(e: Event) {
+	const behind = () => (onchanged ? [load, onchanged] : [load]);
+	function add(e: Event) {
 		e.preventDefault();
-		if (!pick) return;
+		const added = options.find((o) => o.id === pick);
+		if (!added) return;
+		pick = '';
+		const to = task.id;
 		// A cycle is answered with 422; the generic mapping explains it.
-		if (await attempt(async () => { await api.addDependency(task.id, pick); await load(); }, load)) {
-			pick = '';
-			await onchanged?.();
-		}
+		void instant.run<Task[], void>(key, { what: added.title, patch: (list) => [...list, added], send: () => api.addDependency(to, added.id), refresh: behind() });
 	}
-	const remove = (p: Task) =>
-		attempt(async () => {
-			await api.removeDependency(task.id, p.id);
-			await load();
-			await onchanged?.();
-		}, load);
+	function remove(p: Task) {
+		const from = task.id;
+		void instant.run<Task[], void>(key, { what: p.title, patch: (list) => list.filter((x) => x.id !== p.id), send: () => api.removeDependency(from, p.id), refresh: behind() });
+	}
 </script>
 
 <div class="flex flex-col gap-2" data-testid="dependencies">

@@ -97,7 +97,7 @@
 			{#if confirmRemove}
 				<div class="flex flex-wrap items-center gap-2 text-sm">
 					<span>{t('email.removeConfirm')}</span>
-					<Button size="sm" variant="destructive" onclick={remove}>{t('email.remove')}</Button>
+					<Button size="sm" variant="destructive" waits onclick={remove}>{t('email.remove')}</Button>
 					<Button size="sm" variant="ghost" onclick={() => (confirmRemove = false)}>{t('common.cancel')}</Button>
 				</div>
 			{/if}

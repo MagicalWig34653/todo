@@ -27,7 +27,7 @@
 		projects,
 		onopen,
 		initial = {}
-	}: { projects: Project[]; onopen: (projectID: string) => void; initial?: { labelID?: string; filterID?: string } } = $props();
+	}: { projects: Project[]; onopen: (projectID: string) => void; initial?: { labelID?: string; filterID?: string; q?: string } } = $props();
 
 	let q = $state('');
 	let projectID = $state('');
@@ -127,7 +127,10 @@
 			// Opened from "Filter und Etiketten": run the chosen filter or label right away.
 			const f = initial.filterID ? filters.find((x) => x.id === initial.filterID) : undefined;
 			if (f) await applyFilter(f);
-			else if (initial.labelID) {
+			else if (initial.q) {
+				q = initial.q;
+				await run();
+			} else if (initial.labelID) {
 				labelID = initial.labelID;
 				await run();
 			}
@@ -335,7 +338,7 @@
 						<Button size="sm" variant="ghost" onclick={() => (renamingID = null)}>{t('common.cancel')}</Button>
 					{:else if deletingFilterID === f.id}
 						<span class="min-w-0 flex-1 basis-40 px-2.5 text-sm [overflow-wrap:anywhere]">{t('search.deleteFilterConfirm', { name: f.name })}</span>
-						<Button size="sm" variant="destructive" onclick={() => deleteFilter(f)}>{t('common.delete')}</Button>
+						<Button size="sm" variant="destructive" waits onclick={() => deleteFilter(f)}>{t('common.delete')}</Button>
 						<Button size="sm" variant="ghost" onclick={() => (deletingFilterID = null)}>{t('common.cancel')}</Button>
 					{:else}
 						<Button variant="ghost" class="h-auto min-h-9 min-w-0 flex-1 basis-40 justify-start px-2.5 text-left whitespace-normal [overflow-wrap:anywhere]" aria-label={t('search.runFilter', { name: f.name })} onclick={() => applyFilter(f)}>{f.name}</Button>
@@ -358,7 +361,7 @@
 					{l.name}
 					{#if deletingLabelID === l.id}
 						<span>{t('labels.deleteConfirm', { name: l.name })}</span>
-						<Button size="xs" variant="destructive" onclick={() => deleteLabel(l)}>{t('common.delete')}</Button>
+						<Button size="xs" variant="destructive" waits onclick={() => deleteLabel(l)}>{t('common.delete')}</Button>
 						<Button size="xs" variant="ghost" onclick={() => (deletingLabelID = null)}>{t('common.cancel')}</Button>
 					{:else}
 						<Button variant="ghost" size="icon-xs" class="hit-area relative" aria-label={t('labels.remove', { name: l.name })} onclick={() => (deletingLabelID = l.id)}><X aria-hidden="true" /></Button>

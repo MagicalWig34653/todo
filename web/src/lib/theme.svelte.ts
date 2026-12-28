@@ -1,5 +1,6 @@
 import { api, ApiError, type Preferences } from './api.js';
 import { mergeLayout } from './dashboard.js';
+import { asRailGauge, type RailGauge } from './railGauge.js';
 import { rememberView, viewStamp } from './viewCache.js';
 
 /** `light` is the grey standard design, `cream` the warm extra one; `system` picks grey by day and dark otherwise. */
@@ -12,7 +13,9 @@ const K = {
 	mode: 'todo.theme',
 	transparency: 'todo.transparency',
 	owner: 'todo.prefsOwner',
-	pending: 'todo.prefsPending'
+	pending: 'todo.prefsPending',
+	gauge: 'todo.railGauge',
+	gaugePending: 'todo.railGaugePending'
 } as const;
 
 function read(key: string): string | null {
@@ -32,7 +35,7 @@ function write(key: string, value: string | null) {
 }
 
 /**
- * Appearance. The colour scheme belongs to the account (`/v1/me/preferences`) and are cached in localStorage
+ * Appearance and the gauge of the device rail. The colour scheme and the gauge belong to the account (`/v1/me/preferences`) and are cached in localStorage
  * for instant, flash-free start and offline use; reduced transparency stays device-local.
  * Reconcile rule (on every session load): an unsent local change of the same account wins and is pushed; an account
  * that never stored anything adopts a customised local cache once (unless it was written for another account);
@@ -43,6 +46,7 @@ class Theme {
 	transparency = $state<TransparencyMode>('system');
 	systemDark = $state(false);
 	sync = $state<SyncState>('idle');
+	gauge = $state<RailGauge>('day');
 	private started = false;
 	private account: string | null = null;
 	private flushing = false;
@@ -57,6 +61,7 @@ class Theme {
 		const mode = read(K.mode);
 		if (mode === 'light' || mode === 'cream' || mode === 'dark') this.mode = mode;
 		if (read(K.transparency) === 'reduced') this.transparency = 'reduced';
+		this.gauge = asRailGauge(read(K.gauge));
 		const query = matchMedia('(prefers-color-scheme: dark)');
 		this.systemDark = query.matches;
 		query.addEventListener('change', (e) => {
@@ -83,16 +88,28 @@ class Theme {
 		write(K.transparency, mode === 'reduced' ? 'reduced' : null);
 		this.apply();
 	}
+	/** What the device rail shows. Sent with the preferences only while it was chosen here, so another computer's choice survives. */
+	setGauge(gauge: RailGauge) {
+		this.gauge = gauge;
+		write(K.gauge, gauge);
+		if (this.account) write(K.gaugePending, this.account);
+		this.changed();
+	}
 	resetAll() {
 		this.mode = 'system';
 		write(K.mode, null);
+		this.gauge = 'day';
+		write(K.gauge, null);
+		write(K.gaugePending, null);
 	}
 
 	// account sync
 
 	private body(): Preferences {
 		// The contract still carries accent and glow; both are fixed (Lino 23.12.2026).
-		return { version: 1, appearance: { colorScheme: this.mode, accent: 'orange', glow: 'off' } };
+		const body: Preferences = { version: 1, appearance: { colorScheme: this.mode, accent: 'orange', glow: 'off' } };
+		if (read(K.gaugePending) === this.account) body.rail = { gauge: this.gauge };
+		return body;
 	}
 	private changed() {
 		if (!this.account) return;
@@ -116,12 +133,14 @@ class Theme {
 					if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) {
 						// a refused document would fail forever: drop it, the next session load shows the account's values
 						write(K.pending, null);
+						write(K.gaugePending, null);
 						this.sync = 'idle';
 					} else this.sync = 'pending';
 					return;
 				}
 				if (JSON.stringify(this.body()) === sent) {
 					write(K.pending, null);
+					write(K.gaugePending, null);
 					this.sync = 'saved';
 				}
 			}
@@ -151,6 +170,7 @@ class Theme {
 		const pending = read(K.pending) === accountID;
 		const neverSet = !remote.revision;
 		if (pending || (neverSet && !this.isDefault() && (owner === null || owner === accountID))) {
+			this.adoptGauge(remote);
 			this.changed();
 			return;
 		}
@@ -184,6 +204,12 @@ class Theme {
 		this.mode = a.colorScheme;
 		write(K.mode, a.colorScheme === 'system' ? null : a.colorScheme);
 		this.apply();
+		this.adoptGauge(remote);
+	}
+	private adoptGauge(remote: Preferences) {
+		if (this.account && read(K.gaugePending) === this.account) return;
+		this.gauge = asRailGauge(remote.rail?.gauge);
+		write(K.gauge, this.gauge);
 	}
 
 	apply() {

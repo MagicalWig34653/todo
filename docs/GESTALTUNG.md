@@ -167,6 +167,7 @@ der Sprechtaste und der Abspieltaste gesprochener Antworten. Bildlauf über alle
 
 ## Weitere Regeln
 
+- **Ein Tipp wirkt sofort** (Karte AC2D6402): Aktionen laufen über `instant.run` bzw. `taskChanges.ts`, nie mit gesperrter Taste und nie mit Warten auf das Neuladen von Listen. Nur Hochladen, Löschen, Rechte und Anmeldung warten auf den Server; ihre Taste zeigt das mit `loading`.
 - **Seitenhülle** (Lino 23.12.2026): am Handy steht oben keine Leiste; Assistent, „+“ und Konto sitzen unten. Wo „Neue Aufgabe“ sitzt,
   steht oben unter „Neue Aufgabe“.
 - **Fortschritt** als `Ticks`; der Wert steht daneben oder im Namen. Striche tragen nie allein eine Information.

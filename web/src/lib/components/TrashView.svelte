@@ -4,6 +4,7 @@
 	import { api, type TrashEntry } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { describeError } from '#lib/errors.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
 	import { daysLeft } from '#lib/trash.js';
@@ -36,6 +37,7 @@
 	}
 
 	async function restore(entry: TrashEntry) {
+		if (busy) return;
 		busy = entry.id;
 		problem = null;
 		restored = null;
@@ -43,7 +45,7 @@
 			await api.restoreTask(entry.id);
 			restored = entry;
 			entries = (entries ?? []).filter((e) => e.id !== entry.id);
-			await workspace.reloadTasks();
+			instant.refresh([workspace.refreshTasks]);
 		} catch (e) {
 			problem = describeError(e);
 			await load();
@@ -95,7 +97,7 @@
 								{days > 1 ? t('trash.daysLeft', { days }) : t('trash.lastDay')}
 							</p>
 						</div>
-						<Button size="sm" variant="outline" disabled={busy !== null} aria-label={t('trash.restoreLabel', { title: entry.title })} data-testid="trash-restore" onclick={() => restore(entry)}>{t('trash.restore')}</Button>
+						<Button size="sm" variant="outline" loading={busy === entry.id} aria-label={t('trash.restoreLabel', { title: entry.title })} data-testid="trash-restore" onclick={() => restore(entry)}>{t('trash.restore')}</Button>
 					</Card>
 				</li>
 			{/each}

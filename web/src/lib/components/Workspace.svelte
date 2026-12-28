@@ -44,7 +44,7 @@
 	let routeTimeline = $state<string | undefined>(initialRoute.timeline);
 	let projectVisit = $state(0);
 	let selectedID = $state<string | null>(initialRoute.view === 'project' ? (initialRoute.projectID ?? null) : null);
-	let searchInitial = $state<{ labelID?: string; filterID?: string }>({});
+	let searchInitial = $state<{ labelID?: string; filterID?: string; q?: string }>({});
 	let searchKey = $state(0);
 	let shareProject = $state<Project | null>(null);
 	let shareOpen = $state(false);
@@ -178,6 +178,12 @@
 		routeArea = undefined;
 		syncUrl(true);
 	}
+	/** From the search field of the side panel: the search page, with the word typed there. */
+	function openSearch(q: string) {
+		searchInitial = q ? { q } : {};
+		searchKey++;
+		go('search');
+	}
 	function openProject(id: string) {
 		if (view === 'project' && id === selectedID) projectVisit++;
 		selectedID = id;
@@ -221,12 +227,16 @@
 		shareOpen = true;
 	}
 
-	/** `q` opens quick add unless the user is typing or a dialog is open; ⌘K (Ctrl K) goes to the search from everywhere but a dialog. */
+	/** `q` opens quick add unless the user is typing or a dialog is open; ⌘K (Ctrl K) jumps into the search from everywhere but a dialog. */
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
 			if (e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
 			e.preventDefault();
-			go(AREA_START.search);
+			// With the side panel the field is right there; phones have the search page.
+			if (ui.wide) {
+				if (ui.sidebarCollapsed) ui.toggleSidebar();
+				ui.searchFocus = true;
+			} else go(AREA_START.search);
 			return;
 		}
 		if ((e.key !== 'q' && e.key !== '?') || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
@@ -242,18 +252,11 @@
 <svelte:window {onkeydown} />
 
 <div class="min-h-dvh">
-	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} />{/if}
+	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} onsearch={openSearch} />{/if}
 
 	<div>
 	<div class={['page-column flex min-h-dvh min-w-0 flex-col menu:pr-2', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-72 xl:pl-[22.5rem]', sideAssistant.open ? 'lg:pr-[388px] xl:pr-[396px]' : 'xl:pr-4']}>
 		<div data-testid="page-body" class="page-body flex min-h-0 min-w-0 flex-1 flex-col">
-		{#if notice.text && notice.dialogs === 0}
-			<Message tone={notice.conflict ? 'note' : 'error'} title={notice.conflict ? t('conflict.title') : undefined} class="sticky top-2 z-30 mx-4 mt-4 shadow-md menu:mx-8" data-testid="notice">
-				{notice.text}
-				{#snippet action()}<Button variant="ghost" size="sm" class="hit-area" onclick={() => notice.clear()}>{t('common.close')}</Button>{/snippet}
-			</Message>
-		{/if}
-
 		<main class={['w-full min-w-0 flex-1 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))]', view === 'project' ? 'flex min-h-0 flex-col px-3.5 pt-3.5 menu:px-5 menu:pt-[18px] menu:pb-[18px]' : view === 'machines' ? 'px-4 pt-3.5 menu:px-5 menu:pt-4 menu:pb-12' : taskLists ? 'px-4 pt-6 menu:px-5 menu:pt-[18px] menu:pb-12' : 'px-4 pt-6 menu:px-8 menu:pt-8 menu:pb-12']}>
 			{#if view === 'project'}
 				{#if selected}
@@ -324,6 +327,15 @@
 				{/key}
 			{/if}
 		</main>
+		{#if notice.text && notice.dialogs === 0}
+			<!-- Without height, at the lower edge: it lies over the page, the next tap still hits the same entry and the page head stays usable (card AC2D6402). -->
+			<div class="sticky bottom-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))] z-30 h-0 menu:bottom-4">
+			<Message tone={notice.conflict ? 'note' : 'error'} title={notice.conflict ? t('conflict.title') : undefined} class="absolute inset-x-4 bottom-0 shadow-md menu:inset-x-8" data-testid="notice">
+				{notice.text}
+				{#snippet action()}<Button variant="ghost" size="sm" class="hit-area" onclick={() => notice.clear()}>{t('common.close')}</Button>{/snippet}
+			</Message>
+			</div>
+		{/if}
 		</div>
 	</div>
 

@@ -9,6 +9,7 @@
 	import { browserTimeZone, sameRound, type ReadStamp } from '#lib/planning.js';
 	import { readStamp, rememberView, seenView } from '#lib/viewCache.js';
 	import { ui } from '#lib/ui.svelte.js';
+	import { showPlanned } from '#lib/taskChanges.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import TaskLine from './TaskLine.svelte';
 	import Explainer from './app/Explainer.svelte';
@@ -22,7 +23,9 @@
 	/** An empty day still leads on: tasks without a date wait in the inbox. */
 	const inboxHint = $derived(mode === 'today' ? workspace.inboxCount : 0);
 
-	let items = $state<PlanningTask[]>([]);
+	/** As read from the server; `items` shows the changes of this tab over it. */
+	let read = $state.raw<PlanningTask[]>([]);
+	const items = $derived(showPlanned(read));
 	let loaded = $state(false);
 	/** The first load failed: the list says so (with "Erneut versuchen") instead of a false empty state. */
 	let failed = $state(false);
@@ -38,7 +41,7 @@
 		const next = await (mode === 'today' ? api.today(tz) : mode === 'upcoming' ? api.upcoming(tz) : api.upNext(tz));
 		if (mine !== seq) return;
 		rememberView(`planning:${mode}`, next, stamp.writes);
-		if (!sameList(items, next)) items = next;
+		if (!sameList(read, next)) read = next;
 		loaded = true;
 	}
 	async function load() {
@@ -56,15 +59,15 @@
 			// A list seen before stays on screen while the fresh answer is on its way.
 			const seen = seenView<PlanningTask[]>(`planning:${mode}`);
 			loaded = !!seen;
-			items = seen ?? [];
+			read = seen ?? [];
 			void load();
 		});
 	});
 	// The shell refreshes workspace.tasks (sidebar counters) on every live tick and after local changes; reload the list
 	// from the same source so counter and list cannot drift apart. Quick add bumps changeTick.
-	let seenTasks = workspace.tasks;
+	let seenTasks = workspace.tasksRead;
 	$effect(() => {
-		const tasks = workspace.tasks;
+		const tasks = workspace.tasksRead;
 		if (tasks === seenTasks) return;
 		seenTasks = tasks;
 		// Page opening and live hints read both at the same time; only cards asked for later can carry something new.

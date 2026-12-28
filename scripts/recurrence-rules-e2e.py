@@ -39,12 +39,15 @@ def complete(tid):
     st, b = http("PATCH", f"/v1/tasks/{tid}", {"version": planning(tid)["task"]["version"], "status": "done"}, sess)
     return st == 200
 
+def query(sql):
+    # The server is running and writes without WAL: a read may meet its lock. Wait for it, and never read a failure as "no row".
+    return subprocess.run(["sqlite3", "-cmd", ".timeout 5000", db_path, sql], capture_output=True, text=True, check=True).stdout.strip()
+
 def stored(tid):
-    out = subprocess.run(["sqlite3", db_path, f"SELECT recurrence FROM task_planning WHERE lower(id) = lower('{tid}')"], capture_output=True, text=True).stdout.strip()
-    return out
+    return query(f"SELECT recurrence FROM task_planning WHERE lower(id) = lower('{tid}')")
 
 def successor_id(tid):
-    out = subprocess.run(["sqlite3", db_path, f"SELECT next_task_id FROM planning_occurrences WHERE lower(id) = lower('{tid}')"], capture_output=True, text=True).stdout.strip()
+    out = query(f"SELECT next_task_id FROM planning_occurrences WHERE lower(id) = lower('{tid}')")
     return out.lower() if out else None
 
 def next_of(tid):
@@ -73,8 +76,10 @@ check("weekdays: PUT ok", st == 200, body)
 check("weekdays: GET round trips the rule", planning(t_wd)["recurrence"] == rule, planning(t_wd)["recurrence"])
 cur, seen, rem = t_wd, [], []
 for _ in range(3):
-    ok = complete(cur); cur, p = next_of(cur)
-    if not ok or not p: break
+    ok = complete(cur); done = cur; cur, p = next_of(cur)
+    if not ok or not p:
+        print(f"chain stopped at {done}: completed={ok}, successor={cur}")
+        break
     seen.append(p["dueAt"]); rem += p["reminders"]
 check("weekdays: Mon -> Thu -> Mon -> Thu", seen == ["2030-01-10T09:00:00Z", "2030-01-14T09:00:00Z", "2030-01-17T09:00:00Z"], seen)
 check("weekdays: reminder moves by the same distance", rem == ["2030-01-10T08:00:00Z", "2030-01-14T08:00:00Z", "2030-01-17T08:00:00Z"], rem)
@@ -94,8 +99,10 @@ st, body = put(t_md, rule, "2031-01-31T09:00:00Z", ["2031-01-30T09:00:00Z"])
 check("monthDay: PUT ok", st == 200, body)
 cur, seen = t_md, []
 for _ in range(3):
-    ok = complete(cur); cur, p = next_of(cur)
-    if not ok or not p: break
+    ok = complete(cur); done = cur; cur, p = next_of(cur)
+    if not ok or not p:
+        print(f"chain stopped at {done}: completed={ok}, successor={cur}")
+        break
     seen.append(p["dueAt"])
 check("monthDay: 31st is clamped and does not drift", seen == ["2031-02-28T09:00:00Z", "2031-03-31T09:00:00Z", "2031-04-30T09:00:00Z"], seen)
 check("monthDay: successor keeps the rule", p and p["recurrence"] == rule, p and p["recurrence"])

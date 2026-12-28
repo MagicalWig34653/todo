@@ -4,6 +4,7 @@
 	import { startLiveRefresh } from '#lib/liveRefresh.js';
 	import { api, type ProjectSync, type Role } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { describeError } from '#lib/errors.js';
 	import { bindingError, bindingList, canAddBinding, canEditSync, repositoryLink } from '#lib/syncState.js';
@@ -89,7 +90,7 @@
 		confirming = null;
 		if (ok && !known) {
 			status = t('sync.removed');
-			await onchanged?.();
+			if (onchanged) instant.refresh([onchanged]);
 		}
 	}
 
@@ -114,7 +115,7 @@
 		draft = '';
 		adding = false;
 		status = t('sync.added');
-		await onchanged?.();
+		if (onchanged) instant.refresh([onchanged]);
 	}
 
 	function cancelAdd() {
@@ -168,7 +169,7 @@
 							<div class="flex flex-col gap-1.5 rounded-lg border p-2" role="group" aria-label={t('sync.removeAria', { repository })} data-testid="repo-confirm">
 								<p class="text-sm break-words">{t('sync.removeConfirm', { repository })}</p>
 								<div class="flex gap-1">
-									<Button type="button" size="sm" variant="destructive" data-testid="repo-remove-yes" onclick={() => remove(repository)}>{t('sync.removeYes')}</Button>
+									<Button type="button" size="sm" variant="destructive" data-testid="repo-remove-yes" waits onclick={() => remove(repository)}>{t('sync.removeYes')}</Button>
 									<Button type="button" size="sm" variant="ghost" onclick={() => (confirming = null)}>{t('common.cancel')}</Button>
 								</div>
 							</div>

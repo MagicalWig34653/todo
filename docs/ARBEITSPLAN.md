@@ -4,6 +4,14 @@
 
 Server, MCP und PWA auf `brain/decision-stack-8d7100af`; Stand und Offenes in [STATUS](STATUS.md). `brain/for-you-newest-first-229a5a87` ist eingemischt. Nächste Schritte: Branch vom Mac pushen (Vertrag zuerst für die iPhone-App), PR, CI, Bilder aus `docs/screenshots/decision-stack/` an die Karte. Danach iPad und Mac. Kein Deploy.
 
+## Checkpoint 27.12.2026 – iPhone-Vorladesignal für Fragen und Reviews (`48E56CE8`, f-de4f7d27)
+
+- Der Branch `brain/push-prefetch-48e56ce8` ergänzt das Feld nach dem roten Versandtest. Lokal sind 67 SQLite-Tests grün. [PR #434](https://github.com/MagicalWig34653/todo/pull/434) hält Prüfstatus und Übernahme nach `main` fest. Nach der Übernahme folgen App-Seite und Gerätemessung mit C7C51871. Belege in [STATUS](STATUS.md).
+
+## Checkpoint 26.12.2026 – Knöpfe wirken sofort (`AC2D6402`, Teil A, f-a1c8ed67)
+
+Web-App fertig auf `brain/resume-f-a1c8ed67` (main eingemischt, Mängel der Abnahme behoben, f-c7c88788); Stand in [STATUS](STATUS.md), Regeln in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md). Gemergt mit PR #433 (`76811b84f`). Der main-Lauf danach war einmal rot: `recurrence-rules-e2e.py` las eine gesperrte SQLite-Datenbank als „kein Nachfolger“; behoben mit PR #435 (wartet auf die Sperre). Nächster Schritt: Bilder und Aktionsliste an die Karte, Abnahme. Offen an der Karte: Teil B und iPhone-App. Danach übernimmt der Entscheidungsstapel (`8D7100AF`) den Baustein. Kein Deploy.
+
 ## Checkpoint 23.12.2026 – Deploy-Vergleich mit Schieber (`767067B2`, f-1ba1c138)
 
 Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md). Nächster Schritt: PR bei grüner CI mergen, Bilder an der Karte ansehen lassen. Kein Deploy.
