@@ -87,6 +87,7 @@
 		box?.focus();
 	}
 	function cancel() {
+		if (held !== null) instant.discard(unsent, held);
 		release();
 		draft = stored;
 		focused = false;
@@ -163,7 +164,7 @@
 {/if}
 {#if refused}
 	<Message tone="error" data-testid="field-refused">
-		{t('instant.field', { reason: refused.reason })}
+		{t(refused.unsure ? 'instant.fieldUnsure' : 'instant.field', { reason: refused.reason })}
 		{#snippet action()}
 			<span class="flex flex-wrap gap-1">
 				<Button size="sm" variant="outline" onmousedown={(e: MouseEvent) => e.preventDefault()} onclick={() => { focused = true; commit(); }}>{t('instant.field.retry')}</Button>

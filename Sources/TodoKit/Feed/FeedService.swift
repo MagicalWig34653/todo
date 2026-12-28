@@ -65,11 +65,7 @@ struct FeedService: Sendable {
             } else {
                 items = try await ActionRequestService.pending(of: user.requireID(), on: db).items
             }
-            confirmations = try items.map {
-                let id = try $0.requireID()
-                return FeedConfirmationDTO(id: id, tool: $0.tool, summary: $0.summary, impact: $0.impact, agentLabel: $0.agentLabel,
-                    createdAt: $0.createdAt, expiresAt: $0.expiresAt, confirmPath: "/v1/action-requests/\(id)/confirm", rejectPath: "/v1/action-requests/\(id)/reject")
-            }
+            confirmations = try items.map(Self.confirmation)
         }
         if cursor == nil {
             let (all, sources) = try await needsYou(scope: scope, classic: mode == "classic", now: now)
@@ -80,6 +76,13 @@ struct FeedService: Sendable {
         }
         let (posts, next) = try await posts(scope: scope, kinds: mode == "classic" ? Self.classicKinds : Self.managementKinds, cursor: cursor, limit: limit)
         return FeedResponse(generatedAt: now, mode: mode, projectID: projectID, needsYou: needs, needsYouTotal: total, cutPlans: cutPlans, confirmations: confirmations, confirmationBundles: bundles, accessRequests: accessRequests, posts: posts, nextCursor: next)
+    }
+
+    static func confirmation(_ request: ActionRequest) throws -> FeedConfirmationDTO {
+        let id = try request.requireID()
+        return FeedConfirmationDTO(id: id, tool: request.tool, summary: request.summary, impact: request.impact, agentLabel: request.agentLabel,
+            createdAt: request.createdAt, expiresAt: request.expiresAt, confirmPath: "/v1/action-requests/\(id)/confirm",
+            rejectPath: "/v1/action-requests/\(id)/reject")
     }
 
     // MARK: Needs you

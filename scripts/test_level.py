@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 JOBS = ('level', 'docs', 'web', 'web-e2e', 'component-catalog', 'site', 'deploy-scripts', 'backend-small', 'backend-build',
-        'backend-tests', 'backend-e2e', 'deploy-folders', 'agent-start-right', 'sign-in-pages', 'deploy-pages')
+        'backend-tests', 'backend-e2e', 'deploy-folders', 'agent-start-right', 'sign-in-pages', 'deploy-pages', 'web-e2e-branch')
 SMALL_ONLY = ('web-e2e', 'backend-small')
 
 # Backend sources that may run alone: pure computation and answer shaping, no sign-in, rights, writes or deletes.
@@ -116,7 +116,9 @@ def select(paths, force=False, diff=None):
             needs = None
         found.append(needs)
     if force or not paths or None in found:
-        return {'level': 'full', 'web': True, 'swift': [], 'specs': '', 'site': True, 'catalog': True}
+        # The published backend image is the one of main: changed browser specs need the server built from this commit.
+        changed = sorted({_spec(m[1]) for path in paths if (m := re.fullmatch(r'web/e2e/([\w-]+)\.spec\.ts', path))} - {None})
+        return {'level': 'full', 'web': True, 'swift': [], 'specs': '', 'site': True, 'catalog': True, 'branch_specs': ' '.join(changed)}
     swift = sorted({f'TodoKitTests.{name}' for needs in found for name in needs.get('swift', [])})
     specs = sorted({spec for needs in found for spec in needs.get('specs', []) if spec})
     flags = {key: any(needs.get(key) for needs in found) for key in ('web', 'site', 'catalog')}
@@ -133,7 +135,8 @@ def outputs(selection):
 def expected(out):
     """Jobs that have to succeed for the outputs of the level job."""
     if out.get('level') == 'full':
-        return [job for job in JOBS if job not in ('level', *SMALL_ONLY)]
+        skipped = ('level', *SMALL_ONLY, *(() if out.get('branch_specs') else ('web-e2e-branch',)))
+        return [job for job in JOBS if job not in skipped]
     jobs = ['docs']
     if out.get('web') == 'true':
         jobs.append('web')

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 import { showManagementView } from './support/management';
 import { waitForStableVisuals } from './support/visuals';
+import { bringUp } from './support/stack';
 
 // Card 992DDF0D: pictures for the acceptance. A REAL long screenshot (a full-page capture of the app on a phone) is attached to a
 // review and opened in the viewer; 390 and 1280 px wide, light and dark. With SHOTS_PREFIX=vorher the same flow runs against a
@@ -41,7 +42,7 @@ async function context(browser: Browser, width: number, scheme: 'light' | 'dark'
 test.beforeAll(async ({ browser }) => {
 	mkdirSync(SHOTS, { recursive: true });
 	const first = await signedInPage(browser, 'Bild Tester');
-	// A long page of the app itself, as a person would capture it on the phone: the review list with several reviews.
+	// A long picture of the app itself, as a person would capture it on the phone: the decision stack in a tall window.
 	const projectID = (await post<{ id: string }>(first, '/v1/projects', { name: 'ShowerNow' })).id;
 	overviewPath = `/project/${projectID}/overview`;
 	await showManagementView(first, projectID);
@@ -60,9 +61,11 @@ test.beforeAll(async ({ browser }) => {
 	const phone = await browser.newContext({ storageState: await first.context().storageState(), viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 	const page = await phone.newPage();
 	await page.goto(overviewPath);
-	await page.getByTestId('cc-section-reviews').click();
-	await expect(page.getByTestId('review-toolbar')).toBeVisible();
-	await expect(page.getByTestId('review-row')).toHaveCount(titles.length);
+	await page.getByTestId('cc-section-decide').click();
+	await expect(page.getByTestId('decision-card')).toBeVisible();
+	await expect(page.getByTestId('stack-count')).toContainText(String(titles.length));
+	// One card at a time is a short page: a taller window makes the long screenshot the viewer needs.
+	await page.setViewportSize({ width: 390, height: 2400 });
 	await waitForStableVisuals(page);
 	longShot = await page.screenshot({ fullPage: true });
 	await phone.close();
@@ -84,8 +87,8 @@ for (const width of [390, 1280]) {
 			test.setTimeout(120_000);
 			const { ctx, page } = await context(browser, width, scheme);
 			await page.goto(overviewPath);
-			await page.getByTestId('cc-section-reviews').click();
-			await page.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: 'Die Startseite als langer Screenshot' }).getByTestId('file-open').first().click();
+			await page.getByTestId('cc-section-decide').click();
+			await (await bringUp(page, { hasText: 'Die Startseite als langer Screenshot' })).getByTestId('decision-pictures').getByRole('button').click();
 			const viewer = page.getByTestId('file-viewer');
 			await expect(viewer.getByTestId('file-viewer-image')).toBeVisible();
 			await expect.poll(() => viewer.getByTestId('file-viewer-image').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);

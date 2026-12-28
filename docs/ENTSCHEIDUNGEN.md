@@ -580,6 +580,8 @@ Ausführlich in [ADR 0056](adr/0056-verbindungen-mit-unterprojekten.md). Selbst 
 - **Abwählen gewinnt auch in älteren Apps (26.12.2026):** Streicht eine App, die den Haken nicht kennt, ein Projekt darunter, wird es ausgeschlossen, auch neben einer Gruppe oder „alle außer“. Sonst käme es über den Haken zurück. Wieder anwählen hebt das auf.
 - **Vollmachten ohne Haken:** Sie erlauben Entscheidungen im Namen der Person und nennen jedes Projekt einzeln.
 - **`project_not_released` nur bei lesbaren Projekten:** Sonst verriete die Antwort, dass es ein fremdes Projekt gibt.
+- **Zusammenführen und Projektseite veröffentlichen (28.12.2026):** Lino hat beides freigegeben (Rückfrage 9842C5FC). Kein Server-Deploy, kein Release.
+- **Handbuch 1.118.0, `oauth-mcp.yaml` 1.54.0 (28.12.2026):** `main` hat 1.117.0 und 1.53.0 inzwischen für den Entscheidungsstapel vergeben.
 
 ## Einzelne Runner-Bindung widerrufen (05.12.2026, Karte 54374037)
 
@@ -1661,6 +1663,11 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 - 25.12.2026, Nachbesserung nach Abnahme (f-75d3aafc): Umschalter wachsen mit der Schrift (Höhe auch in rem); die Aufgaben-Reiter brechen bei großer Schrift in eine zweite Zeile um, statt seitlich zu rollen (sonst ist ein Reiter nicht erkennbar). Die Pipeline zeigt „nichts unterwegs“ erst nach einer Antwort seit dem Öffnen. Bei großer Schrift zählt eine Silbentrennung als sauberer Umbruch (kein Zerfallen in Buchstaben). Ein Ladefehler steht nur im betroffenen Abschnitt, nicht zusätzlich als Meldung oben.
 - 26.12.2026, Abnahme Nachprüfung 1 (f-75d3aafc): Textgrößen stehen in `rem`, nie in festen Pixeln, damit sie mit der eingestellten Schrift wachsen. Ausnahme ist die untere Leiste am Handy (wie eine System-Reiterleiste): Namen, Suchtaste und Abstände bleiben fest, sonst laufen die Namen ineinander.
 
+## 28.12.2026: „Schreiben · Vorschau“ ist der gemeinsame Umschalter (Karte 7052F82F, f-bd956797)
+
+- Die Maske „neue Aufgabe“ nutzt `ui/segmented` statt zweier eigener Tasten; das Vorschaufeld hat Ecken und Innenabstand des Schreibfelds. Grund: Lino 28.12. („UI Bug“, Umschalter markiert); die eigene Fassung hatte ungleich breite Tasten, eine runde Mulde um eine eckige Taste und keinen Gleiter.
+- Nachtrag nach Abnahme: In `ui/segmented` hält jede Beschriftung Platz für ihre fette Fassung, sonst springt die Leiste beim Wechsel (gilt überall). Die Vorschau hat die Höhe des Schreibfelds und rollt wie dieses.
+
 ## 25.12.2026: Reiter sind der Schieber, jede Zahl nur einmal (Karte 7A066404, f-ba27e8f0)
 
 - **Bestätigt (Lino 25.12., Kartentext):** Überblick-Reiter, „Agent-Briefing“ und „Kanban/Liste“ sind `ui/segmented`, ebenso die Reiter der Karte und die Abschnitte unter „Aufgaben“; Zähler grau, keine orange Unterlinie. `ui/tabs` ist entfernt. Ersetzt die Einträge vom 22./23.12., nach denen Projektreiter, Kartenreiter und Aufgaben-Abschnitte keine `Segmented` sind: der Baustein kann jetzt Reiter-Rolle (`tabs`), Zähler und eine einzelne An/Aus-Taste (`toggle`).
@@ -1945,6 +1952,55 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Offen:** Die Seite nennt AGPLv3 (Lino 23.12./25.12.), das Repository hat noch keine `LICENSE` (Karte FB3851BF). Englische Fassung und frisches Board-Bild folgen.
 
 
+## Entscheidungsstapel (26.12.2026, Karte 8D7100AF)
+
+Vorgaben von Lino (26.12.2026):
+
+- **Neueste oben.** Ein Baustein an zwei Stellen: in „Für dich“ alles, im Überblick eines Projekts nur dieses Projekt. Er ersetzt die heutigen Listen.
+- **„Später“** stellt die Karte nur in der laufenden Ansicht hinten an: kein Server-Aufruf, kein Feld, keine Wiedervorlage. Neu geöffnet gilt wieder neueste zuerst.
+- **„Rückgängig“** holt auch eine zurückgestellte Karte nach vorn. In der Web-App Taste und Cmd+Z, kein Schütteln.
+
+Entscheidungen bei der Umsetzung (Begründung):
+
+- **Eine Entscheidung geht 8 Sekunden später an den Server** (`HOLD_MS`), die Seite hält sie selbst zurück. Grund: Antworten haben am Server kein Rückgängig; so braucht es weder Feld noch Zustand. Beim Verlassen der Ansicht wird sofort gesendet (`keepalive`). Reviews lassen sich danach noch über das Server-Rückgängig (ADR 0027) mit derselben Taste holen; das 30-Sekunden-Banner aus Karte 4411DBA1 erscheint aus dem Stapel nicht, weil es doppelt wäre.
+- **Neuer Lese-Endpunkt `GET /v1/decision-stack`** (MCP `get_decision_stack`), Vertrag `contracts/decision-stack.yaml`. Grund: `needsYou` im Feed ist auf 10 begrenzt, nach Art sortiert und ohne Bilder; `/v1/decisions` ist vom Entscheidungsprotokoll belegt.
+- **`tapOnly` entscheidet der Server** (`TapOnlyRule`): Wörter für Löschen, Hochladen, Veröffentlichen und Kosten in Frage, Antworten, Titel oder Zusammenfassung, und jede Planfreigabe (sie startet Agent-Arbeit). Dann weder Wischen noch Ja/Nein-Taste. Grund: Der Server kann nicht wissen, was ein „Ja“ auslöst; die Regel irrt lieber zum Antippen. Sie ist eine Wortliste und findet nicht jede Umschreibung.
+- **Wischen:** rechts Ja, links Nein, unten Später (am Finger nur am Kopf der Karte, sonst rollt die Seite). Ja/Nein nur bei Reviews ohne Varianten und bei Rückfragen mit genau „Ja…“/„Nein…“; sonst sind die Antworten die Tasten. „Nein“ beim Review fragt nach dem Änderungswunsch.
+- **Eine neuere Karte schiebt sich nicht unter den Finger:** wer die oberste berührt oder beschreibt, behält sie; „n neuere ansehen“ holt die neuen.
+- **Löschanträge, Verbindungs-, Rollen- und Assistenz-Anfragen** stehen nach Zeit mit ihren bisherigen Tasten im selben Stapel von „Für dich“ (nur Antippen). Wartende Uploads bleiben darüber als Verweis. Blockierte und fällige Aufgaben sowie zugewiesene Karten sind keine Entscheidungen und stehen darunter.
+- **Mit Karte `229A5A87` (neueste zuerst, auf `main` seit 27.12.2026):** Die Server-Felder (`cutPlans`) bleiben; die Web-App liest sie nicht, weil Fragen, Reviews und Pläne aus `get_decision_stack` kommen und dort erst ab 100 gekappt wird (nicht bei zehn).
+- **Nach der Abnahme (27.12.2026):** (1) „Rückgängig“ gibt es im Stapel nur als Taste der Karte; die Einblendung meldet nur noch und steht am Handy oben. Grund: zwei Wege zum Selben, und unten lag sie auf den Tasten (Karte `4411DBA1`: nichts Wichtiges verdecken). (2) Im Abschnitt „Entscheiden“ stehen Hinweiszeile, Kennzahlen und Abgleich auch am Rechner nicht. Grund: die Tasten sollen ohne Scrollen sichtbar sein. (3) „Danach“ nennt bei Anfragen den Satz der Anfrage, nicht nur den Dateinamen. (4) CI: Bei Stufe „full“ laufen die geänderten Browser-Specs zusätzlich gegen den Server dieses Commits (`web-e2e-branch`). Grund: der Job `web-e2e` nutzt das Image von `main` und kennt neue Endpunkte nicht.
+- **Der Umschalter „Nur an mich / Ganzes Team“ entfällt**, ebenso die Reiter „Offene Fragen“ und „Reviews“ im Projekt-Überblick (jetzt „Entscheiden“).
+- **Folge, für Lino sichtbar:** Die Sammelfreigabe mehrerer Reviews gibt es in der Web-App nicht mehr (REST und MCP bleiben). Ersetzt den Satz „Sammelfreigabe … im Überblick eines Projekts“ vom 22.12. Grund: Der Stapel ersetzt die Listen, eine zweite Liste daneben wäre doppelt.
+- **Vorlage:** `berichte/todolino-entscheidungen/entwurf.html` (liegt im Orchestrator) war in der ersten Runde nicht lesbar; seit dem 27.12. ist sie verbindlich und übernommen (siehe unten).
+
+### Zweite Runde (27.12.2026, f-5b3e9306)
+
+- **Wischen nur mit ausdrücklicher Markierung:** Der fragende Agent setzt `harmless: true` bei Rückfrage oder Review. Nicht gesetzt = nur Antippen; die Wortliste bleibt als zusätzliches Veto. Grund: Eine Wortliste erkennt nicht jede Umschreibung von Löschen, Hochladen oder Kosten. `tapOnly` rechnet weiter der Server, die Apps ändern nichts.
+- **„Empfehlung“ nur, wenn der Agent eine nennt** (`recommendation`). Keine Antworttaste ist hervorgehoben. Grund: Der Server darf keine Wahl vorschlagen, die niemand getroffen hat, erst recht nicht beim Löschen.
+- **Projekt-Überblick und MCP zeigen dieselben Punkte wie „Für dich“**, auch Lösch-, Rollen- und Zugriffsanfragen (`requests`). Jede Person und jeder Zugang sieht nur, was schon vorher sichtbar war. Handbuch 1.117.0, `oauth-mcp` 1.53.0.
+- **Aufbau nach Linos Entwurf:** Bildschirmbild, Zeile mit Art, Projekt und Alter, Frage, Tasten, darunter „Rückgängig“ und „Antworten“; „Danach“ und „Gerade entschieden“ daneben (am Handy darunter). Ohne Bild entfällt die Bildfläche, statt einen leeren Rahmen zu zeigen.
+- **Taste „Ändern“ beim Review** statt „Änderungen verlangen“: Die lange Beschriftung brach am Handy mitten im Wort.
+- **Neue Tastenart `talk`** im Katalog für „Antworten“ (Entwurf: orange).
+- **Die Karten im Board entscheiden nichts mehr,** sie zeigen „Rückfrage wartet“ oder „Review wartet“ und öffnen die Aufgabe. Grund: Jede Entscheidung gibt es nur einmal.
+- **Am Handy** stehen unter „Entscheiden“ keine Zählerzeile und kein Abgleichstand, die Umschalter sind einzeilig. Grund: Die erste Karte samt Tasten soll ohne Scrollen sichtbar sein.
+
+### Stapel sendet über den Baustein „sofortige Wirkung“ (28.12.2026, f-5b3e9306)
+
+- **Senden, Zurücknehmen bei Ablehnung und getippter Text laufen über `instant.run`** (Karte AC2D6402, seit 28.12. auf `main`), kein zweiter Weg. Grund: Auftrag; ein Baustein. Ein abgelehnter eigener Text übersteht damit auch das Neuladen, und keine Taste wartet auf Listen.
+- **Die 8 Sekunden Rückhalt bleiben im Stapel** (`DecisionHolds`): Der Baustein sendet sofort und kennt kein „Rückgängig“.
+- **`settle` bleibt** für die anderen Ansichten und Zähler (siehe AC2D6402).
+
+## 26.12.2026: „Für dich“ zeigt die neuesten Fragen, Reviews und Pläne zuerst (Karte 229A5A87, f-48fa4710)
+
+- **Entscheidung (Lino 26.12.):** Fragen, Reviews und wartende Pläne stehen gemeinsam nach Datum, neueste oben, bei „Meine“ und „Alle“. Das Kürzen (Feed: 10, `GET /v1/for-me` und MCP `list_for_me`: `limit`) trifft die ältesten. Grund: Vorher fielen die neuesten weg.
+- **Blockierend ist nur eine Kennzeichnung.** In „Alle“ steht an der Karte jetzt „blockiert die Arbeit“, weil die Stellung oben es nicht mehr zeigt. Ersetzt die Reihenfolge „blockierende Fragen zuerst“.
+- **Blockierte, überfällige und fällige Aufgaben stehen darunter,** in sich unverändert (älteste zuerst). Grund: Der Auftrag ändert nur die Reihenfolge der Entscheidungen.
+- **Nicht in diesem Schritt:** Nachrücken, „Mehr laden“ und die Apple-App (Entscheidungsstapel, Karte 8D7100AF). Wirkt erst nach Linos Deploy.
+- **Mit dem Entscheidungsstapel (8D7100AF, gleicher Tag):** In der Web-App ersetzt der Stapel die Ansichten „Meine“/„Alle“; die Reihenfolge neueste zuerst gilt dort unverändert.
+
+- **Eigene wartende Pläne (27.12., f-fba2d0ec):** Die Kürzung auf 10 nimmt „Meine“ keinen Plan weg; der Feed liefert die abgeschnittenen Pläne, die das Konto betreffen, zusätzlich als `cutPlans` (Feed 1.6.0, additiv). Grund: „Meine“ liest Pläne aus dem Feed; „Alle“ bleibt unverändert bei 10. Befund B4 der Abnahme f-48fa4710.
+
 ## 26.12.2026: Knöpfe wirken sofort (Karte AC2D6402, Teil A, f-a1c8ed67)
 
 - **Entscheidung:** Ein Tipp zeigt sein Ergebnis sofort, der Server erfährt es im Hintergrund. Grund: Lino 26.12. („es sind nur maximal 3s aber es hängt halt noch“).
@@ -1952,6 +2008,8 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Karten:** Alle Ansichten zeigen Karten über `web/src/lib/taskChanges.ts`. Eine Änderung im Kartenfenster steht damit im selben Moment in Liste, Board, Eingang und Zählern.
 - **Reihenfolge:** Änderungen an derselben Karte gehen nacheinander hinaus, jede mit der neuesten Version. Verschiedene Karten gehen gleichzeitig, nur Verschiebungen auf einem Board nacheinander (sonst stimmt die Stelle nicht).
 - **Ablehnung:** Der Hinweis nennt den Eintrag. Er liegt am unteren Rand (am Handy über der Tableiste) über der Seite und verschiebt nichts (27.12., Grund: sonst traf der nächste Tipp eine andere Karte; oben verdeckte er „Mehr Optionen“ im Projektkopf, gefunden vom vollen Browser-Lauf 52160518541). Getippter Text geht zurück ins Feld; steht dort schon neuer Text, wartet er daneben mit „Wieder einsetzen“, jede abgelehnte Fassung für sich.
+- **Verlorene Antwort (28.12., Abnahme f-c7c88788):** Ohne Antwort (Netz weg, 408, 502, 504) heißt es nie „nicht gespeichert“. Legt die Aktion aus Getipptem einen Eintrag an (Karte, Kommentar, Kriterium, Unteraufgabe, Meilenstein), liest die Web-App die Liste nach: Eintrag da = gespeichert; nicht da = abgelehnt; Server nicht erreichbar = „Unklar“, und vor dem nächsten Senden desselben Textes wird erst nachgesehen (auch nach dem Neuladen). Grund für Nachlesen statt Vorgangsnummer: Nur Kommentare haben serverseitig einen Idempotency-Key; so bleibt es eine reine Web-Änderung mit einem Weg für alle. Bei der Schnelleingabe werden Datum, Priorität, Wiederholung und Label an der gefundenen Karte nachgeholt; gelingt das nicht, sagt die Seite, dass sie fehlen, behält den Text und holt sie beim erneuten Senden nach (keine zweite Karte).
+- **Abgelehnter Projektname/-beschreibung (28.12.):** Der Kasten mit dem Text liegt über der Seite am unteren Rand und nennt den Grund; der Seitenhinweis entfällt dafür, solange das Projekt offen ist.
 - **Titel und Beschreibung** (27.12., Kartenkommentar 26.12.): Das Feld bleibt offen, der Text bleibt, der Grund steht am Feld mit „Nochmal speichern“ und „Verwerfen“. Ein zweiter Hinweis erscheint nur, wenn die Karte schon zu ist.
 - **Zeitleiste** (27.12.): Ist die Detailansicht schon zu, nennt der Hinweis der Seite die Karte.
 - **Seite eines Projekts** (27.12.): Der gemerkte Stand wird nur beim Wechsel des Projekts eingesetzt. Vorher setzte jedes erfolgreiche Speichern die Seite zurück und löschte den Hinweis auf eine gleichzeitig abgelehnte Änderung.

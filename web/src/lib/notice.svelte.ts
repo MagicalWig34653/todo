@@ -43,9 +43,13 @@ export function attemptLoad(load: () => Promise<unknown>): Promise<boolean> {
  */
 export async function attemptAnswer(question: string, answer: string, send: () => Promise<unknown>): Promise<boolean> {
 	const ok = await attempt(send);
-	const short = previewText(question);
-	if (!ok && notice.text) notice.text = t('settle.answerNotSaved', { answer, question: short.length > 80 ? `${short.slice(0, 79)}…` : short, reason: notice.text });
+	if (!ok && notice.text) notice.text = refusedAnswer(question, answer, notice.text);
 	return ok;
+}
+
+export function refusedAnswer(question: string, answer: string, reason: string): string {
+	const short = previewText(question);
+	return t('settle.answerNotSaved', { answer, question: short.length > 80 ? `${short.slice(0, 79)}…` : short, reason });
 }
 
 async function run(action: () => Promise<unknown>, refresh?: () => Promise<unknown>, background = false): Promise<boolean> {

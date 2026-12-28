@@ -308,6 +308,8 @@ for (const mode of ['light', 'cream', 'dark'] as const) {
 			await open(page);
 			const canvas = page.getByTestId('display-normal').locator('canvas');
 			await expect(canvas).toHaveAttribute('data-moving', 'false', { timeout: 10_000 });
+			// The committed pictures predate the card pile (card 8D7100AF): it is left out here and seen in decision-stack.spec.ts.
+			await page.addStyleTag({ content: '[data-testid="block-swipe-deck"] { display: none !important; }' });
 			if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/catalog-${device}-${mode}.png`, fullPage: true });
 			await expect(page).toHaveScreenshot(`catalog-${device}-${mode}.png`, { fullPage: true, maxDiffPixelRatio: 0.02 });
 		});

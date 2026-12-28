@@ -157,14 +157,24 @@
 		body = '';
 		stickToEnd = true;
 		const line: Comment = { id: temporaryID(), taskID, authorID: auth.user?.id ?? '', authorName: auth.user?.displayName, body: v, version: 0, createdAt: new Date().toISOString() };
-		const [to, where] = [taskID, thread];
+		const [to, where, shownAt] = [taskID, thread, listKey];
 		void instant.run<Comment[], Comment>(listKey, {
 			what: v,
 			patch: (list) => [...list, line],
 			send: () => api.createComment(to, v, where),
 			adopt: (made) => (read = [...read.filter((x) => x.id !== made.id), made]),
 			refresh: behind(),
-			text: { key: listKey, value: v }
+			text: { key: listKey, value: v },
+			// Without a read list there is nothing to compare with: a lost answer stays "unclear" then.
+			created: !loaded || loadFailed ? undefined : {
+				title: v,
+				known: read.map((c) => c.id),
+				list: async () => {
+					const next = await api.listComments(to, where);
+					if (shownAt === listKey) read = next;
+					return next.filter((c) => c.authorID === auth.user?.id).map((c) => ({ id: c.id, title: c.body, createdAt: c.createdAt }));
+				}
+			}
 		});
 	}
 	const editKey = (c: Comment) => `comment:${c.id}`;

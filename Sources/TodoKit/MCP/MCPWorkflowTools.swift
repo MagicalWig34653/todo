@@ -5,6 +5,8 @@ extension MCPController {
     static let taskIDField = Schema.uuid("Task id.")
     static let agentNameField = Schema.string("Optional name of this agent shown on the board (for example 'claude-code@build-mac', up to 100 characters).", maxLength: 100)
     static let quoteField = Schema.string("The person's own words that authorise this decision (required, up to 2000 characters). Only a connection that holds the person's brain mandate (get_connection.brainMandate.active) may decide at all.", maxLength: 2000)
+    static let harmlessField = Schema.boolean("Lets the person answer with a swipe or a single key. Set only when no answer can delete, upload, publish, cost money or start work that does. Omitted = tap only.")
+
     static let reviewVariantsField: JSONValue = .object([
         "type": .string("array"), "minItems": .number(2), "maxItems": .number(4),
         "description": .string("Optional 2 to 4 variants for the person to choose from (A/B). Each: id (1-20 characters of a-z, 0-9, hyphen; unique), label (1-60 characters), optional description (up to 500 characters) and optional attachmentID of a finished attachment of THIS task (add_attachment first) that shows the variant. The person accepts with exactly one variant; request_changes needs none. Omit for a plain review."),
@@ -111,13 +113,15 @@ extension MCPController {
              properties: ["criterionID": Schema.uuid("Criterion id."), "completed": Schema.boolean("New completed state.")],
              required: ["criterionID", "completed"]),
         Tool(name: "ask_question", scope: "tasks:write",
-             description: "Ask the user a structured question on a task instead of guessing. The question appears in the overview ('Frage offen') and the card moves to the 'Frage offen' column. Give 2 to 4 concrete options and put your recommendation first. Continue with other work; poll get_question for the answer. Use idempotencyKey so a retry does not create a duplicate.",
+             description: "Ask the user a structured question on a task instead of guessing. The question appears in the overview ('Frage offen') and the card moves to the 'Frage offen' column. Give 2 to 4 concrete options, put your recommendation first and name it in recommendation. Set harmless only when no answer can delete, upload, publish, cost money or start work that does; otherwise leave it out. Continue with other work; poll get_question for the answer. Use idempotencyKey so a retry does not create a duplicate.",
              properties: ["taskID": taskIDField,
                           "prompt": Schema.string("The question, 1 to 4000 characters. State the situation briefly.", maxLength: 4000),
                           "options": Schema.stringArray("Optional answer options (up to 20, each up to 500 characters). If present the answer must be one of them.", maxItems: 20),
                           "blocking": Schema.boolean("True (default) if you cannot continue this task without the answer."),
                           "agentName": agentNameField, "assigneeID": assigneeField,
                           "alarm": Schema.boolean("Security alarm only (something may have been broken into): shown as alarm, and its push is time-sensitive (gets through a Focus) for the person this connection belongs to. Never for ordinary questions."),
+                          "recommendation": Schema.string("The option you recommend; must be one of options. Leave out when you have none.", maxLength: 500),
+                          "harmless": harmlessField,
                           "idempotencyKey": Schema.string("Optional retry key; the same key with the same prompt returns the existing question.", maxLength: 200)],
              required: ["taskID", "prompt"]),
         Tool(name: "list_open_questions", scope: "tasks:read",
@@ -144,6 +148,7 @@ extension MCPController {
                           "assigneeID": assigneeField,
                           "reviewerID": Schema.uuid("Older name of assigneeID (the person who must review; needs edit rights). Pass one of the two."),
                           "variants": reviewVariantsField,
+                          "harmless": harmlessField,
                           "attachmentIDs": .object(["type": .string("array"), "minItems": .number(1), "maxItems": .number(Double(WorkflowLimits.reviewAttachmentsMax)),
                               "items": Schema.uuid("Id of a finished attachment of this task."),
                               "description": .string("The files the person should look at (any type, PDF included), finished attachments of THIS task. The app then shows only these at the review and folds the card's other attachments away. Pass it whenever the card has older attachments; omit it to change nothing.")]),
@@ -151,6 +156,9 @@ extension MCPController {
              required: ["taskID", "summary"]),
         Tool(name: "list_pending_reviews", scope: "tasks:read",
              description: "List pending review requests (pass projectID = current project; the answer is {currentProject, hint?, items}, other projects only with scope=account and foreignProject=true): task, project, summary, who requested, optional named reviewer. Includes reviews of local runner jobs.",
+             properties: ["projectID": currentProjectID, "scope": accountScope]),
+        Tool(name: "get_decision_stack", scope: "tasks:read",
+             description: "What waits for the person of this connection, the same items as the decision stack in the app: open questions, pending reviews and plans waiting for approval, newest first. Each item has the question or summary, a recommendation when there is one, options or variants, pictures (previewURL), waitingAgents and tapOnly (upload, deletion, cost or plan approval may be at stake). Only what the person may decide with their role. Answer with answer_question, decide_review or decide_plan (brain mandate and quote). requests holds the pending confirmation requests (delete, connect and the like) this connection made itself; the person decides them in the app. Requests of other connections and role requests are only in the app.",
              properties: ["projectID": currentProjectID, "scope": accountScope]),
         Tool(name: "decide_review", scope: "tasks:write",
              description: "Accept or request changes on a pending review on behalf of the user steering you. accept marks the task done; request_changes returns it to in_progress with your note. Needs the person's brain mandate for this connection and project (brain_mandate_required / outside_brain_mandate) and a quote of their words (quote_required). Refused for reviews requested by this same connection (cannot_decide_own_review). For a review with variants, accept also needs the chosen variantID (the person's choice, quoted).",
@@ -326,7 +334,8 @@ extension MCPController {
             }
             let body = AskQuestionRequest(prompt: try requiredString(a, "prompt"), options: options, blocking: try optionalBool(a, "blocking"),
                 agentName: try optionalString(a, "agentName"), idempotencyKey: try optionalString(a, "idempotencyKey"),
-                assigneeID: try optionalUUID(a, "assigneeID"), alarm: try optionalBool(a, "alarm"))
+                assigneeID: try optionalUUID(a, "assigneeID"), alarm: try optionalBool(a, "alarm"),
+                harmless: try optionalBool(a, "harmless"), recommendation: try optionalString(a, "recommendation"))
             return try .encoded(try await service.ask(uuid(a["taskID"]), body, actor: actor))
         case "list_open_questions":
             let all = try optionalBool(a, "includeAnswered") ?? false
@@ -347,12 +356,29 @@ extension MCPController {
         case "request_review":
             let body = RequestReviewRequest(summary: try requiredString(a, "summary"), reviewerID: try optionalUUID(a, "reviewerID"),
                 agentName: try optionalString(a, "agentName"), variants: try reviewVariants(a["variants"]),
-                attachmentIDs: try reviewAttachmentIDs(a["attachmentIDs"]), assigneeID: try optionalUUID(a, "assigneeID"))
+                attachmentIDs: try reviewAttachmentIDs(a["attachmentIDs"]), assigneeID: try optionalUUID(a, "assigneeID"), harmless: try optionalBool(a, "harmless"))
             return try .encoded(try await service.requestReview(uuid(a["taskID"]), body, actor: actor))
         case "list_pending_reviews":
             let context = try await MCPProjectContext.resolve(projectID: optionalUUID(a, "projectID"), scope: optionalString(a, "scope"),
                 user: user, db: db, allowed: Set(grant.effectiveProjects))
             return context.wrap(items: context.markRows(try .encoded(try await service.reviews(projectID: context.filterProjectID, state: "pending"))))
+        case "get_decision_stack":
+            let allowed = Set(grant.effectiveProjects)
+            let context = try await MCPProjectContext.resolve(projectID: optionalUUID(a, "projectID"), scope: optionalString(a, "scope"),
+                user: user, db: db, allowed: allowed)
+            let stack = try await DecisionStackService(user: user, db: db, allowedProjects: allowed).stack(projectID: context.filterProjectID)
+            // Confirmation requests this connection made itself, as `list_action_requests` shows them: nothing new to read.
+            let grantID = try grant.requireID()
+            var requests: [ActionRequestDTO] = []
+            for r in try await ActionRequestService(user: user, db: db).list(state: "pending") where r.grantID == grantID {
+                if let project = context.filterProjectID {
+                    let projects = try await DecisionStackService.projects(of: r, user: user, on: db)
+                    guard !projects.isDisjoint(with: try await Project.subtree(of: project, on: db)) else { continue }
+                }
+                requests.append(try ActionRequestDTO.forAgent(r))
+            }
+            return context.decorate(.object(["total": .number(Double(stack.total)), "items": context.markRows(try .encoded(stack.items)),
+                "requests": try .encoded(requests)]))
         case "decide_review":
             return try .encoded(try await service.decideReview(uuid(a["taskID"]), decision: requiredString(a, "decision"),
                 note: optionalString(a, "note"), variantID: optionalString(a, "variantID"), quote: optionalString(a, "quote"), actor: actor))

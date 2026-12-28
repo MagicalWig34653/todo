@@ -37,6 +37,7 @@ jobs:
       web: ${{ steps.select.outputs.web }}
       swift: ${{ steps.select.outputs.swift }}
       specs: ${{ steps.select.outputs.specs }}
+      branch_specs: ${{ steps.select.outputs.branch_specs }}
       site: ${{ steps.select.outputs.site }}
       catalog: ${{ steps.select.outputs.catalog }}
     steps:
@@ -512,6 +513,52 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  # Full level: the specs this change touched, against the server built from this commit (the job above uses the image of
+  # main, which does not know new endpoints yet). Each spec gets its own empty SQLite backend (scripts/web-check.sh).
+  web-e2e-branch:
+    name: Changed browser specs (server of this commit, pictures)
+    needs: [level, backend-build]
+    if: needs.level.outputs.branch_specs != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # Google's pull-through mirror of Docker Hub, as in agent-start-right.
+    container: mirror.gcr.io/library/swift:6.2-noble
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Fetch security updates from archive.ubuntu.com
+        run: sed -i 's|//security.ubuntu.com/|//archive.ubuntu.com/|g' /etc/apt/sources.list.d/ubuntu.sources
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: backend-build
+          path: ${{ runner.temp }}
+      - name: Unpack the built binaries
+        run: mkdir -p .build/debug && tar -xzf "$RUNNER_TEMP/backend-build.tar.gz" -C .build/debug
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Tools (Chromium)
+        run: |
+          apt-get update -qq && apt-get install -y -qq curl lsof python3 sqlite3
+          cd web && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Run the specs
+        env:
+          SPECS: ${{ needs.level.outputs.branch_specs }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/branch-spec-pictures"
+          # shellcheck disable=SC2086  # SPECS splits into one entry per word
+          E2E_PICTURES="$RUNNER_TEMP/branch-spec-pictures" WEB_CHECK_UNIT=0 E2E_NATIVE=.build/debug/App scripts/web-check.sh $SPECS
+      - name: Keep the pictures
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: branch-spec-pictures
+          path: |
+            ${{ runner.temp }}/branch-spec-pictures
+            web/test-results
+          if-no-files-found: ignore
+          retention-days: 5
+
   # Sign-in, setup, recovery, consent and help pages (card C6A0549B): this web build against the published backend image, with
   # pictures of the pages.
   sign-in-pages:
@@ -695,7 +742,7 @@ jobs:
   # The single verdict of the run: green when every job needed for the level succeeded (skipped on purpose is fine).
   gate:
     name: test-scope (${{ needs.level.outputs.level || 'unknown' }})
-    needs: [level, docs, web, web-e2e, component-catalog, site, deploy-scripts, backend-small, backend-build, backend-tests, backend-e2e, deploy-folders, agent-start-right, sign-in-pages, deploy-pages]
+    needs: [level, docs, web, web-e2e, component-catalog, site, deploy-scripts, backend-small, backend-build, backend-tests, backend-e2e, deploy-folders, agent-start-right, sign-in-pages, deploy-pages, web-e2e-branch]
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -4,7 +4,7 @@
 	import LoadFailed from './app/LoadFailed.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-	import { onMount, untrack } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { api, ApiError, type BoardResponse, type CommandCard, type Project, type ProjectMode, type Task } from '#lib/api.js';
@@ -357,8 +357,12 @@
 		const name = titleDraft.trim();
 		editingTitle = false;
 		if (!name || name === project.name) return;
-		void workspace.changeProject(project.id, (p) => ({ ...p, name }), (now) => api.renameProject(now, name), { key: unsentTitle, value: name });
+		void workspace.changeProject(project.id, (p) => ({ ...p, name }), (now) => api.renameProject(now, name), { key: unsentTitle, value: name }, saidHere(project.id));
 	}
+	/** While this project is open the box with the kept text says it; otherwise the notice of the page does. */
+	let gone = false;
+	onDestroy(() => (gone = true));
+	const saidHere = (id: string) => () => !gone && project.id === id;
 	const unsentTitle = $derived(`project-name:${project.id}`);
 	const unsentText = $derived(`project-text:${project.id}`);
 	let descOpen = $state(false);
@@ -372,7 +376,7 @@
 		const text = descDraft.trim();
 		if (text === (project.description ?? '').trim()) return void (descOpen = false);
 		descOpen = false;
-		void workspace.changeProject(project.id, (p) => ({ ...p, description: text }), (now) => api.updateProject(now, { description: text }), { key: unsentText, value: text });
+		void workspace.changeProject(project.id, (p) => ({ ...p, description: text }), (now) => api.updateProject(now, { description: text }), { key: unsentText, value: text }, saidHere(project.id));
 	}
 	const setColor = (color: string) => void workspace.changeProject(project.id, (p) => ({ ...p, color }), (now) => api.updateProject(now, { color }));
 
@@ -526,7 +530,7 @@
 		<div class="flex max-w-full items-center gap-3 max-menu:w-full">
 			{#if routeApplied}
 				<div class={['max-menu:flex-1', switchPending && 'invisible']} data-testid="view-switch">
-					<Segmented class="max-menu:w-full" label={t('display.view')} value={shownView} options={switchViews.map((v) => ({ value: v, label: t(VIEW_LABEL[v]) }))} extra={viewMark} onchange={chooseView} />
+					<Segmented class="max-menu:w-full max-[26rem]:[&_button]:px-1" label={t('display.view')} value={shownView} options={switchViews.map((v) => ({ value: v, label: t(VIEW_LABEL[v]) }))} extra={viewMark} onchange={chooseView} />
 				</div>
 			{/if}
 		</div>
@@ -542,8 +546,11 @@
 		</Card>
 	{/if}
 
-	<UnsentText name={unsentTitle} onrestore={(text) => { titleDraft = text; editingTitle = true; }} />
-	<UnsentText name={unsentText} onrestore={(text) => { descDraft = text; descOpen = true; }} />
+	<!-- Over the page, above the dock: a refused name or description must not push the list away from under the finger. -->
+	<div class="fixed inset-x-4 bottom-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))] z-30 mx-auto flex max-h-[50dvh] max-w-lg flex-col gap-2 overflow-y-auto empty:hidden menu:bottom-4 [&>*]:shrink-0 [&>*]:shadow-md">
+		<UnsentText name={unsentTitle} reasons onrestore={(text) => { titleDraft = text; editingTitle = true; }} />
+		<UnsentText name={unsentText} reasons onrestore={(text) => { descDraft = text; descOpen = true; }} />
+	</div>
 	{#if cardsFailed && tab === 'tasks'}
 		<LoadFailed text={t('project.cardsFailed')} onretry={loadCards} testid="cards-failed" class="mb-3" />
 	{/if}

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { bringUp } from './support/stack';
 
 // Card 330C57F8: creation/audit times on cards, questions, reviews, comments, board cards and the "Für dich" feed.
 // Every <time> must carry the exact API instant in `datetime`, show a relative text and a Berlin tooltip with seconds and
@@ -137,17 +138,16 @@ test('"Für dich": an open question shows "gestellt" with the instant, no horizo
 	const q = await post<{ id: string; createdAt: string }>(`/v1/tasks/${ids.task}/questions`, { prompt: 'Noch eine offene Frage?', options: ['Ja', 'Nein'] });
 	await page.setViewportSize({ width: 320, height: 700 });
 	await page.goto('/for-you');
-	const card = page.getByTestId('needs-card').filter({ hasText: 'Noch eine offene Frage?' });
-	await expect(card).toBeVisible();
+	const card = await bringUp(page, { hasText: 'Noch eine offene Frage?' });
 	await expect(card.getByText(/^gestellt/)).toBeVisible();
 	await expectInstant(card.locator('time').first(), q.createdAt, 'feed question asked');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test('touch: a long press shows the exact Berlin time in a bubble, a short tap still opens the card', async () => {
+test('touch: a long press shows the exact Berlin time in a bubble, a short tap shows no bubble', async () => {
 	await page.setViewportSize({ width: 390, height: 800 });
 	await page.goto('/for-you');
-	const card = page.getByTestId('needs-card').filter({ hasText: 'Noch eine offene Frage?' });
+	const card = await bringUp(page, { hasText: 'Noch eine offene Frage?' });
 	const time = card.locator('time').first();
 	await expect(time).toBeVisible();
 	const exact = (await time.getAttribute('title')) ?? '';
@@ -168,11 +168,13 @@ test('touch: a long press shows the exact Berlin time in a bubble, a short tap s
 	// Touching anywhere else closes the bubble.
 	await page.locator('body').dispatchEvent('pointerdown', touch);
 	await expect(bubble).toBeHidden();
-	// A short tap keeps its old meaning: open the card.
+	// A short tap shows no bubble; the stack card opens through its own "open" only.
 	await time.dispatchEvent('pointerdown', touch);
 	await time.dispatchEvent('pointerup', touch);
 	await time.dispatchEvent('click');
 	await expect(bubble).toBeHidden();
+	await expect(dialog()).toBeHidden();
+	await card.getByTestId('decision-open').click();
 	await expect(dialog()).toBeVisible();
 });
 

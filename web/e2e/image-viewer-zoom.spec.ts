@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 import { longPng } from './support/longImage';
 import { showManagementView } from './support/management';
+import { bringUp } from './support/stack';
 
 // Card 992DDF0D: a long screenshot is readable in the in-app viewer. It starts fitted to the width, has fixed zoom steps,
 // zooms with pinch and double tap, and only the picture zooms (never the page).
@@ -35,8 +36,8 @@ const imgWidth = async () => (await img().boundingBox())!.width;
 
 async function open() {
 	await page.goto(overviewPath);
-	await page.getByTestId('cc-section-reviews').click();
-	await page.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: title }).getByTestId('file-open').first().click();
+	await page.getByTestId('cc-section-decide').click();
+	await (await bringUp(page, { hasText: title })).getByTestId('decision-pictures').getByRole('button').click();
 	await expect(img()).toBeVisible();
 	await expect.poll(() => img().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
 }
@@ -251,8 +252,8 @@ test('desktop: a narrow picture at 100 % is not offered twice and the level show
 	const ctx = await browser.newContext({ storageState: saved, viewport: { width: 1280, height: 900 } });
 	const desk = await ctx.newPage();
 	await desk.goto(overviewPath);
-	await desk.getByTestId('cc-section-reviews').click();
-	await desk.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: title }).getByTestId('file-open').first().click();
+	await desk.getByTestId('cc-section-decide').click();
+	await (await bringUp(desk, { hasText: title })).getByTestId('decision-pictures').getByRole('button').click();
 	const v = desk.getByTestId('file-viewer');
 	await expect(v.getByTestId('file-viewer-image')).toBeVisible();
 	await expect(v.getByTestId('zoom-pane')).toHaveAttribute('data-zoom', 'fit');
