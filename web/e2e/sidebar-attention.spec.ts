@@ -559,6 +559,8 @@ test('many waiting: big numbers are capped and still fit on the tab and in a sha
 		await expect(projectRow(anna, 'Neubau Ost').getByTestId('project-attention')).toBeVisible();
 		await expect.poll(() => anna.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(scheme === 'dark');
 		await expectCrowdedRowFits(anna, 'Neubau Ost', 'Ben Bauer');
+		// The numbers may still be the ones read while the entries were being made.
+		await expect(projectRow(anna, 'Neubau West').locator('xpath=..').getByTestId('project-count')).toHaveAttribute('title', '101 offene Aufgaben', { timeout: 15_000 });
 		await expectCrowdedRowFits(anna, 'Neubau West', 'Ben Bauer');
 		await expectReadable(anna, 'project-attention', false);
 		if (dir) await sidebar(anna).screenshot({ path: `${dir}/1280-${scheme}-seitenleiste-viele.png` });
@@ -576,6 +578,8 @@ test('many waiting: big numbers are capped and still fit on the tab and in a sha
 		await expect(projectRow(anna, 'Neubau Ost').getByTestId('project-attention')).toBeVisible();
 		await projectRow(anna, 'Neubau Ost').scrollIntoViewIfNeeded();
 		await expectCrowdedRowFits(anna, 'Neubau Ost', 'Ben Bauer');
+		// The numbers may still be the ones read while the entries were being made.
+		await expect(projectRow(anna, 'Neubau West').locator('xpath=..').getByTestId('project-count')).toHaveAttribute('title', '101 offene Aufgaben', { timeout: 15_000 });
 		await expectCrowdedRowFits(anna, 'Neubau West', 'Ben Bauer');
 		// Both crowded rows in the picture.
 		await projectRow(anna, 'Neubau West').scrollIntoViewIfNeeded();
