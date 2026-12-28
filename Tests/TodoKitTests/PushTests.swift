@@ -287,6 +287,7 @@ final class PushTests: XCTestCase {
         XCTAssertFalse(req.jwt.isEmpty)
         let body = try payload(req)
         let aps = try XCTUnwrap(body["aps"] as? [String: Any])
+        XCTAssertNil(aps["content-available"])
         let alert = try XCTUnwrap(aps["alert"] as? [String: Any])
         XCTAssertEqual(alert["title"] as? String, "Erinnerung")
         XCTAssertFalse(String(decoding: req.body, as: UTF8.self).contains("Quarterly"), "generic by default: no task title")
@@ -342,10 +343,25 @@ final class PushTests: XCTestCase {
         XCTAssertTrue(f.mock.requests.allSatisfy { $0.environment == .production })
         let kinds = Set(try f.mock.requests.map { try payload($0)["kind"] as? String ?? "" })
         XCTAssertEqual(kinds, ["question", "review"])
-        let first = try payload(try XCTUnwrap(f.mock.requests.first { try payload($0)["kind"] as? String == "question" }))
-        XCTAssertEqual(((first["aps"] as? [String: Any])?["alert"] as? [String: Any])?["title"] as? String, "Question from the agent")
-        XCTAssertNotNil(first["subjectID"] as? String)
-        XCTAssertNotNil((first["aps"] as? [String: Any])?["badge"], "badge counts open questions and reviews")
+        let expectedNotifications = [
+            (kind: "question", category: "TODO_QUESTION", id: try XCTUnwrap(q.body?["id"] as? String),
+             title: "Question from the agent", text: "A task is waiting for your answer."),
+            (kind: "review", category: "TODO_REVIEW", id: try XCTUnwrap(r.body?["id"] as? String),
+             title: "Review ready", text: "A result is waiting for your review."),
+        ]
+        for expected in expectedNotifications {
+            let request = try XCTUnwrap(f.mock.requests.first { try payload($0)["kind"] as? String == expected.kind })
+            XCTAssertEqual(request.pushType, "alert")
+            let aps: [String: Any] = [
+                "alert": ["title": expected.title, "body": expected.text],
+                "sound": "default", "mutable-content": 1, "content-available": 1,
+                "category": expected.category, "badge": 2, "thread-id": f.project,
+            ]
+            let expectedPayload: [String: Any] = [
+                "aps": aps, "kind": expected.kind, "taskID": f.task, "projectID": f.project, "subjectID": expected.id,
+            ]
+            XCTAssertEqual(try payload(request) as NSDictionary, expectedPayload as NSDictionary, expected.kind)
+        }
         // Answering withdraws a still queued notification at send time (state is rechecked).
         let q2 = try await f.t.json(.POST, "/v1/tasks/\(f.task)/questions", ["prompt": "Second?"], token: f.owner.token)
         let qid = try XCTUnwrap(q2.body?["id"] as? String)

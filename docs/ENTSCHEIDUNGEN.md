@@ -3,6 +3,7 @@
 ## Inhalt
 
 - [Bestätigte Nutzervorgaben](#bestätigte-nutzervorgaben)
+- [Fragen und Reviews zum Vorladen ankündigen (27.12.2026, Karte 48E56CE8)](#27122026-fragen-und-reviews-zum-vorladen-ankündigen-karte-48e56ce8)
 - [Arbeitsannahmen, noch keine endgültigen Nutzerentscheidungen](#arbeitsannahmen-noch-keine-endgültigen-nutzerentscheidungen)
 - [Früh zu klären oder technisch zu entscheiden](#früh-zu-klären-oder-technisch-zu-entscheiden)
 - [Referenzsichtung vom 25.10.2026](#referenzsichtung-vom-25102026)
@@ -1948,3 +1949,8 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Entscheidungen in „Für dich“** bleiben bei `settle.svelte.ts` (Karte 8D7100AF). Der Stapel kann `instant.run` für das Zurücknehmen übernehmen.
 - **Seite neu laden oder schließen:** Eine abgeschickte Änderung kommt trotzdem an (`keepalive`, bis 60 KB gleichzeitig). Solange etwas unterwegs ist oder abgelehnter Text wartet, fragt der Browser vor dem Verlassen nach. Grund: Früher hielt die gesperrte Taste so lange auf; ohne sie brach ein schnelles Neuladen die Speicherung ab (gefunden von `project-head.spec.ts`).
 - **Abgelehnter Text übersteht Neuladen** (27.12., Grund: „Text geht nie verloren“, Safari fragt am iPhone nicht nach): Er liegt je Konto im Speicher des Geräts, bis er gesendet oder verworfen wird; „Abmelden“ löscht ihn.
+
+## 27.12.2026: Fragen und Reviews zum Vorladen ankündigen (Karte 48E56CE8)
+
+- Auftrag zu C7C51871 (Lino 26.12.): Der Server ergänzt bei Fragen und Reviews `aps.content-available: 1`, damit die iPhone-App im Hintergrund laden kann. Der bisherige Hinweis bleibt sichtbar. Kennungen, Texte und die Einstellung „Inhalte anzeigen“ bleiben gleich, damit keine weiteren vertraulichen Inhalte auf dem Sperrbildschirm stehen.
+- Die App-Umsetzung und der Nachweis auf dem iPhone gehören zu C7C51871. iOS entscheidet, wann es die App dafür aufweckt. Nach manuellem Beenden startet iOS die App dafür bis zum erneuten Öffnen nicht automatisch. [Apple-Dokumentation](https://developer.apple.com/documentation/uikit/uiapplicationdelegate/application(_:didreceiveremotenotification:fetchcompletionhandler:))

@@ -28,6 +28,8 @@ Erinnerungen (`task_planning.reminders`) wurden nie zugestellt, offene Rückfrag
 
 **Nachtrag 07.12.2026: Rollenanfragen (Karte F62DE324).** Lino (7.12.): „Ja, Push an die Verwaltung“. Kategorie `confirmations` (die Person entscheidet etwas), keine neue Einstellung. `showContent` gilt ohne Ausnahme (Lino 7.12., Frage B547FA58; die zuerst gebaute Ausnahme ist zurückgenommen): aus = nur „Eine Rollenanfrage wartet auf dich“, an = Name, Projekt und angefragte Rolle. Die Nutzlast trägt `kind: comment` ohne `taskID`, weil die ausgelieferte App unbekannte Arten beim Tippen ignoriert und so das Projekt öffnet; `aps.category: TODO_ROLE_REQUEST` unterscheidet sie. Auslöser ist das Protokollereignis `role.requested`.
 
+**Nachtrag 27.12.2026: Vorladen (Karte 48E56CE8).** Nur die sichtbaren Push-Mitteilungen `question` und `review` erhalten zusätzlich `aps.content-available: 1` (`contracts/push.yaml` 1.9.0). Das Signal erlaubt der iPhone-App, die vorhandenen Kennungen für einen authentifizierten Abruf im Hintergrund zu nutzen. `apns-push-type: alert` und `mutable-content: 1` bleiben erhalten. Die Einstellung `showContent` bestimmt weiterhin den sichtbaren Text. iOS entscheidet, ob und wann es die App dafür aufweckt. Den Abruf und die Messung am iPhone übernimmt C7C51871.
+
 ## Folgen
 
 - Additive Migration `CreatePushSchema` (3 Tabellen, Fremdschlüssel mit Kaskade auf `users`); Kontolöschung räumt mit auf. Alte Replikate ignorieren sie.
