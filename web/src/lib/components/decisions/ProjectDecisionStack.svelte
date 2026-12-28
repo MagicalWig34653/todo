@@ -6,7 +6,7 @@
 	import { bundleOutcome, stillOpen, type Decision, type DecisionResult, type DeletionBundle } from '#lib/deletionBundles.js';
 	import type { ActionRequest, ForYouAccessRequest, ForYouConfirmation } from '#lib/forYou.js';
 	import { requestRefs } from '#lib/stackRequests.js';
-	import { attempt } from '#lib/notice.svelte.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { sameList } from '#lib/liveRefresh.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import RoleAskCard from '../chat/RoleAskCard.svelte';
@@ -50,10 +50,9 @@
 		})
 	);
 
-	function reload() {
-		void attempt(async () => void (await onchanged()));
-		void attempt(() => workspace.refreshLive());
-	}
+	const changed = () => onchanged();
+	const refreshLive = () => workspace.refreshLive();
+	const reload = () => instant.refresh([changed, refreshLive]);
 	function onDecided(item: ForYouConfirmation, result: ActionRequest) {
 		decided[item.id] = { item, result };
 		confirmations = confirmations.filter((c) => c.id !== item.id);

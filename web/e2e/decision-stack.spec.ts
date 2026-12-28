@@ -307,3 +307,38 @@ test('pictures: light and dark, phone and computer, no sideways scrolling', asyn
 		}
 	}
 });
+
+// The instant component (card AC2D6402) sends for the stack: a refusal brings the card back and never loses typed text.
+test('a refused own answer comes back with its text, also after a reload', async () => {
+	test.setTimeout(90_000);
+	await ask('refused', shop.id, 'Grußkarte', 'Welcher Satz soll auf der Grußkarte stehen?');
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/for-you');
+	await expect(title()).toContainText('Grußkarte');
+	await page.route('**/v1/questions/*/answer', (route) => route.fulfill({ status: 500, json: { code: 'internal', message: 'x' } }));
+	await card().getByTestId('decision-field').fill('Schön, dass du da warst');
+	await card().getByTestId('decision-send').click();
+	await expect(page.getByText('wurde nicht gespeichert').first()).toBeVisible({ timeout: 20_000 });
+	await expect(card().getByTestId('decision-field')).toHaveValue('Schön, dass du da warst');
+	// A refused text that still waits makes the browser ask before leaving.
+	page.on('dialog', (d) => void d.accept());
+	await page.reload();
+	await expect(card().getByTestId('decision-field')).toHaveValue('Schön, dass du da warst', { timeout: 20_000 });
+	if (process.env.E2E_PICTURES) {
+		for (const [device, size] of [['handy', { width: 390, height: 844 }], ['rechner', { width: 1280, height: 900 }]] as const)
+			for (const [scheme, tone] of [['light', 'hell'], ['dark', 'dunkel']] as const) {
+				await page.setViewportSize(size);
+				await page.emulateMedia({ colorScheme: scheme });
+				await page.reload();
+				await expect(card().getByTestId('decision-field')).toHaveValue('Schön, dass du da warst', { timeout: 20_000 });
+				await card().getByTestId('decision-send').click();
+				await expect(page.getByText('wurde nicht gespeichert').first()).toBeVisible({ timeout: 20_000 });
+				await card().getByTestId('decision-field').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+				await page.screenshot({ path: `${process.env.E2E_PICTURES}/abgelehnt-${device}-${tone}.png`, animations: 'disabled' });
+			}
+		await page.emulateMedia({ colorScheme: null });
+	}
+	await page.unroute('**/v1/questions/*/answer');
+	await card().getByTestId('decision-send').click();
+	await expect.poll(async () => (await state('refused')).answer, { timeout: 15_000 }).toBe('Schön, dass du da warst');
+});

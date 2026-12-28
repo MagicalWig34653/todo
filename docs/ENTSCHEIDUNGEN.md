@@ -1967,6 +1967,12 @@ Entscheidungen bei der Umsetzung (Begründung):
 - **Die Karten im Board entscheiden nichts mehr,** sie zeigen „Rückfrage wartet“ oder „Review wartet“ und öffnen die Aufgabe. Grund: Jede Entscheidung gibt es nur einmal.
 - **Am Handy** stehen unter „Entscheiden“ keine Zählerzeile und kein Abgleichstand, die Umschalter sind einzeilig. Grund: Die erste Karte samt Tasten soll ohne Scrollen sichtbar sein.
 
+### Stapel sendet über den Baustein „sofortige Wirkung“ (28.12.2026, f-5b3e9306)
+
+- **Senden, Zurücknehmen bei Ablehnung und getippter Text laufen über `instant.run`** (Karte AC2D6402, seit 28.12. auf `main`), kein zweiter Weg. Grund: Auftrag; ein Baustein. Ein abgelehnter eigener Text übersteht damit auch das Neuladen, und keine Taste wartet auf Listen.
+- **Die 8 Sekunden Rückhalt bleiben im Stapel** (`DecisionHolds`): Der Baustein sendet sofort und kennt kein „Rückgängig“.
+- **`settle` bleibt** für die anderen Ansichten und Zähler (siehe AC2D6402).
+
 ## 26.12.2026: „Für dich“ zeigt die neuesten Fragen, Reviews und Pläne zuerst (Karte 229A5A87, f-48fa4710)
 
 - **Entscheidung (Lino 26.12.):** Fragen, Reviews und wartende Pläne stehen gemeinsam nach Datum, neueste oben, bei „Meine“ und „Alle“. Das Kürzen (Feed: 10, `GET /v1/for-me` und MCP `list_for_me`: `limit`) trifft die ältesten. Grund: Vorher fielen die neuesten weg.

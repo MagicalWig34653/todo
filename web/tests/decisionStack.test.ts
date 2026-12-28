@@ -92,7 +92,6 @@ describe('held decisions', () => {
 		expect(send).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(1);
 		expect(send).toHaveBeenCalledTimes(1);
-		expect(send).toHaveBeenCalledWith(false);
 	});
 	it('never sends what was taken back', async () => {
 		const send = vi.fn();
@@ -103,15 +102,15 @@ describe('held decisions', () => {
 		expect(send).not.toHaveBeenCalled();
 		expect(holds.undo('a')).toBe(false);
 	});
-	it('sends everything at once when the view is left, marked as leaving, and only once', async () => {
+	it('sends everything at once when the view is left, only once', async () => {
 		const a = vi.fn();
 		const b = vi.fn();
 		const holds = new DecisionHolds();
 		holds.hold('a', a);
 		holds.hold('b', b);
-		holds.flush(true);
-		expect(a).toHaveBeenCalledWith(true);
-		expect(b).toHaveBeenCalledWith(true);
+		holds.flush();
+		expect(a).toHaveBeenCalledTimes(1);
+		expect(b).toHaveBeenCalledTimes(1);
 		await vi.advanceTimersByTimeAsync(HOLD_MS * 2);
 		expect(a).toHaveBeenCalledTimes(1);
 		expect(holds.undo('a')).toBe(false);

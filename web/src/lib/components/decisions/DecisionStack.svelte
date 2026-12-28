@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
-	import { api, createApi } from '#lib/api.js';
+	import { api, ApiError } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { cardOfNeed, cardTabOfNeed, type CardRef } from '#lib/cardRef.js';
 	import { DecisionHolds, HOLD_MS, keyAction, orderStack, yesNo, type DecisionItem, type DecisionStackPage, type StackRef } from '#lib/decisionStack.js';
+	import { describeError } from '#lib/errors.js';
 	import { t } from '#lib/i18n/index.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
-	import { attempt, attemptAnswer, notice } from '#lib/notice.svelte.js';
+	import { attempt, notice, refusedAnswer } from '#lib/notice.svelte.js';
 	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -108,16 +110,16 @@
 	}
 	onMount(() => void firstLoad());
 	onMount(() => startLiveRefresh(() => load()));
-	async function reload() {
-		await load().catch(() => undefined);
-		await onchanged?.();
-		void workspace.refreshLive().catch(() => undefined);
-	}
+	/** Read again in the background after a change (card AC2D6402): no key waits for it. */
+	const reload = () => Promise.all([load(), onchanged?.(), workspace.refreshLive()]);
+	const refresh = () => instant.refresh([reload]);
 
-	const byID = $derived(new Map(items.map((i) => [i.id, i])));
+	/** What the server holds, with the decisions on their way laid over it. */
+	const shown = $derived(instant.show(cacheKey, items));
+	const byID = $derived(new Map(shown.map((i) => [i.id, i])));
 	/** The key every view shares for one question, review or waiting plan: answered anywhere, gone everywhere. */
 	const keyOf = (i: DecisionItem) => (i.kind === 'question' ? settleKey.question(i.questionID!) : i.kind === 'review' ? settleKey.review(i.taskID) : settleKey.need(i.id));
-	const waitingItems = $derived(items.filter((i) => !settle.gone([keyOf(i)])));
+	const waitingItems = $derived(shown.filter((i) => !settle.gone([keyOf(i)])));
 	const open = $derived<StackRef[]>([...waitingItems, ...extras].filter((e) => !held.includes(e.id) && !dismissed.includes(e.id)));
 	const order = $derived(orderStack(open, later, front));
 	const current = $derived(pinned && order.includes(pinned) ? pinned : (order[0] ?? null));
@@ -138,6 +140,23 @@
 		const n = count;
 		if (i) announce = t('stack.announce', { count: n, title: i.title.slice(0, 200) });
 	});
+
+	/** Typed text the server refused waits with the component, also across a reload, until it is sent or emptied. */
+	type Typed = 'answer' | 'changes';
+	const unsentKey = (id: string, mode: Typed) => `stack:${mode}:${id}`;
+	const forgetTyped = (id: string) => (['answer', 'changes'] as const).forEach((mode) => instant.unsent(unsentKey(id, mode)).forEach((u) => instant.take(unsentKey(id, mode), u.text)));
+	$effect(() => {
+		const i = item;
+		if (!i) return;
+		for (const mode of ['answer', 'changes'] as const) {
+			const kept = instant.unsent(unsentKey(i.id, mode)).at(-1);
+			if (kept) untrack(() => drafts[i.id] === undefined && ((drafts[i.id] = kept.text), (modes[i.id] = mode)));
+		}
+	});
+	function setDraft(id: string, value: string) {
+		drafts[id] = value;
+		if (!value) forgetTyped(id);
+	}
 
 	/** After an action the next card comes up, with the focus if it was in the stack. */
 	async function next(hadFocus: boolean) {
@@ -164,7 +183,7 @@
 	}
 
 	/** A decision waits `HOLD_MS` before it reaches the server; until then "Rückgängig" just drops it. */
-	function decide(target: DecisionItem, label: string, send: (client: typeof api) => Promise<unknown>) {
+	function decide(target: DecisionItem, label: string, send: () => Promise<unknown>, typed?: Typed) {
 		const id = target.id;
 		const hadFocus = focused();
 		decidedAt = Date.now();
@@ -173,17 +192,40 @@
 		history = [...history.filter((s) => s.id !== id), { kind: 'held', id, item: target }];
 		say(t('stack.held', { action: label }), true);
 		recent = [...recent.filter((r) => r.id !== id), { id, title: target.taskTitle, project: target.projectName, answer: label }];
-		const deliver = async (leaving: boolean) => {
-			// On the way out of the page the request must outlive it.
-			const client = leaving ? createApi((input, init) => fetch(input, { ...init, keepalive: true })) : api;
-			const run = () => send(client);
+		const text = typed ? (drafts[id] ?? '').trim() : '';
+		const deliver = async () => {
 			const key = keyOf(target);
-			// `settle` tells the other views and the counters; it calls `send` right away, also while the page is closing.
-			const ok = await settle.run(key, label, () => (target.kind === 'question' ? attemptAnswer(target.title, label, run) : attempt(run)), undefined, target.projectID);
+			// `instant` sends it (card AC2D6402); `settle` tells the other views and the counters. Both start at once, also
+			// while the page is closing.
+			const ok = await settle.run(
+				key,
+				label,
+				() =>
+					instant.run<DecisionItem[], unknown>(cacheKey, {
+						what: target.title,
+						queue: key,
+						patch: (list) => list.filter((x) => x.id !== id),
+						send,
+						adopt: () => {
+							items = items.filter((x) => x.id !== id);
+							total = Math.max(0, total - 1);
+						},
+						refresh: [reload],
+						text: typed ? { key: unsentKey(id, typed), value: text } : undefined,
+						// A refused answer is named with its question (card 2ECC9F8C).
+						onrefused:
+							target.kind === 'question'
+								? (e) => {
+										notice.text = refusedAnswer(target.title, label, describeError(e));
+										notice.conflict = e instanceof ApiError && e.isConflict;
+									}
+								: undefined
+					}),
+				undefined,
+				target.projectID
+			);
 			if (ok) {
-				// Gone at once; a reload that fails must not bring it back.
-				items = items.filter((x) => x.id !== id);
-				total = Math.max(0, total - 1);
+				forgetTyped(id);
 				delete drafts[id];
 				delete modes[id];
 				// Only the decision about a review can be taken back afterwards (ADR 0027).
@@ -195,11 +237,10 @@
 				pinned = null;
 			}
 			held = held.filter((x) => x !== id);
-			await reload();
 			settle.release(key);
 		};
-		holds.hold(id, (leaving) => {
-			const sent = deliver(leaving).finally(() => inFlight.delete(id));
+		holds.hold(id, () => {
+			const sent = deliver().finally(() => inFlight.delete(id));
 			inFlight.set(id, sent);
 		}, HOLD_MS);
 		void next(hadFocus);
@@ -226,7 +267,7 @@
 			const taskID = step.item.taskID;
 			if (!(await attempt(() => api.undoReviewDecision(taskID)))) return;
 			settle.forget(settleKey.review(taskID));
-			await reload();
+			refresh();
 		}
 		front = id;
 		pinned = null;
@@ -234,13 +275,13 @@
 	}
 
 	const answer = (i: DecisionItem, value: string, own = false) =>
-		decide(i, value, (client) => client.answerQuestion(i.questionID!, value, own && i.options.length > 0));
+		decide(i, value, () => api.answerQuestion(i.questionID!, value, own && i.options.length > 0), own ? 'answer' : undefined);
 	function yes() {
 		if (!item) return;
 		const pair = yesNo(item);
 		if (item.kind === 'review' && !(item.variants?.length) && !drafts[item.id]?.trim()) {
 			const taskID = item.taskID;
-			decide(item, t('cc.review.accept'), (client) => client.decideReview(taskID, 'accept'));
+			decide(item, t('cc.review.accept'), () => api.decideReview(taskID, 'accept'));
 		} else if (pair && item.kind === 'question') answer(item, pair.yes);
 	}
 	function no() {
@@ -261,12 +302,12 @@
 		if (!item || drafts[item.id]?.trim()) return;
 		const taskID = item.taskID;
 		const label = item.variants?.find((v) => v.id === id)?.label ?? id;
-		decide(item, label, (client) => client.decideReview(taskID, 'accept', undefined, id));
+		decide(item, label, () => api.decideReview(taskID, 'accept', undefined, id));
 	}
 	function approve() {
 		if (!item || item.kind !== 'plan' || drafts[item.id]?.trim()) return;
 		const { taskID, planVersion } = item;
-		decide(item, t('stack.approvePlan'), (client) => client.decidePlan(taskID, { decision: 'approve', version: planVersion! }));
+		decide(item, t('stack.approvePlan'), () => api.decidePlan(taskID, { decision: 'approve', version: planVersion! }));
 	}
 	/** "Antworten": an own answer to a question, a comment or a change request on the card of this very entry. */
 	async function write() {
@@ -278,8 +319,8 @@
 		if (mode === 'answer') answer(i, text, true);
 		else if (mode === 'changes') {
 			const { taskID, planVersion } = i;
-			decide(i, t('cc.review.changes'), (client) =>
-				i.kind === 'plan' ? client.decidePlan(taskID, { decision: 'request_changes', version: planVersion!, comment: text }) : client.decideReview(taskID, 'request_changes', text));
+			decide(i, t('cc.review.changes'), () =>
+				i.kind === 'plan' ? api.decidePlan(taskID, { decision: 'request_changes', version: planVersion!, comment: text }) : api.decideReview(taskID, 'request_changes', text), 'changes');
 		} else {
 			sending = true;
 			const ok = await attempt(() => api.createComment(i.taskID, text, i.reviewID ? { reviewID: i.reviewID } : undefined));
@@ -338,12 +379,12 @@
 		} else if (item.options[action.choose]) answer(item, item.options[action.choose]);
 	}
 	onMount(() => {
-		const leave = () => holds.flush(true);
+		const leave = () => holds.flush();
 		window.addEventListener('pagehide', leave);
 		return () => window.removeEventListener('pagehide', leave);
 	});
 	// Leaving the view sends what still waits.
-	onDestroy(() => holds.flush(false));
+	onDestroy(() => holds.flush());
 
 	const countText = $derived(count === 1 ? t('stack.count.one') : t('stack.count.many', { count, minutes: Math.ceil(count * 0.4) }));
 	const extraByID = $derived(new Map(extras.map((e) => [e.id, e])));
@@ -402,7 +443,7 @@
 						{#if item}
 							<DecisionCard
 								{item}
-								bind:draft={() => drafts[item.id] ?? '', (v) => (drafts[item.id] = v)}
+								bind:draft={() => drafts[item.id] ?? '', (v) => setDraft(item.id, v)}
 								mode={modes[item.id] ?? null}
 								{sending}
 								behind={Math.min(2, order.length - 1)}
@@ -420,7 +461,7 @@
 								onlater={postpone}
 								onopen={() => cardDetail.open(ref(item), cards, cardTabOfNeed(item))}
 								onzoom={(images) => ((pictures = images.map((i) => ({ id: i.attachmentID, filename: i.filename, mediaType: i.mediaType }))), (viewing = pictures[0]))}
-								onchanged={reload}
+								onchanged={refresh}
 							/>
 						{:else}
 							<div class="flex min-w-0 flex-col gap-2" tabindex="-1" data-testid="stack-extra">

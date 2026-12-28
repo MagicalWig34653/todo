@@ -1,5 +1,11 @@
 # Status
 
+## 28.12.2026: Entscheidungsstapel auf dem Baustein „sofortige Wirkung“ (`8D7100AF`, f-5b3e9306; PR #424, kein Merge, kein Deploy)
+
+- `main` (`133f29cc9`) eingemischt; Handbuch jetzt 1.117.0 (1.116.0 gehört `main`).
+- Der Stapel sendet über `web/src/lib/instant.svelte.ts`; abgelehnter Antworttext bleibt auch nach dem Neuladen im Feld.
+- Belege: `decision-stack.spec.ts` 11 grün, `check` 0 Fehler, vitest 2827 grün; Bilder `abgelehnt-*.png`.
+
 ## 27.12.2026: Entscheidungsstapel, zweite Runde (Karte `8D7100AF`, f-5b3e9306; Branch `brain/decision-stack-8d7100af`, PR #424, kein Merge, kein Deploy)
 
 - `main` eingemischt; Handbuch 1.117.0, `oauth-mcp` 1.53.0.

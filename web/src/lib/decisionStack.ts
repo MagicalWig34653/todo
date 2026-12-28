@@ -118,15 +118,15 @@ export function keyAction(e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' |
 	return /^[1-9]$/.test(key) ? { choose: Number(key) - 1 } : null;
 }
 
-/** Decisions that wait before they are sent. `leaving` tells the sender that the page may be gone before it is answered. */
+/** Decisions that wait before they are sent. */
 export class DecisionHolds {
-	private held = new Map<string, { timer: ReturnType<typeof setTimeout>; send: (leaving: boolean) => unknown }>();
+	private held = new Map<string, { timer: ReturnType<typeof setTimeout>; send: () => unknown }>();
 
-	hold(id: string, send: (leaving: boolean) => unknown, ms: number = HOLD_MS): void {
+	hold(id: string, send: () => unknown, ms: number = HOLD_MS): void {
 		this.undo(id);
 		const timer = setTimeout(() => {
 			this.held.delete(id);
-			void send(false);
+			void send();
 		}, ms);
 		this.held.set(id, { timer, send });
 	}
@@ -141,12 +141,12 @@ export class DecisionHolds {
 	}
 
 	/** Sends everything that waits, at once. */
-	flush(leaving: boolean): void {
+	flush(): void {
 		const all = [...this.held.values()];
 		this.held.clear();
 		for (const entry of all) {
 			clearTimeout(entry.timer);
-			void entry.send(leaving);
+			void entry.send();
 		}
 	}
 }

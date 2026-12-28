@@ -11,4 +11,5 @@ Erfundene Testdaten, Chromium, Stand 27.12.2026, aus dem GitHub-Actions-Lauf 521
 | `einblendung-handy.png` | Handy, nach einer Entscheidung | Meldung oben, verdeckt keine Taste; „Rückgängig“ nur einmal |
 | `ueberblick-handy-review.png` | Projekt-Überblick am Handy, Review | Bild und Hinweistext auf der Karte, Tasten „Ändern · Später · Freigeben“ |
 | `loeschanfrage-projekt-handy.png` | Projekt-Überblick am Handy, Löschanfrage | Kein Wischen, keine hervorgehobene Taste |
+| `abgelehnt-handy-hell.png`, `-dunkel.png`, `abgelehnt-rechner-*.png` | Server lehnt eine eigene Antwort ab (28.12.2026, lokal erzeugt) | Der getippte Text steht nach dem Neuladen wieder im Feld; die Meldung nennt Antwort und Frage |
 | `zustand-*.png` | Leer, Laden, Fehler, nur Lesen | Je Zustand verständlicher Text |
