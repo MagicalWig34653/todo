@@ -10,7 +10,8 @@
 
 - Stand: Rand der Seitenleiste ziehen (Maus, Touch), Tastatur, Grenzen, Doppelklick auf Standard, Wert bleibt auf dem Gerät. Schmale Ansicht pixelgleich. Regeln: `docs/ENTSCHEIDUNGEN.md` (29.12.).
 - Geprüft (lokal): vitest 2853, `svelte-check` ohne Fehler, `sidebar-width` (8 Fälle, auch schmaler ziehen und neu laden) in Chromium, WebKit, Firefox, `sidebar-search`, `component-catalog` ohne die Bildvergleiche. Der neue Katalogblock ist aus den freigegebenen Katalogbildern ausgeblendet (wie der Kartenstapel).
-- Offen: an echtem iPad nicht ausprobiert. Nebenbefund: am Handy bricht ein sehr langer Projektname in der Überschrift mitten im Wort um (schon vorher).
+- Nach der Abnahme (Branch wie oben, neuer PR): `sidebar-rename` war auf `main` rot, weil der Griff im `<nav>` lag und 16 px darüber hinausragte. Er liegt jetzt neben dem `<nav>`; `sidebar-width` prüft Lage und Überlauf. `sidebar-rename` 3/3, `sidebar-width` 8/8 in allen drei Browsern.
+- Offen: an echtem iPad nicht ausprobiert. Nebenbefunde (beide schon vorher): am Handy bricht ein sehr langer Projektname in der Überschrift mitten im Wort um; unter 1280 px ragt die Projektliste 6 px seitlich über die Seitenleiste.
 
 ## 27.12.2026: Entscheidungsstapel, zweite Runde (Karte `8D7100AF`, f-5b3e9306; Branch `brain/decision-stack-8d7100af`, PR #424, kein Merge, kein Deploy)
 

@@ -34,12 +34,21 @@ const gap = async () => {
 	const [side, body] = [(await panel().boundingBox())!, (await page.getByTestId('page-body').boundingBox())!];
 	return Math.round(body.x - side.x - side.width);
 };
+/** Where the handle starts, measured from the right edge of the panel; it lies beside the navigation, so it is placed by hand. */
+const handleStart = async () => {
+	const [side, grip] = [(await panel().boundingBox())!, (await handle().boundingBox())!];
+	return Math.round(grip.x - side.x - side.width);
+};
+/** The handle must not widen the navigation's own scroll area (sidebar-rename measures that for the rename form). */
+const navOverflow = () => page.locator('#main-nav').evaluate((el) => el.scrollWidth - el.clientWidth);
 const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const open = async (w: number, h: number) => {
 	await page.setViewportSize({ width: w, height: h });
 	await page.goto('/for-you');
 	await expect(page.getByTestId('account-menu').first()).toBeVisible();
 };
+/** WebKit reports a goto as interrupted when the page before it still rewrites its address: load again then. */
+const visit = (path: string) => expect(() => page.goto(path)).toPass({ timeout: 20_000 });
 async function drag(dx: number) {
 	const box = (await handle().boundingBox())!;
 	const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
@@ -55,9 +64,12 @@ test('dragging the edge changes the width, and it is the same after a reload', a
 	expect(await gap()).toBe(12);
 	// Apple HIG: a pointer target is at least 20 px.
 	expect((await handle().boundingBox())!.width).toBeGreaterThanOrEqual(20);
+	expect(await handleStart()).toBe(-4);
+	expect(await navOverflow()).toBe(0);
 	await drag(100);
 	expect(await width()).toBe(336);
 	expect(await gap()).toBe(12);
+	expect(await handleStart()).toBe(-4);
 	await expect(handle()).toHaveAttribute('aria-valuenow', '336');
 	expect(await stored()).toBe('336');
 	await page.reload();
@@ -138,16 +150,18 @@ test('a tablet takes touch, caps the width for the page and nothing scrolls side
 	// The width chosen on the wide window is kept, the tablet shows what fits beside a page of 420 px.
 	expect(await width()).toBe(334);
 	expect(await stored()).toBe('420');
+	// Below 1280 px the rail is narrower: the handle still starts at the panel edge.
+	expect(await handleStart()).toBe(-4);
 	for (const path of ['/for-you', '/tasks', '/projects', '/calendar']) {
-		await page.goto(path);
+		await visit(path);
 		await expect(handle()).toBeVisible();
 		expect(await overflow(), path).toBeLessThanOrEqual(0);
 	}
 	// The timeline keys once stuck out of the page body, which clips them without a scroll bar.
-	await page.goto('/timeline');
+	await visit('/timeline');
 	const [later, body] = [(await page.getByTestId('timeline-later').boundingBox())!, (await page.getByTestId('page-body').boundingBox())!];
 	expect(later.x + later.width).toBeLessThanOrEqual(body.x + body.width);
-	await page.goto('/projects');
+	await visit('/projects');
 	await page.locator('#main-nav').getByText('Gemeinschaftsgarten am Wasserturm').first().click();
 	await expect(page.getByText('Saatgut bestellen').first()).toBeVisible();
 	expect(await overflow(), 'project').toBeLessThanOrEqual(0);
