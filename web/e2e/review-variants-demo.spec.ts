@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
 import { chooseMode } from './support/project';
-import { bringUp, stackToast } from './support/stack';
 
 // Card 1D9C8B0C: example pictures of the real app for the owner's review (NOT part of the mandatory suite, it only produces images).
 // A realistic choice situation: project "ShowerNow", a map choice with three pictures and a text-only choice between two weather
@@ -53,11 +52,11 @@ async function snap(page: Page, name: string, target?: Locator) {
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
 }
-/** The stack of the project overview with the review of this card on top. */
-async function openStack(page: Page, title: string) {
+const rowOf = (page: Page, title: string) => page.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: title });
+async function openReviews(page: Page) {
 	await page.goto(overviewPath);
-	await page.getByTestId('cc-section-decide').click();
-	return bringUp(page, { hasText: title });
+	await page.getByTestId('cc-section-reviews').click();
+	await expect(page.getByTestId('review-toolbar')).toBeVisible();
 }
 async function picturesLoaded(scope: Locator, count: number) {
 	const imgs = scope.getByTestId('review-variant-image');
@@ -119,13 +118,14 @@ test.afterAll(async () => {
 });
 
 test('desktop: list with three picture variants, card detail, text variants', async () => {
-	let maps = await openStack(desktop, MAPS);
+	await openReviews(desktop);
+	const maps = rowOf(desktop, MAPS);
 	await expect(maps.getByTestId('review-variant')).toHaveCount(3);
 	await picturesLoaded(maps, 3);
 	await rowToTop(desktop, maps, 130);
 	await snap(desktop, '01-liste-drei-varianten');
 
-	const text = await bringUp(desktop, { hasText: PROVIDERS });
+	const text = rowOf(desktop, PROVIDERS);
 	await expect(text.getByTestId('review-variant')).toHaveCount(2);
 	await expect(text.locator('[data-testid=review-variant] img, [data-testid=review-variant] svg')).toHaveCount(0);
 	await expect(text.getByTestId('review-variant-placeholder')).toHaveCount(0);
@@ -133,8 +133,7 @@ test('desktop: list with three picture variants, card detail, text variants', as
 
 	// Tall window so that the whole choice of the card window is in one picture.
 	await desktop.setViewportSize({ width: 1280, height: 1250 });
-	maps = await bringUp(desktop, { hasText: MAPS });
-	await maps.getByTestId('decision-open').click();
+	await maps.getByTestId('card-open').click();
 	const detail = desktop.getByTestId('card-dialog').getByTestId('card-decide');
 	await expect(detail.getByTestId('review-variant')).toHaveCount(3);
 	await picturesLoaded(detail, 3);
@@ -144,18 +143,22 @@ test('desktop: list with three picture variants, card detail, text variants', as
 });
 
 test('phone: list and text variants', async () => {
-	const maps = await openStack(phone, MAPS);
+	await phone.goto(overviewPath);
+	await phone.getByTestId('cc-section-reviews').click();
+	await expect(phone.getByTestId('review-toolbar')).toBeVisible();
+	const maps = rowOf(phone, MAPS);
 	await expect(maps.getByTestId('review-variant')).toHaveCount(3);
 	await picturesLoaded(maps, 3);
 	await rowToTop(phone, maps, 60);
 	await snap(phone, '04-mobil-liste-drei-varianten');
-	const text = await bringUp(phone, { hasText: PROVIDERS });
+	const text = rowOf(phone, PROVIDERS);
 	await text.scrollIntoViewIfNeeded();
 	await snap(phone, '05-mobil-textvarianten-ohne-bildplatz', text);
 });
 
 test('desktop: after the choice (picture variant), with the undo bar', async () => {
-	await (await openStack(desktop, MAPS)).getByTestId('decision-open').click();
+	await openReviews(desktop);
+	await rowOf(desktop, MAPS).getByTestId('card-open').click();
 	const dialog = desktop.getByTestId('card-dialog');
 	await dialog.getByTestId('card-decide').getByRole('button', { name: 'Wählen: Variante B, Radarkarte' }).click();
 	const result = dialog.getByTestId('card-review-result');
@@ -168,8 +171,11 @@ test('desktop: after the choice (picture variant), with the undo bar', async () 
 });
 
 test('phone: after the choice (text variant), with the undo bar', async () => {
-	const text = await openStack(phone, PROVIDERS);
+	await phone.goto(overviewPath);
+	await phone.getByTestId('cc-section-reviews').click();
+	await expect(phone.getByTestId('review-toolbar')).toBeVisible();
+	const text = rowOf(phone, PROVIDERS);
 	await text.getByRole('button', { name: 'Wählen: Variante A, Anbieter A' }).click();
-	await expect(stackToast(phone)).toContainText('Anbieter A');
+	await expect(phone.getByTestId('review-undo-toast').getByTestId('review-undo-message')).toHaveText('Variante A gewählt: Anbieter A');
 	await snap(phone, '07-mobil-nach-wahl-textvariante');
 });

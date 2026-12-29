@@ -521,9 +521,9 @@ test('composer: send button is always in the field, disabled when empty, Ctrl+En
 	await chooseMode(page, 'management');
 	await page.setViewportSize({ width: 390, height: 800 });
 	await page.goto(`/project/${ids.project}/overview`);
-	await page.getByTestId('cc-section-decide').click();
-	const q = page.getByTestId('decision-card').first();
-	const open = q.getByTestId('decision-open');
+	await page.locator('#cc-tab-questions').click();
+	const q = page.getByTestId('question').first();
+	const open = q.getByTestId('card-open');
 	await expect(open).toBeVisible();
 	const [qb, ob] = [await q.boundingBox(), await open.boundingBox()];
 	expect(ob!.y + ob!.height).toBeLessThanOrEqual(qb!.y + qb!.height + 1);

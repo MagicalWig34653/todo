@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { waitForStableVisuals } from './support/visuals';
 import { inProjectMenu, openDisplay, openView } from './support/project';
-import { bringUp, SENT } from './support/stack';
 
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 
@@ -995,15 +994,13 @@ test('command center: board, questions, reviews, updates, project scope, brief a
 	}
 
 	// ---- all open questions: answer one with an option button ------------------------------------------------------
-	await page.getByTestId('cc-section-decide').click();
-	await expect(page.getByTestId('cc-count-decide')).toHaveText(/\d+/);
+	await page.getByTestId('cc-section-questions').click();
+	await expect(page.getByTestId('cc-questions').getByTestId('question')).toHaveCount(2);
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-fragen.png` });
-	const dbQuestion = await bringUp(page, { hasText: 'Welche Datenbank' });
-	await expect(dbQuestion).toContainText('Agentenlauf · Datenbank wählen');
-	const dbAnswered = page.waitForResponse((r) => r.url().includes('/answer'), SENT);
+	const dbQuestion = page.getByTestId('cc-questions').getByTestId('question').filter({ hasText: 'Welche Datenbank' });
+	await expect(dbQuestion).toContainText('Datenbank wählen in Agentenlauf');
 	await dbQuestion.getByRole('button', { name: 'SQLite' }).click();
-	await expect(dbQuestion).toHaveCount(0);
-	await dbAnswered;
+	await expect(page.getByTestId('cc-questions').getByTestId('question')).toHaveCount(1);
 	const answered = (await (await page.request.get(`/v1/questions?projectID=${project.id}&state=answered`)).json()) as { prompt: string; answer: string }[];
 	expect(answered.map((q) => q.answer)).toEqual(['SQLite']);
 
@@ -1039,14 +1036,14 @@ test('command center: board, questions, reviews, updates, project scope, brief a
 	const reviews = (await (await page.request.get(`/v1/reviews?projectID=${project.id}&state=all`)).json()) as { state: string; decisionNote?: string }[];
 	expect(reviews.find((r) => r.state === 'changes_requested')?.decisionNote).toBe('Bitte die Breaking Changes nach oben');
 
-	// accept from the decision stack
-	await page.getByTestId('cc-section-decide').click();
-	const docsReview = await bringUp(page, { hasText: 'Doku prüfen' });
-	await expect(docsReview).toHaveAttribute('data-kind', 'review');
-	const docsAccepted = page.waitForResponse((r) => r.url().includes('/review/decision'), SENT);
-	await docsReview.getByTestId('decision-yes').click();
-	await expect(docsReview).toHaveCount(0);
-	await docsAccepted;
+	// accept from the reviews section
+	await page.getByTestId('cc-section-reviews').click();
+	const docsReview = page.getByTestId('cc-reviews').getByTestId('review');
+	await expect(docsReview).toHaveCount(1);
+	await expect(docsReview).toContainText('Doku prüfen in Agentenlauf');
+	await docsReview.getByTestId('review-accept').click();
+	await expect(page.getByTestId('cc-reviews').getByTestId('review')).toHaveCount(0);
+	await expect(page.getByText('Keine fälligen Reviews')).toBeVisible();
 	await page.getByTestId('cc-section-board').click();
 	await expect(cardIn('done', 'Doku prüfen')).toBeVisible();
 	await expect(cardIn('done', 'Doku prüfen').getByTestId('oc-progress')).toContainText('100 %');
@@ -1074,7 +1071,7 @@ test('command center: board, questions, reviews, updates, project scope, brief a
 	await openView(page, 'overview');
 	await expect(page.getByTestId('command-center')).toHaveAttribute('data-scope', 'project');
 	await expect(page.getByTestId('oc-card').filter({ hasText: 'Login-Seite bauen' })).toBeVisible();
-	await expect(page.getByTestId('cc-count-decide')).toHaveCount(0);
+	await expect(page.getByTestId('cc-count-questions')).toHaveCount(0);
 
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-projekt.png` });
 	// brief: written, saved, still there after a reload
@@ -1107,8 +1104,8 @@ test('command center: board, questions, reviews, updates, project scope, brief a
 	await expect(page.getByTestId('cc-board')).toBeVisible();
 	await noOverflow('overview kanban');
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-mobil.png` });
-	await page.getByTestId('cc-section-decide').click();
-	await noOverflow('overview decisions');
+	await page.getByTestId('cc-section-questions').click();
+	await noOverflow('overview questions');
 	await page.setViewportSize({ width: 1280, height: 720 });
 });
 

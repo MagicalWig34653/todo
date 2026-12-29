@@ -1,4 +1,4 @@
-<!-- manual-version: 1.118.0 -->
+<!-- manual-version: 1.119.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -470,8 +470,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `set_project_favorite` | projects:write | Add, move or remove a favorite project (personal setting). |
 | `get_project_prefs` | projects:read | Your display settings for a project plus the revision. |
 | `update_project_prefs` | projects:write | Change your display settings for a project (pass the revision). |
-| `get_settings` | account:read | Your appearance settings and start-page widget layout plus the revision. |
-| `update_settings` | account:write | Change your appearance settings, the start-page widget layout `dashboardWidgets` or what the desktop device rail shows (`railGauge`: day, agents, load); pass the revision. |
+| `get_settings` | account:read | Your appearance settings, start-page widget layout and how "Für dich" shows what waits, plus the revision. |
+| `update_settings` | account:write | Change your appearance settings, the start-page widget layout `dashboardWidgets` or what the desktop device rail shows (`railGauge`: day, agents, load) or whether "Für dich" is the decision stack or the list (`decisionStack`); pass the revision. |
 | `get_notification_prefs` | account:read | Your push notification preferences. |
 | `update_notification_prefs` | account:write | Change your push notification preferences. |
 | `get_profile_picture` | account:read | A profile picture as image content plus `{userID, version}`; your own without `userID`, another person only when you share a project granted to this connection. |
@@ -502,6 +502,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboarding and keeping Todolino current").
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
+
+**Changed in 1.119.0:** the decision stack can be switched off (card 2D66CC0A, `contracts/identity.yaml`, `oauth-mcp.yaml` 1.55.0), additive, no new tool or scope. `get_settings` answers `forYou.decisionStack` (default `true`); `update_settings {decisionStack}` changes it: `false` shows the person the list on "Für dich" instead. It only changes the person's view; `get_decision_stack` answers the same either way. Change it only when the person asks for it.
 
 **Changed in 1.118.0:** connections with sub-projects (card BBD9F607, ADR 0056, `connections.yaml` 1.18.0, `oauth-mcp.yaml` 1.54.0), no new tool or scope. The person can tick "mit Unterprojekten" for a project of your connection: its sub-projects belong to it on every level, later ones too; a sub-project the person deselected never comes back that way. A project you create with `create_project` belongs to your connection, with its sub-projects. A project or task the person can read but your connection was not given now answers `{"error":"project_not_released","noticeSent":true|false,"message":"…"}` instead of `not_found`: do not retry; with `noticeSent: true` the person already has a notice, otherwise ask them to release it. Everything else outside your grant stays `not_found`. `set_connection_projects` takes `includeSubprojects` (left out: ticked for projects the connection does not have yet) and answers `leftOutSubprojects`, the number of existing sub-projects outside your mandate that were left out. Mandates still name every project singly. `move_project` answers `move_widens_access` when the move would give a connection projects it does not have yet; ask the person to move the project.
 

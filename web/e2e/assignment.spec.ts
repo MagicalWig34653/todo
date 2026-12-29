@@ -196,13 +196,17 @@ test('a review named for Anna: Ben sees who decides, no decision and no handover
 	expect(waiting).toContain('Review von Ben');
 	expect(waiting).not.toContain('Review von Anna');
 
-	// The stack of the project overview follows the same rule.
+	// Overview, including the bulk selection.
 	await ben.goto(`/project/${projectID}`);
 	await chooseMode(ben, 'management');
 	await openView(ben, 'overview');
-	await ben.getByTestId('cc-section-decide').click();
-	await expect.poll(async () => (await stackTexts(ben)).join('\n')).toContain('Review von Ben');
-	expect((await stackTexts(ben)).join('\n')).not.toContain('Review von Anna');
+	await ben.getByTestId('cc-section-reviews').click();
+	const item = ben.getByTestId('review-row').filter({ hasText: 'Review von Anna' });
+	await expect(item).toContainText(`Entscheidet: ${ANNA}`);
+	await expect(item.getByTestId('review-accept')).toHaveCount(0);
+	await expect(item.getByTestId('review-select')).toBeDisabled();
+	await ben.getByTestId('review-select-all').check();
+	await expect(ben.getByTestId('review-bulk-count')).toContainText('2');
 	await chooseMode(ben, 'classic');
 });
 

@@ -14,8 +14,13 @@ export const deAssign = {
 	'assign.chipUnknown': 'Zugewiesen',
 	'assign.mine': 'Meine',
 	'assign.emptyMine': 'Keine Karte ist dir zugewiesen.',
+	'forYou.segment': 'Auswahl',
+	'forYou.segment.mine': 'Nur an mich',
+	'forYou.segment.all': 'Ganzes Team',
+	'forYou.mineEmpty': 'Nichts wartet auf dich',
 	'forYou.kind.task': 'Karte',
 	'forYou.mineTruncated': 'Nicht alle Einträge werden angezeigt.',
+	'cc.review.bulk.selectOthers': 'Review „{title}“ entscheidet eine andere Person',
 	'error.invalid_assignee': 'Diese Person kann hier nicht zuständig sein.',
 	'error.not_the_reviewer': 'Diese Review entscheidet eine andere Person.',
 	'error.question_not_open': 'Diese Frage ist nicht mehr offen.'

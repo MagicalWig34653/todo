@@ -16,23 +16,28 @@ describe('For you: states and wording (card 5ED46CE1)', () => {
 	});
 });
 
-describe('For you: the decision stack replaces the lists (card 8D7100AF)', () => {
+describe('For you: the decision stack or the list (cards 8D7100AF, 2D66CC0A)', () => {
 	const read = (file: string) => readFileSync(new URL(`../src/lib/components/${file}`, import.meta.url), 'utf8');
 
-	it('shows the same stack in "Für dich" and in the overview of a project, there only for that project', () => {
+	it('keeps the stack in "Für dich" only, with the switch on the page itself', () => {
 		expect(view).toContain('<DecisionStack {extras}');
-		expect(read('CommandCenter.svelte')).toContain('<ProjectDecisionStack {projectID}');
-		expect(read('decisions/ProjectDecisionStack.svelte')).toContain('<DecisionStack {projectID}');
+		expect(view).toContain('data-testid="for-you-stack-switch"');
+		expect(view).toContain('theme.setDecisionStack(');
+		expect(read('CommandCenter.svelte')).not.toMatch(/DecisionStack|cc\.section\.decide/);
+	});
+
+	it('shows the list with the same actions when the stack is off', () => {
+		for (const block of ['<ReviewActions', '<QuestionAnswer', '<ReviewDecision', '<ConfirmationCard', '<DeletionBundleCard', '<AccessRequestCard', '<RoleAskCard', '<AssistantAskCard']) {
+			expect(view, block).toContain(block);
+		}
+	});
+
+	it('gives the overview of a project its lists of questions and reviews back', () => {
+		for (const block of ['<QuestionAnswer', '<ReviewList']) expect(read('CommandCenter.svelte')).toContain(block);
 	});
 
 	it('offers no second place to decide on a board card of the overview', () => {
 		expect(read('overview/OverviewCard.svelte')).not.toMatch(/QuestionAnswer|ReviewDecision/);
-	});
-
-	it('lists no question, review or plan a second time', () => {
-		expect(view).toContain("n.kind !== 'question' && n.kind !== 'review' && n.kind !== 'plan'");
-		for (const block of ['<ReviewActions', '<QuestionAnswer', '<ReviewDecision']) expect(view).not.toContain(block);
-		for (const block of ['<QuestionAnswer', '<ReviewList']) expect(read('CommandCenter.svelte')).not.toContain(block);
 	});
 
 	it('keeps "Später" and "Rückgängig" in the view and asks the server nothing for them', () => {

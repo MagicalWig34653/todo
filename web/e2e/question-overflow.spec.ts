@@ -115,12 +115,12 @@ test('Overview card and task detail: long options wrap (320px, 200%)', async () 
 	await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
 	// Known and older than these views: the toolbar, the view tabs and the header of a project are wider than 320 px at 200 % text.
 	// This test is about the options, so only the question and the card are measured here.
-	await page.getByTestId('cc-section-decide').click();
-	// The stack of this project holds its own question only.
-	await expectContained(await bringUp(page, { hasText: 'Frage Ueberblick' }), { page: false });
+	await page.getByRole('tab', { name: /Offene Fragen/ }).click();
+	await expect(page.getByTestId('question').first()).toBeVisible();
+	for (const question of await page.getByTestId('question').all()) await expectContained(question, { page: false });
 	await shot('overview-320-200pct');
 
-	// Board card (says that a question waits) and its detail dialog.
+	// Board card (question inline) and its detail dialog.
 	await page.getByRole('tab', { name: 'Board' }).click();
 	const ocCard = page.getByTestId('oc-card').filter({ hasText: 'Ueberblick' }).first();
 	await expect(ocCard).toBeVisible();

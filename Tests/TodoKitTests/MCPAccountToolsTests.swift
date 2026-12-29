@@ -72,6 +72,22 @@ final class MCPAccountToolsTests: XCTestCase {
         }
     }
 
+    /// Card 2D66CC0A: agents read and change the choice of "Für dich" like the person does.
+    func testSettingsDecisionStackThroughMCP() async throws {
+        try await fixture { f, access in
+            let first = try await self.call(f, "get_settings", [:], access)
+            XCTAssertEqual(((first.json as? [String: Any])?["forYou"] as? [String: Any])?["decisionStack"] as? Bool, true)
+            let off = try await self.call(f, "update_settings", ["revision": 0, "decisionStack": false], access)
+            XCTAssertFalse(off.isError, off.text)
+            XCTAssertEqual(((off.json as? [String: Any])?["forYou"] as? [String: Any])?["decisionStack"] as? Bool, false)
+            // Partial: another field keeps the choice.
+            let glow = try await self.call(f, "update_settings", ["revision": 1, "glow": "off"], access)
+            XCTAssertEqual(((glow.json as? [String: Any])?["forYou"] as? [String: Any])?["decisionStack"] as? Bool, false)
+            let bad = try await self.call(f, "update_settings", ["revision": 2, "decisionStack": "yes"], access)
+            XCTAssertTrue(bad.isError)
+        }
+    }
+
     func testSettingsRailGaugeThroughMCP() async throws {
         try await fixture { f, access in
             let u = try await self.call(f, "update_settings", ["revision": 0, "railGauge": "load"], access)

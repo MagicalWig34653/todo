@@ -4,7 +4,7 @@ import { signedInPage } from './support/session';
 import { chooseMode } from './support/project';
 import { bringUpExtra, stackToast } from './support/stack';
 
-// Card 8D7100AF: the decision stack in "Für dich" and in the overview of a project. Invented data only.
+// Card 8D7100AF: the decision stack in "Für dich". Invented data only.
 // Needs a fresh backend database. Pictures: E2E_PICTURES=<dir>.
 test.describe.configure({ mode: 'serial' });
 
@@ -193,21 +193,6 @@ test('deleting is never a swipe or a key, only a deliberate tap', async () => {
 	await expect.poll(async () => (await state('photos')).answer, { timeout: 15_000 }).toBe('Nein');
 });
 
-test('the overview of a project shows the same stack for that project only', async () => {
-	await ask('shopOnly', shop.id, 'Bezahlen', 'Welche Reihenfolge im Menü?', ['Obst zuerst', 'Gemüse zuerst']);
-	await page.goto(`/project/${cafe.id}/overview`);
-	await page.getByTestId('cc-section-decide').click();
-	await expect(page.getByTestId('cc-count-decide')).toHaveText('1');
-	await expect(title()).toContainText('Welche Farbe');
-	await page.goto(`/project/${shop.id}/overview`);
-	await page.getByTestId('cc-section-decide').click();
-	await expect(title()).toContainText('Reihenfolge im Menü');
-	await card().getByTestId('decision-option').filter({ hasText: 'Gemüse' }).click();
-	await expect(stack().getByTestId('stack-done')).toContainText('Alles entschieden');
-	await expect(page.getByTestId('stack-recent-row')).toContainText('Gemüse zuerst');
-	await expect.poll(async () => (await state('shopOnly')).answer, { timeout: 15_000 }).toBe('Gemüse zuerst');
-});
-
 test('a finger swipes on the text and on the picture', async () => {
 	await ask('finger', shop.id, 'Newsletter', 'Soll der Newsletter am Freitag erscheinen?', ['Ja', 'Nein']);
 	const t = await task(shop.id, 'Startbild');
@@ -225,21 +210,20 @@ test('a finger swipes on the text and on the picture', async () => {
 		for (let i = 1; i <= 10; i++) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + i * 17, y: y + i }] });
 		await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 	};
-	await phone.goto(`/project/${shop.id}/overview`);
-	await phone.getByTestId('cc-section-decide').click();
+	await phone.goto('/for-you');
 	await expect(title(phone)).toContainText('Startbild');
 	await expect.poll(() => card(phone).locator('img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
 	await swipe('decision-pictures');
 	await expect(title(phone)).toContainText('Newsletter');
 	await expect(phone.getByTestId('file-viewer'), 'a swipe is not a tap on the picture').toHaveCount(0);
 	await swipe('decision-title');
-	await expect(card(phone)).toHaveCount(0);
+	await expect(card(phone).filter({ hasText: 'Newsletter' })).toHaveCount(0);
 	await expect.poll(async () => (await state('picture')).answer, { timeout: 15_000 }).toBe('Ja');
 	await expect.poll(async () => (await state('finger')).answer, { timeout: 15_000 }).toBe('Ja');
 	await context.close();
 });
 
-test('the overview on a phone shows the first card and its keys without scrolling; the board decides nothing', async () => {
+test('a phone shows the first card and its keys without scrolling; the board of a project decides nothing', async () => {
 	const t = await task(shop.id, 'Kasse');
 	await mcp(mcpApi, token, 'add_attachment', { taskID: t.id, filename: 'kasse.png', mediaType: 'image/png', dataBase64: await mockup(), buildID: 'web-15', label: 'Kasse', platform: 'web' });
 	await mcp(mcpApi, token, 'request_review', { taskID: t.id, summary: 'Die Kasse ist fertig. Bitte Datum und Personenzahl ansehen.', harmless: true, agentName: 'Claude' });
@@ -248,35 +232,33 @@ test('the overview on a phone shows the first card and its keys without scrollin
 	await expect(page.getByTestId('cc-board')).toBeVisible();
 	await expect(page.getByTestId('oc-review-waits')).toBeVisible();
 	for (const id of ['question-answer', 'question-option', 'review-accept', 'review-changes']) await expect(page.getByTestId('cc-board').getByTestId(id)).toHaveCount(0);
-	await page.getByTestId('cc-section-decide').click();
+	await page.goto('/for-you');
 	await expect(card()).toHaveAttribute('data-kind', 'review');
 	await expect(card().getByTestId('decision-pictures').locator('img')).toBeVisible();
 	await expect(title()).toContainText('Datum und Personenzahl');
 	const dir = process.env.E2E_PICTURES;
-	if (dir) await page.screenshot({ path: `${dir}/ueberblick-handy-review.png`, animations: 'disabled' });
+	if (dir) await page.screenshot({ path: `${dir}/fuer-dich-handy-review.png`, animations: 'disabled' });
 	await expect(card().getByTestId('decision-yes')).toBeInViewport({ ratio: 1 });
 	await expect(card().getByTestId('decision-pictures')).toBeInViewport({ ratio: 1 });
 	expect(await page.evaluate(() => window.scrollY)).toBe(0);
 	await page.setViewportSize({ width: 1280, height: 900 });
 });
 
-test('a deletion request stands in the stack of its project, too', async () => {
+test('a deletion request stands in the stack, too', async () => {
 	const t = await task(cafe.id, 'Alte Entwürfe');
 	const added = await mcp(mcpApi, token, 'add_attachment', { taskID: t.id, filename: 'alt.png', mediaType: 'image/png', dataBase64: await mockup(), buildID: 'web-16', label: 'Alter Entwurf', platform: 'web' });
 	// A deletion is never done at once: the agent only gets "confirmation_required".
 	await expect(mcp(mcpApi, token, 'delete_attachment', { attachmentID: (added.attachmentID ?? added.id) as string })).rejects.toThrow('confirmation_required');
-	await page.goto(`/project/${cafe.id}/overview`);
-	await page.getByTestId('cc-section-decide').click();
+	await page.goto('/for-you');
 	await expect(page.getByTestId('stack-extra').or(card())).toBeVisible();
 	await expect(await bringUpExtra(page, 'confirm-card')).toContainText('Alte Entwürfe');
 	// Waiting its turn, the request says what it would do.
 	await page.reload();
-	await page.getByTestId('cc-section-decide').click();
 	await expect(page.getByTestId('stack-up-next-row').or(page.getByTestId('confirm-card')).filter({ hasText: /alt\.png.*löschen/ })).toHaveCount(1);
 	if (process.env.E2E_PICTURES) {
 		const size = page.viewportSize()!;
 		await page.setViewportSize({ width: 390, height: 844 });
-		await page.screenshot({ path: `${process.env.E2E_PICTURES}/loeschanfrage-projekt-handy.png`, animations: 'disabled' });
+		await page.screenshot({ path: `${process.env.E2E_PICTURES}/loeschanfrage-handy.png`, animations: 'disabled' });
 		await page.setViewportSize(size);
 	}
 });
@@ -294,15 +276,12 @@ test('pictures: light and dark, phone and computer, no sideways scrolling', asyn
 		for (const colorScheme of ['light', 'dark'] as const) {
 			const context = await page.context().browser()!.newContext({ storageState, viewport, colorScheme, hasTouch: device === 'handy', serviceWorkers: 'block' });
 			const p = await context.newPage();
-			for (const [name, path] of [['fuer-dich', '/for-you'], ['projekt', `/project/${cafe.id}/overview`]] as const) {
-				await p.goto(path);
-				if (name === 'projekt') await p.getByTestId('cc-section-decide').click();
-				await expect(card(p)).toBeVisible();
-				await expect.poll(() => card(p).locator('img').first().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
-				await expect(card(p).getByTestId('decision-yes'), `keys without scrolling: ${name} ${device}`).toBeInViewport({ ratio: 1 });
-				expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${device}`).toBe(true);
-				if (dir) await p.screenshot({ path: `${dir}/stapel-${name}-${device}-${colorScheme === 'light' ? 'hell' : 'dunkel'}.png`, animations: 'disabled' });
-			}
+			await p.goto('/for-you');
+			await expect(card(p)).toBeVisible();
+			await expect.poll(() => card(p).locator('img').first().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+			await expect(card(p).getByTestId('decision-yes'), `keys without scrolling: ${device}`).toBeInViewport({ ratio: 1 });
+			expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), device).toBe(true);
+			if (dir) await p.screenshot({ path: `${dir}/stapel-fuer-dich-${device}-${colorScheme === 'light' ? 'hell' : 'dunkel'}.png`, animations: 'disabled' });
 			await context.close();
 		}
 	}

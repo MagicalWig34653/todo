@@ -2,6 +2,7 @@ import type { createApi } from './api.js';
 import { mergeLayout } from './dashboard.js';
 import { mergeFirstPage } from './forYou.js';
 import { browserTimeZone } from './planning.js';
+import { theme } from './theme.svelte.js';
 import { readDashboardCenter, readDashboardFeed, readDashboardNeeds, readForYou, readProgressCounts, type ForYouShown } from './pageReads.js';
 import { readSinceStart, rememberView, viewStamp } from './viewCache.js';
 
@@ -27,14 +28,15 @@ export async function preloadPages(api: ReturnType<typeof createApi>, current: (
 	}
 	await Promise.all([
 		keep('forYou', async (): Promise<ForYouShown> => {
-			const { page, own, failure } = await readForYou(api);
+			const listed = !theme.decisionStack;
+			const { page, own, failure, questions, reviews } = await readForYou(api, { lists: listed });
 			if (failure) throw failure;
 			return {
-				needs: page.needsYou, confirmations: page.confirmations ?? [], bundles: page.confirmationBundles ?? [],
-				accessRequests: page.accessRequests ?? [], posts: mergeFirstPage([], page.posts).posts, next: page.nextCursor ?? null, mine: own ?? null
+				needs: page.needsYou, needsTotal: page.needsYouTotal, cutPlans: page.cutPlans ?? [], confirmations: page.confirmations ?? [], bundles: page.confirmationBundles ?? [],
+				accessRequests: page.accessRequests ?? [], posts: mergeFirstPage([], page.posts).posts, next: page.nextCursor ?? null, mine: own ?? null, questions, reviews, listed
 			};
 		}),
-		keep('stack:all', () => api.decisionStack()),
+		...(theme.decisionStack ? [keep('stack:all', () => api.decisionStack())] : []),
 		keep('now', async () => ({ data: await api.overviewNow(), at: Date.now() })),
 		keep('seats', async () => ({ data: await api.seats(), at: Date.now() })),
 		keep('dashboard', () => readDashboardCenter(api)),

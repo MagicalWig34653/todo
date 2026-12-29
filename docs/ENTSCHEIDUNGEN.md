@@ -1967,7 +1967,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 Vorgaben von Lino (26.12.2026):
 
-- **Neueste oben.** Ein Baustein an zwei Stellen: in „Für dich“ alles, im Überblick eines Projekts nur dieses Projekt. Er ersetzt die heutigen Listen.
+- **Neueste oben.** Ein Baustein an zwei Stellen: in „Für dich“ alles, im Überblick eines Projekts nur dieses Projekt. Er ersetzt die heutigen Listen. **Seit 29.12. anders** (unten, 2D66CC0A).
 - **„Später“** stellt die Karte nur in der laufenden Ansicht hinten an: kein Server-Aufruf, kein Feld, keine Wiedervorlage. Neu geöffnet gilt wieder neueste zuerst.
 - **„Rückgängig“** holt auch eine zurückgestellte Karte nach vorn. In der Web-App Taste und Cmd+Z, kein Schütteln.
 
@@ -2001,6 +2001,17 @@ Entscheidungen bei der Umsetzung (Begründung):
 - **Senden, Zurücknehmen bei Ablehnung und getippter Text laufen über `instant.run`** (Karte AC2D6402, seit 28.12. auf `main`), kein zweiter Weg. Grund: Auftrag; ein Baustein. Ein abgelehnter eigener Text übersteht damit auch das Neuladen, und keine Taste wartet auf Listen.
 - **Die 8 Sekunden Rückhalt bleiben im Stapel** (`DecisionHolds`): Der Baustein sendet sofort und kennt kein „Rückgängig“.
 - **`settle` bleibt** für die anderen Ansichten und Zähler (siehe AC2D6402).
+
+### Stapel nur noch auf „Für dich“ und dort abschaltbar (29.12.2026, Karte 2D66CC0A, f-1eb28321)
+
+Vorgabe von Lino (29.12.2026): Der Stapel steht nur noch auf „Für dich“ und lässt sich dort abschalten; der Projekt-Überblick bekommt die alten Listen zurück. Ersetzt vom 26./27.12.: „Ein Baustein an zwei Stellen“, den Wegfall der Reiter „Offene Fragen“/„Reviews“ und „Die Sammelfreigabe … gibt es in der Web-App nicht mehr“. Die Sammelfreigabe im Projekt-Überblick (22.12.) gilt wieder.
+
+Entscheidungen bei der Umsetzung (Begründung):
+
+- **Schalter „Als Stapel“** steht oben auf „Für dich“, in beiden Darstellungen an derselben Stelle. Aus zeigt die frühere Liste mit „Nur an mich / Ganzes Team“ und denselben Tasten. Grund: kein zweiter Ort in den Einstellungen (jede Funktion genau einmal).
+- **Die Wahl liegt am Konto** (`forYou.decisionStack` im Einstellungsdokument, Standard an; MCP `get_settings`/`update_settings`). Grund: gilt auf allen Geräten. Ein Gerät ohne eigene Wahl sendet das Feld nicht, so überschreibt ein offener Tab keine Änderung per MCP; ältere Apps, die es weglassen, ändern nichts (additiv, Handbuch 1.119.0, `oauth-mcp.yaml` 1.55.0).
+- **Lösch-, Rollen- und Zugriffsanfragen** stehen in der Web-App in „Für dich“ (beide Darstellungen), nicht mehr im Projekt-Überblick: die alten Listen kannten sie nicht, und sie sollen nicht doppelt erscheinen. MCP `get_decision_stack` bleibt unverändert, auch mit `projectID`.
+- **Board-Karten entscheiden weiter nichts,** sie öffnen die Aufgabe.
 
 ## 26.12.2026: „Für dich“ zeigt die neuesten Fragen, Reviews und Pläne zuerst (Karte 229A5A87, f-48fa4710)
 

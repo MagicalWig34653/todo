@@ -46,7 +46,7 @@ async function startTrace(p: Page, text: string, also?: string) {
 		w.__rec = true;
 		let last: boolean | null = null;
 		const tick = () => {
-			const shown = [...document.querySelectorAll<HTMLElement>('[data-testid=decision-card]')].some(
+			const shown = [...document.querySelectorAll<HTMLElement>('[data-testid=decision-card], [data-testid=review], [data-testid=question]')].some(
 				(e) => !!e.textContent?.includes(text) && (!also || !!e.querySelector('[data-testid=handover-line]')?.textContent?.includes(also)) && !e.closest('[data-gone]') && e.getBoundingClientRect().height > 4 && e.checkVisibility()
 			);
 			if (shown !== last) w.__trace.push(shown);
@@ -171,12 +171,11 @@ test('handing a question over in the stack while a refresh is loading, the new p
 
 // Project overview: a background refresh (here started by a change elsewhere) is still loading the old state when the person
 // acts. Its answer must not bring the entry back, and the reload after the action must not be dropped.
-async function openOverview(text: string) {
+async function openOverview(section: 'reviews' | 'questions') {
 	await anna.unrouteAll({ behavior: 'ignoreErrors' });
 	await anna.goto(`/project/${projectID}/overview`);
 	await expect(anna.getByTestId('command-center')).toBeVisible();
-	await anna.getByTestId('cc-section-decide').click();
-	await bringUp(anna, { hasText: text });
+	await anna.getByTestId(`cc-section-${section}`).click();
 	await slowNetwork(anna, 2500);
 }
 /** A change made elsewhere: the live refresh starts a reload of `list` with the state from before the action. */
@@ -187,43 +186,48 @@ async function refreshInFlight(list: RegExp) {
 }
 
 /** The tab badge shows `n` within 1.5 s (no badge at 0); reads take 2.5 s, so only a counter that follows the list passes. */
-async function expectBadge(n: number) {
-	const badge = anna.getByTestId('cc-count-decide');
+async function expectBadge(section: 'reviews' | 'questions', n: number) {
+	const badge = anna.getByTestId(`cc-count-${section}`);
 	if (n === 0) await expect.soft(badge).toHaveCount(0, { timeout: 1500 });
 	else await expect.soft(badge).toHaveText(String(n), { timeout: 1500 });
 }
 
 test('overview: accepting a review while a refresh is loading, the entry goes away once', async () => {
-	await openOverview('Impressum prüfen');
-	const row = card('Impressum prüfen');
-	await refreshInFlight(/\/v1\/decision-stack/);
-	const n = Number(await anna.getByTestId('cc-count-decide').textContent());
+	await openOverview('reviews');
+	const row = anna.getByTestId('cc-reviews').getByTestId('review').filter({ hasText: 'Impressum prüfen' });
+	await expect(row).toBeVisible();
+	await refreshInFlight(/\/v1\/reviews/);
+	const n = Number(await anna.getByTestId('cc-count-reviews').textContent());
 	await startTrace(anna, 'Impressum prüfen');
-	await row.getByTestId('decision-yes').click();
-	// The counter follows the stack at once, not only after the slow reload (reads take 2.5 s here).
-	await expectBadge(n - 1);
-	await sleep(13_000);
+	await row.getByTestId('review-accept').click();
+	// The counters follow the list at once, not only after the slow reload (reads take 2.5 s here).
+	await expectBadge('reviews', n - 1);
+	// A tab without anything waiting shows no number.
+	if (n > 1) await expect.soft(anna.getByTestId('cc-count-reviews')).toHaveText(String(n - 1), { timeout: 500 });
+	else await expect.soft(anna.getByTestId('cc-count-reviews')).toHaveCount(0, { timeout: 500 });
+	await sleep(9000);
 	expect(await stopTrace(anna), 'on screen over time (true = shown)').toEqual([true, false]);
 });
 
 test('overview: answering a question while a refresh is loading, the entry goes away once', async () => {
-	await openOverview('Klein oder Groß?');
-	const item = card('Klein oder Groß?');
-	await refreshInFlight(/\/v1\/decision-stack/);
-	const n = Number(await anna.getByTestId('cc-count-decide').textContent());
+	await openOverview('questions');
+	const item = anna.getByTestId('cc-questions').getByTestId('settle-slot').filter({ hasText: 'Klein oder Groß?' });
+	await expect(item).toBeVisible();
+	await refreshInFlight(/\/v1\/questions/);
+	const n = Number(await anna.getByTestId('cc-count-questions').textContent());
 	await startTrace(anna, 'Klein oder Groß?');
 	await item.getByRole('button', { name: 'Klein', exact: true }).click();
-	await expectBadge(n - 1);
-	await sleep(13_000);
+	await expectBadge('questions', n - 1);
+	await sleep(9000);
 	expect(await stopTrace(anna), 'on screen over time (true = shown)').toEqual([true, false]);
 });
 
-// In the overview a handed-over question stays in the stack (it is still open); what must not flicker is the person it is for.
+// In the overview a handed-over question stays in the list (it is still open); what must not flicker is the person it is for.
 test('overview: handing a question over while a refresh is loading, the new person stays', async () => {
-	await openOverview('Hell oder Dunkel?');
-	const item = card('Hell oder Dunkel?');
+	await openOverview('questions');
+	const item = anna.getByTestId('cc-questions').getByTestId('settle-slot').filter({ hasText: 'Hell oder Dunkel?' });
 	await expect(item.getByTestId('handover-line')).toContainText('Anna Flacker');
-	await refreshInFlight(/\/v1\/decision-stack/);
+	await refreshInFlight(/\/v1\/questions/);
 	await startTrace(anna, 'Hell oder Dunkel?', 'Ben Flacker');
 	await item.getByRole('button', { name: 'Jemand anderem geben', exact: true }).click();
 	await item.getByRole('combobox', { name: 'Wem geben?' }).selectOption({ label: 'Ben Flacker' });

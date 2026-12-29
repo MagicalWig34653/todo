@@ -438,6 +438,15 @@ components:
                   size:
                     type: string
                     enum: [small, medium, large]
+        forYou:
+          type: object
+          required: [decisionStack]
+          additionalProperties: false
+          description: Anzeige von „Für dich“ (Karte 2D66CC0A). Fehlt der Abschnitt in einer Anfrage, bleibt der gespeicherte Stand; in Antworten steht immer ein Wert.
+          properties:
+            decisionStack:
+              type: boolean
+              description: 'true (Standard): Entscheidungsstapel; false: Liste.'
         rail:
           type: object
           required: [gauge]

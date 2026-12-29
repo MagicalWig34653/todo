@@ -5,9 +5,8 @@ import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
 import { openView } from './support/project';
-import { stackTexts } from './support/stack';
 
-// Card 8250F06C: tab badge and decision stack show the same number of open decisions on every tab, also
+// Card 8250F06C: tab badge, summary line and list show the same number of open questions and reviews on every tab, also
 // for a project set to "classic" and for cards finished long ago; finishing a card withdraws its open questions.
 // Real backend, needs a fresh database. With E2E_SQLITE (scripts/web-check.sh sets it) the finished cards are also aged
 // past the 7 day window, which the API cannot do. Pictures (light and dark) go to E2E_SHOTS.
@@ -45,12 +44,14 @@ async function shot(name: string) {
 	await page.setViewportSize({ width: 1280, height: 860 });
 }
 
-/** Walks the tabs and back; every tab must show this number, and the stack exactly as many entries. */
-async function expectCount(waiting: number) {
-	for (const tab of ['board', 'decide', 'updates', 'board', 'decide']) {
+/** Walks the tabs and back; every tab must show these numbers, and the two lists exactly as many entries. */
+async function expectCounts(questions: number, reviews: number) {
+	for (const tab of ['board', 'questions', 'reviews', 'updates', 'board', 'questions']) {
 		await page.getByTestId(`cc-section-${tab}`).click();
-		if (tab === 'decide') await expect.poll(async () => (await stackTexts(page)).length, { message: tab }).toBe(waiting);
-		await expect(page.getByTestId('cc-count-decide'), tab).toHaveText(String(waiting));
+		if (tab === 'questions') await expect(page.getByTestId('cc-questions').locator(':scope > li'), tab).toHaveCount(questions);
+		if (tab === 'reviews') await expect(page.getByTestId('cc-reviews').locator('[data-testid="review-row"]'), tab).toHaveCount(reviews);
+		await expect(page.getByTestId('cc-count-questions'), tab).toHaveText(String(questions));
+		await expect(page.getByTestId('cc-count-reviews'), tab).toHaveText(String(reviews));
 	}
 }
 
@@ -87,14 +88,14 @@ test.afterAll(async () => {
 test('every tab shows the same numbers on the project tab', async () => {
 	await page.goto(`/project/${projectID}`);
 	await openView(page, 'overview');
-	await expectCount(3);
+	await expectCounts(2, 1);
 });
 
 test('finishing a card withdraws its open question; the history stays readable', async () => {
 	await done(finishing);
 	await page.goto(`/project/${projectID}/overview`);
-	await expectCount(2);
-	expect((await stackTexts(page)).join()).not.toContain('Welche Farbe');
+	await expectCounts(1, 1);
+	await expect(page.getByTestId('cc-questions')).not.toContainText('Welche Farbe');
 	const ctx = await call<{ questions: { prompt: string; state: string }[] }>('get', `/v1/tasks/${finishing}/context`);
 	expect(ctx.questions.map((q) => [q.prompt, q.state])).toEqual([['Welche Farbe nehmen wir?', 'withdrawn']]);
 	await page.goto(`/project/${projectID}?card=task:${finishing}`);

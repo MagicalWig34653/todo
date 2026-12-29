@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, type ForMe, type Question, type Review, type Task } from '../src/lib/api';
 import {
-	candidatesFor, lacksResponsibility, mayDecideReview, missingRole, mayHandOverQuestion, mayHandOverReview, mineOnly,
-	responsibleName, settleForMe
+	candidatesFor, defaultSegment, forMeCount, lacksResponsibility, mayDecideReview, missingRole, mayHandOverQuestion, mayHandOverReview, minePlans, mineDecisions, mineOnly,
+	needResponsibility, responsibleName, settleForMe
 } from '../src/lib/assignment';
 import { createDraftTask, type CardDraft } from '../src/lib/cardDraft';
 import { attentionCount } from '../src/lib/commandCenter';
@@ -63,7 +63,7 @@ describe('who may decide or hand over', () => {
 	});
 });
 
-describe('"Meine"', () => {
+describe('"Meine" and "Für mich"', () => {
 	const tasks = [{ id: '1', assigneeID: 'me' }, { id: '2', assigneeID: 'a' }, { id: '3' }] as Task[];
 	it('keeps only the own cards', () => {
 		expect(mineOnly(tasks, 'me').map((x) => x.id)).toEqual(['1']);
@@ -75,6 +75,10 @@ describe('"Meine"', () => {
 	});
 	it('does not claim that something older is missing when the list is cut off', () => {
 		expect(t('forYou.mineTruncated')).toBe('Nicht alle Einträge werden angezeigt.');
+	});
+	it('preselects "Für mich" only when it is not empty', () => {
+		expect(defaultSegment(2)).toBe('mine');
+		expect(defaultSegment(0)).toBe('all');
 	});
 });
 
@@ -118,6 +122,9 @@ describe('draft', () => {
 	});
 });
 
+const need = (over: Partial<ForYouNeed>): ForYouNeed => ({
+	id: 'n', kind: 'plan', projectID: 'p', projectName: 'P', taskID: 't1', taskTitle: 'T', taskVersion: 1, title: 'x', options: [], blocking: false, actions: [], ...over
+});
 const forMe = { generatedAt: '', tasks: [{ id: 't1' }], questions: [{ id: 'q' }], reviews: [], truncated: false } as unknown as ForMe;
 
 describe('"Für mich" beside the feed', () => {
@@ -134,6 +141,39 @@ describe('"Für mich" beside the feed', () => {
 			expect(result.failure).toBe(failure);
 		}
 	});
+	it('takes the waiting plans of own cards that concern the account, and counts them', () => {
+		const needs = [
+			need({ id: 'own', concernsMe: true }),
+			need({ id: 'others', concernsMe: false }),
+			need({ id: 'foreignCard', taskID: 't2', concernsMe: true }),
+			need({ id: 'oldServer' }),
+			need({ id: 'blocked', kind: 'blocked', concernsMe: true })
+		];
+		expect(minePlans(needs, forMe).map((n) => n.id)).toEqual(['own']);
+		expect(minePlans(needs, null)).toEqual([]);
+		expect(forMeCount(forMe, minePlans(needs, forMe))).toBe(3);
+		expect(forMeCount(null, [])).toBe(0);
+	});
+});
+
+describe('responsibility of a feed entry', () => {
+	const review = { id: 'r', reviewerID: 'a', assigneeName: 'Anna', agentJobID: 'job' } as unknown as Review;
+	const question = { id: 'q', assigneeID: 'b', agentQuestionID: null } as unknown as Question;
+
+	it('uses the listed review or question', () => {
+		expect(needResponsibility(need({ kind: 'review', reviewID: 'r' }), undefined, review)).toEqual({ kind: 'review', id: 'r', assigneeID: 'a', assigneeName: 'Anna' });
+		expect(needResponsibility(need({ kind: 'question', questionID: 'q', assigneeName: 'Ben' }), question)).toEqual({ kind: 'question', id: 'q', assigneeID: 'b', assigneeName: 'Ben' });
+	});
+	it('falls back to the feed when the capped list does not reach an old entry', () => {
+		const old = need({ kind: 'review', reviewID: 'old', concernsMe: false, assigneeID: 'a', assigneeName: 'Anna', actor: { type: 'Integration', id: 'i' } });
+		expect(needResponsibility(old)).toEqual({ kind: 'review', id: 'old', assigneeID: 'a', assigneeName: 'Anna' });
+		const run = need({ kind: 'question', questionID: 'rq', concernsMe: true, actor: { type: 'Run', id: 'r' } });
+		expect(needResponsibility(run)).toEqual({ kind: 'question', id: 'rq', assigneeID: undefined, assigneeName: undefined });
+	});
+	it('knows nothing from the feed of an older server, and nothing about other kinds', () => {
+		expect(needResponsibility(need({ kind: 'review', reviewID: 'r' }))).toBeNull();
+		expect(needResponsibility(need({ kind: 'plan', concernsMe: true }))).toBeNull();
+	});
 });
 
 describe('server without responsibility', () => {
@@ -149,5 +189,22 @@ describe('server without responsibility', () => {
 		expect(await lacksResponsibility(new ApiError(500), () => (asked++, missing()))).toBe(false);
 		expect(asked).toBe(0);
 		expect(await lacksResponsibility(new ApiError(404), () => Promise.reject(new ApiError(500)))).toBe(false);
+	});
+});
+
+// Card 229A5A87: "Meine" shows questions, reviews and plans as one list by date, newest first.
+describe('mineDecisions', () => {
+	const at = (day: number) => `2026-12-0${day}T10:00:00Z`;
+	const q = (id: string, day: number, blocking = false) => ({ id, createdAt: at(day), blocking }) as Question;
+	const r = (id: string, day: number) => ({ id, taskID: `t-${id}`, createdAt: at(day) }) as Review;
+	const plan = (id: string, day: number) => ({ id, kind: 'plan', createdAt: at(day) }) as ForYouNeed;
+	const ids = (list: ReturnType<typeof mineDecisions>) => list.map((x) => x.item.id);
+
+	it('mixes the three kinds by date; blocking does not move a question up', () => {
+		const mine = { questions: [q('q1', 1, true), q('q4', 4)], reviews: [r('r2', 2), r('r5', 5)] };
+		expect(ids(mineDecisions(mine, [plan('p3', 3)]))).toEqual(['r5', 'q4', 'p3', 'r2', 'q1']);
+	});
+	it('is empty without "for me"', () => {
+		expect(mineDecisions(null, [])).toEqual([]);
 	});
 });

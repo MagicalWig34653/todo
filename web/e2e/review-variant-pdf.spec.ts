@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 import { makePdf } from './support/pdf';
 import { showManagementView } from './support/management';
-import { bringUp } from './support/stack';
 
 // Card BE8064D1: a variant that is a PDF opens as a PDF (never "Vorschau nicht verfügbar" without a way in), the files of the
 // review count as valid, all others fold under "Ältere Anhänge (n)", a superseded file folds away, equal files show once.
@@ -41,14 +40,14 @@ const pdfB = makePdf([['Konzept B: Radarkarte', 'Einzige Seite']]);
 const variantTask = { title: 'Kartenkonzept wählen', id: '' };
 const supersededTask = { title: 'Skizzen aufräumen', id: '' };
 const dialog = () => page.getByTestId('card-dialog');
+const row = (title: string) => page.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: title });
 type Att = { id: string; filename: string; supersededAt?: string | null };
 const attachmentsOf = async (taskID: string) => (await (await page.request.get(`/v1/tasks/${taskID}/attachments`)).json()) as Att[];
 
-/** The stack of the project overview with the review of this card on top. */
-async function openStack(title: string) {
+async function openReviews() {
 	await page.goto(overviewPath);
-	await page.getByTestId('cc-section-decide').click();
-	return bringUp(page, { hasText: title });
+	await page.getByTestId('cc-section-reviews').click();
+	await expect(page.getByTestId('review-toolbar')).toBeVisible();
 }
 
 /** The same view as the reviewer sees it: phone and desktop, light and dark (card BE8064D1). */
@@ -101,13 +100,13 @@ test.afterAll(async () => {
 });
 
 test('a PDF variant shows its file name and page count and opens the PDF with one tap', async () => {
-	const card = await openStack(variantTask.title);
-	const tiles = card.getByTestId('review-variant');
+	await openReviews();
+	const tiles = row(variantTask.title).getByTestId('review-variant');
 	await expect(tiles).toHaveCount(2);
 	await expect(tiles.nth(0).getByTestId('review-variant-file')).toContainText('Konzept-A-Windkarte.pdf');
 	await expect(tiles.nth(0).getByTestId('review-variant-pages')).toHaveText('2 Seiten');
 	await expect(tiles.nth(1).getByTestId('review-variant-pages')).toHaveText('1 Seite');
-	await expect(card).not.toContainText('Vorschau nicht verfügbar');
+	await expect(row(variantTask.title)).not.toContainText('Vorschau nicht verfügbar');
 	// Lino (15.12.): the PDF opens in a NEW TAB, as the browser's own PDF view of the same-origin preview route.
 	const tile = tiles.nth(0).getByTestId('review-variant-open');
 	await expect(tile).toHaveAttribute('target', '_blank');
@@ -145,7 +144,8 @@ test('a review with variants marks the older result files superseded and keeps i
 });
 
 test('card: older files fold under "Ältere Anhänge (n)", equal files count once', async () => {
-	await (await openStack(variantTask.title)).getByTestId('decision-open').click();
+	await openReviews();
+	await row(variantTask.title).getByTestId('card-open').click();
 	await expect(dialog().getByTestId('card-decide')).toBeVisible();
 	const fold = dialog().getByTestId('attachments-fold');
 	await expect(fold).toHaveText('Ältere Anhänge (2)');

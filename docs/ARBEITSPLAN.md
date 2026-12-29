@@ -4,6 +4,10 @@
 
 Server, MCP und PWA auf `brain/decision-stack-8d7100af`; Stand und Offenes in [STATUS](STATUS.md). `brain/for-you-newest-first-229a5a87` ist eingemischt. Nächste Schritte: Branch vom Mac pushen (Vertrag zuerst für die iPhone-App), PR, CI, Bilder aus `docs/screenshots/decision-stack/` an die Karte. Danach iPad und Mac. Kein Deploy.
 
+## Checkpoint 29.12.2026 – Stapel nur auf „Für dich“ (`2D66CC0A`, f-1eb28321)
+
+Server, MCP und PWA auf `brain/decision-stack-2d66cc0a`; Stand in [STATUS](STATUS.md). Nächste Schritte: CI der Stufe „full“ (mit den geänderten Browser-Specs), Bilder aus dem Lauf an die Karte, Merge nach `main`. Danach iPhone-App (`082982D7`). Kein Deploy.
+
 ## Checkpoint 27.12.2026 – iPhone-Vorladesignal für Fragen und Reviews (`48E56CE8`, f-de4f7d27)
 
 - Der Branch `brain/push-prefetch-48e56ce8` ergänzt das Feld nach dem roten Versandtest. Lokal sind 67 SQLite-Tests grün. [PR #434](https://github.com/MagicalWig34653/todo/pull/434) hält Prüfstatus und Übernahme nach `main` fest. Nach der Übernahme folgen App-Seite und Gerätemessung mit C7C51871. Belege in [STATUS](STATUS.md).

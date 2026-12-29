@@ -13,6 +13,7 @@ import { bringUp, SENT, stackToast } from './support/stack';
 // when Playwright restarts the worker after a failure. Pictures go to E2E_SHOT_DIR only when set.
 const json = { headers: { 'Content-Type': 'application/json' } };
 const HINT = 'Mit Text: Änderungen anfordern';
+const ROW_HINT = 'Ein ausgewähltes Review hat Text im eigenen Feld.';
 const BLANK = '   \n  ';
 let page: Page;
 let projectID = '';
@@ -67,12 +68,12 @@ async function openDetail(card: Card) {
 	await expect(dialog().getByTestId('review')).toBeVisible();
 	return dialog().getByTestId('review');
 }
-/** The stack of the project overview with this review on top. */
-async function openStack(card: Card) {
+async function openReviews() {
 	await page.goto(`/project/${projectID}/overview`);
-	await page.getByTestId('cc-section-decide').click();
-	return bringUp(page, { hasText: card.title });
+	await page.getByTestId('cc-section-reviews').click();
+	await expect(page.getByTestId('review-toolbar')).toBeVisible();
 }
+const row = (card: Card) => page.getByTestId('review-row').filter({ hasText: card.title });
 async function openForYou(card: Card) {
 	await page.goto('/for-you');
 	return bringUp(page, { hasText: card.title });
@@ -168,27 +169,86 @@ for (const key of ['Meta+Enter', 'Control+Enter']) {
 
 test('variants: text locks every "Wählen", blanks and an emptied field unlock, then the choice works', async () => {
 	const card = await reviewCard('Varianten', VARIANTS);
-	const r = await openStack(card);
+	await openReviews();
+	const r = row(card);
 	const choose = r.getByTestId('review-variant-choose');
 	await expect(choose).toHaveCount(2);
 	await expect(choose.first()).toBeEnabled();
 	const active = await paint(choose.first());
-	await r.getByTestId('decision-changes').click();
-	await r.getByTestId('decision-field').fill(BLANK);
+	await r.getByTestId('review-note').fill(BLANK);
 	for (const b of await choose.all()) await expect(b).toBeEnabled();
 	await expect(r.getByText(HINT)).toHaveCount(0);
-	await r.getByTestId('decision-field').fill('Beides noch zu dunkel');
+	await r.getByTestId('review-note').fill('Beides noch zu dunkel');
 	for (const b of await choose.all()) await locked(b);
 	await expect(r.getByTestId('review-lock-hint')).toHaveText(HINT);
 	await expect.poll(async () => (await paint(choose.first())).split('|')[0]).not.toBe(active.split('|')[0]);
 	await forceClick(choose.nth(1));
 	await stillPending(card);
-	await r.getByTestId('decision-field').fill('');
+	await r.getByTestId('review-note').fill('');
 	for (const b of await choose.all()) await expect(b).toBeEnabled();
 	await expect(r.getByText(HINT)).toHaveCount(0);
 	await choose.nth(1).click();
-	await expect.poll(async () => (await server(card)).state, SENT).toBe('accepted');
+	await expect.poll(async () => (await server(card)).state).toBe('accepted');
 	expect((await server(card)).chosenVariantID).toBe('b');
+});
+
+test('bulk: the shared note locks "Annehmen"; keys never accept; blanks unlock', async () => {
+	const one = await reviewCard('Sammel eins');
+	const two = await reviewCard('Sammel zwei');
+	await openReviews();
+	for (const c of [one, two]) await row(c).getByTestId('review-select').check();
+	const accept = page.getByTestId('review-bulk-accept');
+	const note = page.getByTestId('review-bulk-note');
+	await unlocked(accept);
+	await note.fill(BLANK);
+	await unlocked(accept);
+	await note.fill('Bitte Tests ergänzen');
+	await locked(accept);
+	await expect(page.getByTestId('review-bulk-lock-hint')).toHaveText(HINT);
+	await expect(page.getByTestId('review-bulk-changes')).toBeEnabled();
+	await expect(page.getByTestId('review-bulk-bar')).not.toContainText('Optional beim Annehmen');
+	for (const key of ['Enter', 'Meta+Enter', 'Control+Enter']) await note.press(key);
+	await forceClick(accept);
+	await expect(page.getByTestId('review-bulk-confirm')).toHaveCount(0);
+	await stillPending(one, two);
+	await note.fill('');
+	await unlocked(accept);
+	await accept.click();
+	await page.getByTestId('review-bulk-confirm-go').click();
+	for (const c of [one, two]) await expect.poll(async () => (await server(c)).state).toBe('accepted');
+});
+
+test('bulk: text typed into a selected review locks the confirmation step too; change requests stay possible', async () => {
+	const one = await reviewCard('Schritt eins');
+	const two = await reviewCard('Schritt zwei');
+	const other = await reviewCard('Schritt fremd');
+	await openReviews();
+	for (const c of [one, two]) await row(c).getByTestId('review-select').check();
+	const accept = page.getByTestId('review-bulk-accept');
+	// A review outside the selection does not lock the bulk action.
+	await row(other).getByTestId('review-note').fill('Nur hier');
+	await unlocked(accept);
+	await accept.click();
+	const go = page.getByTestId('review-bulk-confirm-go');
+	await expect(go).toBeEnabled();
+	// Typed only after the confirmation step is open.
+	await row(two).getByTestId('review-note').fill('Doch noch ein Punkt');
+	await locked(go, ROW_HINT);
+	await expect(page.getByTestId('review-bulk-lock-hint')).toHaveText(ROW_HINT);
+	await forceClick(go);
+	await stillPending(one, two, other);
+	await page.getByTestId('review-bulk-confirm-cancel').click();
+	await locked(accept, ROW_HINT);
+	await row(two).getByTestId('review-note').fill(BLANK);
+	await unlocked(accept);
+	await accept.click();
+	await row(one).getByTestId('review-note').fill('x');
+	await expect(go).toBeDisabled();
+	await row(one).getByTestId('review-note').fill('');
+	await expect(go).toBeEnabled();
+	await go.click();
+	for (const c of [one, two]) await expect.poll(async () => (await server(c)).state).toBe('accepted');
+	expect((await server(other)).state).toBe('pending');
 });
 
 test('"Für dich": text in the change field locks "Freigeben", keys never accept, emptied it accepts', async () => {
@@ -247,6 +307,7 @@ test('pictures: locked and active at all places, light and dark, 1280 and narrow
 	mkdirSync(dir!, { recursive: true });
 	const single = await reviewCard('Bild Einzel');
 	const variants = await reviewCard('Bild Varianten', VARIANTS);
+	const bulk = await reviewCard('Bild Sammel');
 	const feed = await reviewCard('Bild Feed');
 	const text = 'Bitte den Kontrast prüfen';
 	async function overflow(label: string) {
@@ -270,11 +331,15 @@ test('pictures: locked and active at all places, light and dark, 1280 and narrow
 				await review.getByTestId('review-note').fill(value);
 				await review.getByTestId('review-note').blur();
 				await shoot(`einzel-${state}-${tag}`, review.getByTestId('review-note'));
-				const choice = await openStack(variants);
-				await choice.getByTestId('decision-changes').click();
-				await choice.getByTestId('decision-field').fill(value);
-				await choice.getByTestId('decision-field').blur();
-				await shoot(`varianten-${state}-${tag}`, choice.getByTestId('review-variants').getByTestId('review-variant-choose').last());
+				await openReviews();
+				await row(variants).getByTestId('review-note').fill(value);
+				await row(variants).getByTestId('review-note').blur();
+				await shoot(`varianten-${state}-${tag}`, row(variants).getByTestId('review-variants').getByTestId('review-variant-choose').last());
+				await row(variants).getByTestId('review-note').fill('');
+				await row(bulk).getByTestId('review-select').check();
+				await page.getByTestId('review-bulk-note').fill(value);
+				await page.getByTestId('review-bulk-note').blur();
+				await shoot(`sammel-${state}-${tag}`, row(bulk));
 				const entry = await openForYou(feed);
 				await entry.getByTestId('decision-no').click();
 				await entry.getByTestId('decision-field').fill(value);

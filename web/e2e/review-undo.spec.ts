@@ -1,10 +1,8 @@
 import { expect, test, type Page } from './support/systemprotokolle';
-import { bringUp, SENT, stackToast } from './support/stack';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/review-undo.spec.ts --project=chromium
-// A review decision can be taken back for a few minutes: inside the card window and in the decision stack, where it waits
-// 8 s before it is sent at all.
+// A review decision can be taken back for a few minutes: inside the card window and via the toast.
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 test.describe.configure({ mode: 'serial' });
 let page: Page;
@@ -25,7 +23,7 @@ const dialog = () => page.getByTestId('card-dialog');
 test.beforeAll(async ({ browser }) => {
 	test.skip(browser.browserType().name() !== 'chromium', 'passkey needs the Chromium CDP virtual authenticator');
 	page = await (await browser.newContext()).newPage();
-	// The project overview (with the decision stack) is a management-mode feature; report every project as such.
+	// The project overview (with inline reviews) is a management-mode feature; report every project as such.
 	await page.route('**/v1/me/project-prefs*', async (route) => {
 		if (route.request().method() !== 'GET') return route.continue();
 		const res = await route.fetch();
@@ -52,11 +50,9 @@ test.beforeAll(async ({ browser }) => {
 	const phoneTask = await mk('Handyaufgabe');
 	const timeTask = await mk('Zeitaufgabe');
 	ids = { project: project.id, windowTask: windowTask.id, toastTask: toastTask.id, phoneTask: phoneTask.id, timeTask: timeTask.id };
-	for (const id of [windowTask.id, toastTask.id, phoneTask.id, timeTask.id]) await post(`/v1/tasks/${id}/review`, { harmless: true, summary: 'Fertig zum Ansehen.', agentName: 'Claude Code' });
+	for (const id of [windowTask.id, toastTask.id, phoneTask.id, timeTask.id]) await post(`/v1/tasks/${id}/review`, { summary: 'Fertig zum Ansehen.', agentName: 'Claude Code' });
 });
 test.afterAll(async () => {
-	// The stack reads its lists again in the background; an intercepted read may still be under way.
-	await page?.unrouteAll({ behavior: 'ignoreErrors' });
 	await page?.context().close();
 });
 
@@ -73,59 +69,62 @@ test('undo inside the card window restores the pending review and the task statu
 	expect(await status(ids.windowTask)).toBe('in_review');
 });
 
-/** "Änderungen anfordern" with a note on this review in the stack of the project overview. */
+test('toast after deciding on the card offers undo', async () => {
+	await page.goto(`/project/${ids.project}/overview`);
+	await expect(page.getByTestId('command-center')).toHaveAttribute('data-scope', 'project');
+	await page.getByTestId('cc-section-reviews').click();
+	const card = page.getByTestId('cc-reviews').getByTestId('review').filter({ hasText: 'Toastaufgabe' });
+	await expect(card).toBeVisible();
+	await card.getByTestId('review-changes').click();
+	await expect(card.getByRole('alert')).toBeVisible();
+	await card.getByTestId('review-note').fill('Bitte nachbessern');
+	await card.getByTestId('review-changes').click();
+	const toast = page.getByTestId('review-undo-toast');
+	await expect(toast).toBeVisible();
+	expect(await status(ids.toastTask)).toBe('in_progress');
+	await toast.getByTestId('review-undo').click();
+	await expect(toast).toHaveCount(0);
+	expect(await status(ids.toastTask)).toBe('in_review');
+	await expect(page.getByTestId('cc-reviews').getByTestId('review').filter({ hasText: 'Toastaufgabe' })).toBeVisible();
+});
+
+/** "Änderungen anfordern" with a note on the review card in the project overview; the toast appears afterwards. */
 async function requestChanges(title: string) {
 	await page.goto(`/project/${ids.project}/overview`);
 	await expect(page.getByTestId('command-center')).toHaveAttribute('data-scope', 'project');
-	await page.getByTestId('cc-section-decide').click();
-	const card = await bringUp(page, { hasText: title });
-	await card.getByTestId('decision-no').click();
-	await card.getByTestId('decision-field').fill('Bitte nachbessern');
-	await card.getByTestId('decision-send').click();
-	return card;
+	await page.getByTestId('cc-section-reviews').click();
+	const card = page.getByTestId('cc-reviews').getByTestId('review').filter({ hasText: title });
+	await expect(card).toBeVisible();
+	await card.getByTestId('review-changes').click();
+	await card.getByTestId('review-note').fill('Bitte nachbessern');
+	await card.getByTestId('review-changes').click();
 }
 
-test('the stack takes a decision back before it is sent, the stack afterwards', async () => {
-	const card = await requestChanges('Toastaufgabe');
-	await expect(card).toHaveCount(0);
-	await page.getByTestId('stack-undo').click();
-	await expect(card).toBeVisible();
-	expect(await status(ids.toastTask)).toBe('in_review');
-	await card.getByTestId('decision-send').click();
-	await expect.poll(() => status(ids.toastTask), SENT).toBe('in_progress');
-	await page.getByTestId('stack-undo').click();
-	await expect.poll(() => status(ids.toastTask)).toBe('in_review');
-	await expect(card).toBeVisible();
-});
-
-// Card 4411DBA1 (Lino 5.12.): on the phone the banner is one line and covers nothing important. In the stack "Rückgängig"
-// is the key of the card (once, not a second time in the banner), so the banner sits above and leaves the keys free.
-test('phone: the toast is one line and leaves "Rückgängig" and the tab bar free', async () => {
+// Card 4411DBA1 (Lino 5.12.): on the phone the banner is too big; one line with a short text and "Rückgängig", nothing
+// important covered (tab bar, safe area), and 30 s of visibility are enough.
+test('phone: the undo banner is one line above the tab bar, without countdown', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await requestChanges('Handyaufgabe');
-	const toast = stackToast(page);
+	const toast = page.getByTestId('review-undo-toast');
 	await expect(toast).toBeVisible();
-	await expect(toast.getByRole('button')).toHaveCount(0);
-	await page.waitForTimeout(400); // the toast flies in
+	await expect(toast.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
+	await expect(toast.getByTestId('review-undo-time')).toHaveCount(0);
 	const box = (await toast.boundingBox())!;
-	expect(box.height, 'one line').toBeLessThanOrEqual(56);
-	for (const free of [page.getByTestId('stack-undo'), page.getByRole('navigation', { name: 'Hauptnavigation' })]) {
-		const other = (await free.boundingBox())!;
-		expect(box.y + box.height <= other.y || box.y >= other.y + other.height, 'covers nothing').toBe(true);
-	}
+	expect(box.height, 'one line').toBeLessThanOrEqual(48);
+	const tabbar = (await page.getByRole('navigation', { name: 'Hauptnavigation' }).boundingBox())!;
+	expect(box.y + box.height, 'above the tab bar').toBeLessThanOrEqual(tabbar.y);
 	expect(box.x).toBeGreaterThanOrEqual(0);
 	expect(box.x + box.width).toBeLessThanOrEqual(390);
 	await page.setViewportSize({ width: 1280, height: 800 });
 });
 
-test('the toast disappears once the decision is sent', async () => {
+test('the undo banner disappears after 30 seconds', async () => {
 	await page.clock.install();
 	await requestChanges('Zeitaufgabe');
-	const toast = stackToast(page);
+	const toast = page.getByTestId('review-undo-toast');
 	await expect(toast).toBeVisible();
-	await page.clock.fastForward(5_000);
+	await page.clock.fastForward(25_000);
 	await expect(toast).toBeVisible();
-	await page.clock.fastForward(4_000);
+	await page.clock.fastForward(6_000);
 	await expect(toast).toHaveCount(0);
-	await expect.poll(() => status(ids.timeTask)).toBe('in_progress');
 });

@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { chooseMode } from './support/project';
-import { bringUp, stackToast } from './support/stack';
+import { bringUp } from './support/stack';
 
 // Card 24F7DABC: the sidebar marks projects (and "Für dich") with the number of open questions and reviews that wait
 // for the signed-in person; blocking questions get their own red part with an icon and their own words, the rest a quiet part. Answering removes it at
@@ -480,16 +480,16 @@ test('a failed reload marks the numbers as not current, readable, with "Neu lade
 	const nav = anna.getByRole('navigation', { name: 'Hauptnavigation' });
 	expect(await nav.evaluate((n) => window.innerHeight - n.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(34);
 	await expectBottomFree(anna);
-	// The undo notice follows a decision in the stack of the overview.
+	// The undo notice follows a decision in the review list of the overview.
 	await anna.goto(`/project/${yard}/overview`);
 	await anna.evaluate(() => document.documentElement.style.setProperty('--safe-bottom', '34px'));
 	await expect(anna.getByTestId('attention-stale-tab')).toBeVisible({ timeout: 15000 });
 	expect(await nav.evaluate((n) => window.innerHeight - n.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(34);
 	await expectBottomFree(anna);
-	await anna.getByTestId('cc-section-decide').click();
-	const review = await bringUp(anna, { hasText: 'Zaun' });
-	await review.getByTestId('decision-yes').click();
-	const toast = stackToast(anna);
+	await anna.getByTestId('cc-section-reviews').click();
+	const review = anna.getByTestId('cc-reviews').getByTestId('review').filter({ hasText: 'Zaun' });
+	await review.getByTestId('review-accept').click();
+	const toast = anna.getByTestId('review-undo-toast');
 	await expect(toast).toBeVisible();
 	const over = await toast.evaluate((el) => {
 		const bar = document.querySelector('[data-testid=attention-stale-tab]')!.getBoundingClientRect();

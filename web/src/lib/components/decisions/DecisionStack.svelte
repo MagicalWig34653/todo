@@ -16,7 +16,6 @@
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { DotGlyph } from '#lib/components/ui/dot-glyph/index.js';
 	import { previewText } from '#lib/previewText.js';
-	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
 	import { SwipeDeck } from '#lib/components/ui/swipe-deck/index.js';
 	import { Toast } from '#lib/components/ui/toast/index.js';
 	import type { ViewedFile } from '#lib/attachments.js';
@@ -26,26 +25,21 @@
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 
 	/**
-	 * The decision stack (card 8D7100AF): one card at a time, newest on top. "Für dich" shows it for everything, the
-	 * overview of a project for that project. `extras` are requests with controls of their own (deletion, connection,
+	 * The decision stack (card 8D7100AF): one card at a time, newest on top, on "Für dich" (switched off there, card
+	 * 2D66CC0A). `extras` are requests with controls of their own (deletion, connection,
 	 * access): they take their place in the same pile and are only ever decided by tapping their own buttons.
 	 */
 	interface Props {
-		projectID?: string;
 		extras?: StackRef[];
 		extra?: Snippet<[string]>;
 		/** Something was decided or handed over: counters and the rest of the page reload. */
 		onchanged?: () => void | Promise<unknown>;
 		/** Once loaded: how many wait, and whether the stack has anything to show (also a step to take back). */
 		oncount?: (waiting: number, shows: boolean) => void;
-		/** Say that nothing waits; off where the page has its own word for an empty state. */
-		showEmpty?: boolean;
-		/** Every answer of the server, for the requests it sends along for a project. */
-		onpage?: (page: DecisionStackPage) => void;
 	}
-	let { projectID, extras = [], extra, onchanged, oncount, showEmpty = true, onpage }: Props = $props();
+	let { extras = [], extra, onchanged, oncount }: Props = $props();
 
-	const cacheKey = untrack(() => `stack:${projectID ?? 'all'}`);
+	const cacheKey = 'stack:all';
 	const seen = seenView<DecisionStackPage>(cacheKey);
 	let items = $state<DecisionItem[]>(seen?.items ?? []);
 	let total = $state(seen?.total ?? 0);
@@ -93,15 +87,13 @@
 		return () => window.removeEventListener('click', guard, true);
 	});
 
-	if (seen) untrack(() => onpage?.(seen));
 	async function load() {
 		const stamp = viewStamp();
-		const page = await api.decisionStack(projectID);
+		const page = await api.decisionStack();
 		rememberView(cacheKey, page, stamp);
 		if (!sameList(items, page.items)) items = page.items;
 		total = page.total;
 		loaded = true;
-		onpage?.(page);
 	}
 	async function firstLoad() {
 		failed = false;
@@ -430,7 +422,7 @@
 	<LoadFailed text={t('common.loadFailed')} onretry={firstLoad} testid="stack-failed" />
 {:else if !loaded}
 	<div class="skeleton-wait" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="stack-loading"><Card loading aria-hidden="true" /></div>
-{:else if current || history.length || recent.length || showEmpty}
+{:else if current || history.length || recent.length}
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<section bind:this={root} class="@container min-w-0" aria-label={t('stack.label')} data-testid="decision-stack" onpointerdown={() => (pinned = current)} onfocusin={() => (pinned = current)}>
 		<div class={['grid min-w-0 items-start gap-5', (upNext.length || recent.length) && '@[38rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]']}>
@@ -488,8 +480,6 @@
 							<h3 class="text-2xl">{t('stack.done.title')}</h3>
 							<p class="text-(--screen-ink-2)">{t('stack.done.text')}</p>
 						</div>
-					{:else}
-						<EmptyState title={t('stack.empty')} />
 					{/if}
 					{#if history.length}<Button variant="outline" size="lg" class="min-h-13.5" data-testid="stack-undo" aria-keyshortcuts="Z Meta+Z Control+Z" onclick={undo}><Undo2 aria-hidden="true" />{t('stack.undo')}</Button>{/if}
 				{/if}
