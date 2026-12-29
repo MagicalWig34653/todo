@@ -1168,14 +1168,14 @@ test('oauth consent page and grant management', async () => {
 	// Change the projects afterwards: deauthorise Haushalt (needs at least one other project), then authorise it again.
 	await grant.getByTestId('oauth-edit').click();
 	const panel = grant.getByTestId('oauth-edit-panel');
-	await panel.getByLabel('Haushalt', { exact: true }).uncheck();
+	await panel.getByRole('checkbox', { name: 'Haushalt', exact: true }).uncheck();
 	await expect(panel.getByTestId('oauth-edit-save')).toBeDisabled();
 	await panel.getByTestId('oauth-edit-project-list').locator('label').filter({ hasNotText: 'Haushalt' }).locator('input').first().check();
 	await panel.getByTestId('oauth-edit-save').click();
 	await expect(page.getByTestId('oauth-info')).toHaveText('Die Projekte wurden aktualisiert.');
 	await expect(grant.getByText(/^Projekte:/)).not.toContainText('Haushalt');
 	await grant.getByTestId('oauth-edit').click();
-	await grant.getByTestId('oauth-edit-panel').getByLabel('Haushalt', { exact: true }).check();
+	await grant.getByTestId('oauth-edit-panel').getByRole('checkbox', { name: 'Haushalt', exact: true }).check();
 	await grant.getByTestId('oauth-edit-save').click();
 	await expect(grant.getByText(/^Projekte:/)).toContainText('Haushalt');
 
