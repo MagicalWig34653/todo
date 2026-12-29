@@ -51,6 +51,8 @@ struct AttachmentService: Sendable {
         return try store(kind)
     }
 
+    static let anyFileType = "application/octet-stream"
+
     static func mediaType(_ data: Data) -> String? {
         let b = Array(data.prefix(12))
         if b.starts(with: [137,80,78,71,13,10,26,10]) { return "image/png" }
@@ -80,7 +82,7 @@ struct AttachmentService: Sendable {
         guard input.taskID != nil || input.role == "voice" else { throw Abort(.badRequest, reason: "invalid_attachment") }
         guard input.size > 0, input.size <= maxBytes,
               ["reference", "progress", "result"].contains(input.role) || (input.role == "voice" && VoiceLimits.mediaTypes.contains(input.mediaType)),
-              ["image/png", "image/jpeg", "image/webp", "application/pdf"].contains(input.mediaType) || VoiceLimits.mediaTypes.contains(input.mediaType),
+              ["image/png", "image/jpeg", "image/webp", "application/pdf", Self.anyFileType].contains(input.mediaType) || VoiceLimits.mediaTypes.contains(input.mediaType),
               input.checksum.count == 64, input.checksum.allSatisfy({ "0123456789abcdef".contains($0) }),
               !input.filename.isEmpty, input.filename.utf8.count <= 200,
               !input.filename.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }),
@@ -139,7 +141,8 @@ struct AttachmentService: Sendable {
 
     func validate(_ data: Data, for a: Attachment) throws {
         guard data.count == a.size, data.count <= maxBytes else { throw Abort(.unprocessableEntity, reason: "attachment_size_mismatch") }
-        guard Self.mediaType(data) == a.mediaType else { throw Abort(.unsupportedMediaType, reason: "attachment_media_mismatch") }
+        // Any other file (card 2ED1127F) has no magic bytes to hold it to; it is only ever served as a download.
+        guard a.mediaType == Self.anyFileType || Self.mediaType(data) == a.mediaType else { throw Abort(.unsupportedMediaType, reason: "attachment_media_mismatch") }
         if a.role == "voice" {
             guard data.count <= VoiceLimits.maxBytes else { throw Abort(.payloadTooLarge, reason: "voice_too_large") }
             // Duration comes from the container, never from the client.

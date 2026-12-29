@@ -1,5 +1,5 @@
 import { api, type AttachmentRole, type CommentThread } from './api.js';
-import { checkFile, sha256Hex } from './attachments.js';
+import { checkFile, declaredType, sha256Hex } from './attachments.js';
 
 /** Why a file was refused before the upload (see `checkFile`). */
 export class AttachProblem extends Error {
@@ -13,7 +13,7 @@ export async function attachFile(taskID: string, file: File, role: AttachmentRol
 	const problem = checkFile(file);
 	if (problem) throw new AttachProblem(problem);
 	const checksum = await sha256Hex(file);
-	const cap = await api.beginAttachment({ taskID, filename: file.name, role, mediaType: file.type, size: file.size, checksum });
+	const cap = await api.beginAttachment({ taskID, filename: file.name, role, mediaType: declaredType(file.type), size: file.size, checksum });
 	try {
 		await api.uploadAttachment(cap, file);
 		await api.completeAttachment(cap.attachmentID, thread && thread !== 'task' ? thread : undefined);

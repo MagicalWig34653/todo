@@ -80,7 +80,7 @@ extension MCPController {
              properties: ["taskID": Schema.uuid("Task id."),
                           "filename": Schema.string("File name without path separators.", maxLength: 200),
                           "role": Schema.string("Upload role.", values: ["reference", "progress", "result"]),
-                          "mediaType": Schema.string("MIME type.", values: ["image/png", "image/jpeg", "image/webp", "application/pdf"]),
+                          "mediaType": Schema.string("MIME type.", values: ["image/png", "image/jpeg", "image/webp", "application/pdf", "application/octet-stream"]),
                           "size": Schema.integer("Exact size in bytes.", min: 1),
                           "checksum": Schema.string("SHA-256 as 64 lowercase hex characters.")],
              required: ["taskID", "filename", "role", "mediaType", "size", "checksum"]),

@@ -24,7 +24,7 @@ enum AgentManual {
     static let markdown = AgentManualContent.text
 
     /// Must match the first line of `docs/agent-manual.md`; only `AgentManualTests.testEmbeddedManualIsCurrent` checks that.
-    static let version = "1.118.0"
+    static let version = "1.119.0"
 
     static func slug(_ title: String) -> String {
         title.lowercased().map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
@@ -93,7 +93,7 @@ enum AgentManual {
             "reviewStates": .strings(["pending", "accepted", "changes_requested", "withdrawn"]),
             "reviewDecisions": .strings(["accept", "request_changes"]),
             "progressSources": .strings(["status", "subtasks", "criteria", "agent", "none"]),
-            "attachmentMediaTypes": .strings(["image/png", "image/jpeg", "image/webp", "application/pdf"]),
+            "attachmentMediaTypes": .strings(["image/png", "image/jpeg", "image/webp", "application/pdf", "application/octet-stream"]),
             "briefHeadings": .strings(["Goals", "Constraints", "Definition of done", "Agent rules"]),
             "limits": .object([
                 "inlineAttachmentBytes": .number(Double(WorkflowLimits.inlineAttachmentBytes)),
