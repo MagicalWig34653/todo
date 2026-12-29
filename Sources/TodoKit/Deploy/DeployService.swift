@@ -517,10 +517,22 @@ struct DeployService: Sendable {
             let listed = try await app.deployTransport.list(conn)
             let last = try await DeployUploadService(app: app, user: user).knowledge(id, endpoint: DeployUploadService.endpointDigest(t))
             var result = try await Self.compare(repo: manifest ?? source?.files ?? [:], server: listed, rules: rules,
-                                               last: last, since: source?.committedAt) { paths in
+                                               last: last) { paths in
                 try await app.deployTransport.read(conn, paths: paths)
             }
             result.source = source?.info
+            if let source, let head = source.committedAt, var files = result.files {
+                // Card 2A06456E/FCA347CA: a file Todolino never wrote is old when the server copy is not newer than its last commit.
+                let iso = ISO8601DateFormatter()
+                let unknown = files.compactMap { f in
+                    f.uploadState == "conflict" && f.serverSize != nil && f.held == nil && last[f.serverPath] == nil
+                        ? f.serverModified.flatMap(iso.date(from:)).map { (serverPath: f.serverPath, repoPath: f.path, modified: $0) } : nil
+                }
+                let dates = await DeployHistory.fileDates(unknown, client: source.client, commit: source.info.commit, head: head)
+                let old = Set(unknown.filter { file in dates[file.serverPath].map { file.modified <= $0 } ?? false }.map(\.serverPath))
+                for i in files.indices where old.contains(files[i].serverPath) { files[i].uploadState = "older" }
+                result.files = files
+            }
             if let source, var files = result.files {
                 // Card 6D52838B: a conflict whose server content is a version from the history of the commit is an old state.
                 var budget = DeployHistory.compareBytes
@@ -664,7 +676,7 @@ struct DeployService: Sendable {
     /// Pure compare: repo manifest against the server listing, after rules and mappings. Reads only files whose status
     /// depends on the content (equal size, or a server file that may only differ in line endings).
     static func compare(repo: [String: DeployManifestEntry], server listed: [DeployRemoteFile], rules: DeployRules,
-                        last: [String: DeployManifestState] = [:], since: Date? = nil,
+                        last: [String: DeployManifestState] = [:],
                         read: ([String]) async throws -> [String: Data]) async throws -> DeployCompareResult {
         var wanted: [String: (repoPath: String, entry: DeployManifestEntry)] = [:]   // server path -> repo file
         for (path, entry) in repo where !rules.isExcluded(path) {
@@ -723,8 +735,6 @@ struct DeployService: Sendable {
             default:
                 if let known = last[serverPath] {
                     uploadState = contents[serverPath].map(sha256) == known.sha256 ? "changed" : "conflict"
-                } else if let date = modified[serverPath], let since, date <= since {
-                    uploadState = "older"
                 } else {
                     uploadState = "conflict"
                 }

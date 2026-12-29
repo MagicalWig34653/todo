@@ -1,9 +1,14 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.29.0
+  version: 1.30.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
+
+    1.30.0 (Karte FCA347CA, Verhalten geändert, keine neuen Felder): Eine nie hochgeladene, abweichende Server-Datei gilt nur noch als
+    alter Stand (`uploadState: older`, Planzeile `older` ohne Sperre), wenn ihr Inhalt in der Git-Geschichte der Datei steht oder sie
+    auf dem Server nicht neuer ist als der letzte Commit genau dieser Datei (vorher: als der verglichene Commit). Sonst `conflict`,
+    nicht vorgewählt, im Plan `server_newer`; ohne ermittelbares Datum `unknown_server_state`.
 
     1.29.0 (Karte FCA347CA, additiv): POST .../compare und MCP compare_deploy_target melden mit Repository-Stand aus GitHub
     `held: secret_content` schon im Vergleich für abweichende Dateien, deren Inhalt wie ein Geheimnis aussieht (dieselbe Prüfung wie
@@ -921,7 +926,7 @@ components:
               path: {type: string}
               serverPath: {type: string}
               status: {type: string, enum: [same, new, changed, serverOnly, unverified]}
-              uploadState: {type: string, enum: [new, changed, older, conflict, unverified], description: 'Einstufung für die Vorauswahl anhand des letzten bekannten Serverstands und Commit-Datums (1.13.0)'}
+              uploadState: {type: string, enum: [new, changed, older, conflict, unverified], description: 'Einstufung für die Vorauswahl anhand des letzten bekannten Serverstands und des letzten Commits der Datei (1.13.0, ab 1.30.0 je Datei)'}
               takenOverIn: {type: integer, description: 'Karte DE32C0E7: Änderung eines geschlossenen Server-PRs ist im Commit; Nummer, die sie brachte (0 unbekannt)'}
               repoSize: {type: integer}
               repoModified: {type: string, format: date-time, description: 'Letzter Git-Commit der Datei im verglichenen Stand, soweit im Vorschau-Budget ermittelbar'}

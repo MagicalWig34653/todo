@@ -118,7 +118,7 @@
 ## 29.12.2026: Deploy hält Zugangsdaten sichtbar zurück (Karte `FCA347CA`, f-f7981b2c; Fehler 1 von 2; kein Deploy)
 
 - Vergleich meldet `held: secret_content`; fällt eine Datei erst beim Plan heraus, „Ohne diese Dateien hochladen“ (`contracts/deploy.yaml` 1.29.0). Wirkt erst nach einem Server-Deploy.
-- Offen: Fehler 2 (neuere Server-Dateien gelten nach einem Merge als „alt“).
+- Fehler 2 (Branch `brain/deploy-newer-server-files-fca347ca`): „älter“ nur noch gegen den letzten Commit der Datei oder ihre Git-Geschichte, sonst Konflikt (`contracts/deploy.yaml` 1.30.0).
 
 ## 25.12.2026: Politur der übrigen Seiten (Karte `3B035C44`, f-4349bb37; PR #368 in `main` als `5d55791a`, kein Deploy)
 
