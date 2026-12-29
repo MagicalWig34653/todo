@@ -553,7 +553,9 @@ test('mixed selection: a failed Holen is said plainly and the upload is still as
 const heldFiles = [
 	...displayFiles.filter((file) => file.path !== 'about.php'),
 	{ path: 'config.php', serverPath: 'config.php', status: 'new', uploadState: 'new', repoSize: 40, held: 'secret_content' },
-	{ path: 'mail.php', serverPath: 'mail.php', status: 'new', uploadState: 'new', repoSize: 40 }
+	{ path: 'mail.php', serverPath: 'mail.php', status: 'new', uploadState: 'new', repoSize: 40 },
+	{ path: 'angebot.php', serverPath: 'angebot.php', status: 'changed', uploadState: 'conflict', repoSize: 40, serverSize: 52,
+		repoModified: '2026-11-19T10:00:00Z', serverModified: '2026-11-24T10:00:00Z' }
 ];
 const planFiles = (...paths: string[]) => ({ ...mixedPlan(), findings: [] as unknown[],
 	files: paths.map((path) => ({ action: 'upload', path, serverPath: path, reason: 'new' })), summary: { upload: paths.length, delete: 0 } });
@@ -569,6 +571,7 @@ test('a held file says why and the rest goes up; a file the plan drops is named 
 	await expect(row('config.php')).toContainText('Geschützt');
 	await expect(row('config.php')).toContainText('Enthält möglicherweise ein Passwort oder einen Schlüssel.');
 	await expect(row('config.php').getByTestId('deploy-action-upload')).toHaveCount(0);
+	await expect(row('angebot.php')).toContainText('Auf dem Server nach dem letzten Stand im Repo geändert.');
 	await view().getByTestId('deploy-transfer').click();
 	const problem = view().getByTestId('deploy-transfer-error');
 	await expect(problem).toContainText('mail.php');
