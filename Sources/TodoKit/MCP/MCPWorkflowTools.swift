@@ -190,7 +190,7 @@ extension MCPController {
              description: "Start a large upload (up to the instance limit, default 10 MiB). Returns attachmentID, an absolute uploadURL and a one-time token: send the bytes with PUT to uploadURL with 'Authorization: Bearer <token>' and the matching Content-Type, then call complete_attachment. The file is only visible after completion.",
              properties: ["taskID": taskIDField,
                           "filename": Schema.string("File name without path separators.", maxLength: 200),
-                          "mediaType": Schema.string("MIME type of the file.", values: ["image/png", "image/jpeg", "image/webp", "application/pdf"]),
+                          "mediaType": Schema.string("MIME type of the file.", values: ["image/png", "image/jpeg", "image/webp", "application/pdf", "application/octet-stream"]),
                           "size": Schema.integer("Exact size in bytes.", min: 1),
                           "checksum": Schema.string("SHA-256 of the file as 64 lowercase hex characters."),
                           "buildID": Schema.string("Identifier of the build, 1 to 100 characters.", maxLength: 100),

@@ -6,7 +6,7 @@
 	import { untrack } from 'svelte';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { api, type Attachment, type AttachmentRole } from '#lib/api.js';
-	import { ATTACHMENT_ROLES, checkFile, dedupeFiles, formatSize, formatUploadTime, isImage, sha256Hex, shortNames, splitSuperseded } from '#lib/attachments.js';
+	import { ATTACHMENT_ROLES, checkFile, declaredType, dedupeFiles, formatSize, formatUploadTime, isImage, sha256Hex, shortNames, splitSuperseded } from '#lib/attachments.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { instant } from '#lib/instant.svelte.js';
 	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
@@ -135,7 +135,7 @@
 				taskID,
 				filename: file.name,
 				role,
-				mediaType: file.type,
+				mediaType: declaredType(file.type),
 				size: file.size,
 				checksum
 			});
@@ -237,7 +237,6 @@
 			}}
 			bind:value={() => '', () => {}}
 			type="file"
-			accept="image/png,image/jpeg,image/webp,application/pdf"
 			aria-label={t('attachments.choose')}
 			class="hidden"
 			data-testid="attachment-file"

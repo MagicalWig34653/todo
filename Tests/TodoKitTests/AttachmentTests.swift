@@ -372,6 +372,35 @@ final class AttachmentTests: AttachmentTestBase {
         await expectAbort(.notFound) { try await svc.upload(used.attachmentID, token: used.token, data: self.png, db: t.app.db) }
     }
 
+    /// Card 2ED1127F: any file can be attached as application/octet-stream; it is only ever downloaded, never shown.
+    func testAnyFileIsStoredAsOctetStreamAndOnlyDownloaded() async throws {
+        let (t, alice, _, task, token, _) = try await fixture()
+        let svc = service()
+        let bytes = Data("<html><script>alert(1)</script></html>".utf8)
+        let input = BeginAttachment(taskID: task, filename: "report.html", role: "reference", mediaType: "application/octet-stream",
+                                    size: bytes.count, checksum: AttachmentChecksum.sha256(bytes))
+        let cap = try await svc.begin(input, user: alice, db: t.app.db)
+        try await svc.upload(cap.attachmentID, token: cap.token, data: bytes, db: t.app.db)
+        try await svc.complete(cap.attachmentID, user: alice, db: t.app.db)
+        try await t.app.test(.GET, "/v1/attachments/\(cap.attachmentID)/download", beforeRequest: { $0.headers.bearerAuthorization = .init(token: token) }, afterResponse: { res async in
+            XCTAssertEqual(res.status, .ok)
+            XCTAssertEqual(Data(res.body.readableBytesView), bytes)
+            XCTAssertEqual(res.headers.first(name: .contentType), "application/octet-stream")
+            XCTAssertEqual(res.headers.first(name: "X-Content-Type-Options"), "nosniff")
+            XCTAssertTrue(res.headers.first(name: .contentDisposition)?.hasPrefix("attachment") == true)
+        })
+        for path in ["preview", "view"] {
+            try await t.app.test(.GET, "/v1/attachments/\(cap.attachmentID)/\(path)", beforeRequest: { $0.headers.bearerAuthorization = .init(token: token) }, afterResponse: { res async in
+                XCTAssertEqual(res.status, .unsupportedMediaType)
+            })
+        }
+        // No other declared type opens up, and audio stays reserved for voice memos.
+        for type in ["text/html", "application/zip"] {
+            await expectAbort(.badRequest) { _ = try await svc.begin(BeginAttachment(taskID: task, filename: "a.html", role: "reference", mediaType: type, size: bytes.count, checksum: AttachmentChecksum.sha256(bytes)), user: alice, db: t.app.db) }
+        }
+        await expectAbort(.badRequest) { _ = try await svc.begin(BeginAttachment(taskID: task, filename: "a.bin", role: "voice", mediaType: "application/octet-stream", size: bytes.count, checksum: AttachmentChecksum.sha256(bytes)), user: alice, db: t.app.db) }
+    }
+
     func testConfiguredLimitSizeAndChecksumRules() async throws {
         let (t, alice, _, task, token, _) = try await fixture()
         defer { Task { await t.shutdown() } }

@@ -163,7 +163,6 @@
 						class="hidden"
 						tabindex={-1}
 						aria-hidden="true"
-						accept="image/png,image/jpeg,image/webp,application/pdf"
 						data-testid="draft-files"
 						onchange={addFiles}
 					/>

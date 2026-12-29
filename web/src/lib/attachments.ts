@@ -4,11 +4,14 @@ export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 export const ATTACHMENT_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'] as const;
 export const ATTACHMENT_ROLES: AttachmentRole[] = ['reference', 'progress', 'result'];
 
-export type AttachmentProblem = 'type' | 'empty' | 'too_large' | 'name';
+export type AttachmentProblem = 'empty' | 'too_large' | 'name';
+
+/** Media type to declare: a known type as it is, any other file as a plain download (card 2ED1127F). */
+export const declaredType = (type: string): string =>
+	(ATTACHMENT_TYPES as readonly string[]).includes(type) ? type : 'application/octet-stream';
 
 /** Client-side precheck mirroring the contract; the server validates again (magic bytes, checksum). */
 export function checkFile(file: { name: string; size: number; type: string }): AttachmentProblem | null {
-	if (!(ATTACHMENT_TYPES as readonly string[]).includes(file.type)) return 'type';
 	if (file.size < 1) return 'empty';
 	if (file.size > MAX_ATTACHMENT_BYTES) return 'too_large';
 	const bytes = new TextEncoder().encode(file.name).length;

@@ -93,7 +93,7 @@ enum AgentManual {
             "reviewStates": .strings(["pending", "accepted", "changes_requested", "withdrawn"]),
             "reviewDecisions": .strings(["accept", "request_changes"]),
             "progressSources": .strings(["status", "subtasks", "criteria", "agent", "none"]),
-            "attachmentMediaTypes": .strings(["image/png", "image/jpeg", "image/webp", "application/pdf"]),
+            "attachmentMediaTypes": .strings(["image/png", "image/jpeg", "image/webp", "application/pdf", "application/octet-stream"]),
             "briefHeadings": .strings(["Goals", "Constraints", "Definition of done", "Agent rules"]),
             "limits": .object([
                 "inlineAttachmentBytes": .number(Double(WorkflowLimits.inlineAttachmentBytes)),

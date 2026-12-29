@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApi, query, type FetchLike } from '../src/lib/api';
-import { checkFile, formatSize, sha256Hex } from '../src/lib/attachments';
+import { checkFile, declaredType, formatSize, sha256Hex } from '../src/lib/attachments';
 import { collectAll, fromLocalInput, isOverdue, toLocalInput } from '../src/lib/planning';
 
 function recorder(response: Response) {
@@ -46,7 +46,11 @@ describe('planning helpers', () => {
 describe('attachments', () => {
 	it('validates type, size and name', () => {
 		expect(checkFile({ name: 'a.png', size: 10, type: 'image/png' })).toBeNull();
-		expect(checkFile({ name: 'a.gif', size: 10, type: 'image/gif' })).toBe('type');
+		// Any file may go along (card 2ED1127F); what is not a known type is declared as a plain download.
+		expect(checkFile({ name: 'a.gif', size: 10, type: 'image/gif' })).toBeNull();
+		expect(declaredType('image/gif')).toBe('application/octet-stream');
+		expect(declaredType('')).toBe('application/octet-stream');
+		expect(declaredType('application/pdf')).toBe('application/pdf');
 		expect(checkFile({ name: 'a.png', size: 0, type: 'image/png' })).toBe('empty');
 		expect(checkFile({ name: 'a.png', size: 11 * 1024 * 1024, type: 'image/png' })).toBe('too_large');
 		expect(checkFile({ name: 'a/b.png', size: 1, type: 'image/png' })).toBe('name');

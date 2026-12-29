@@ -727,6 +727,8 @@ Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON),
 
 **Changed in 1.12.0:** compact answers. `get_command_center` and `list_open_questions` answer compactly by default (`compact:false` returns the full shape; `status` and `fields` filter questions). Plugin notes: core tool select line, Codex wrapper reporting.
 
+**Changed in 1.119.0:** (card 2ED1127F, `contracts/attachments.yaml` 1.5.0) `begin_attachment` also accepts `mediaType` `application/octet-stream` for any other file (Word, ZIP, video, text). Such a file has no magic-byte check, is only ever downloaded and has no preview. No new tool or scope; `add_attachment` (build screenshots) is unchanged.
+
 **Connections (unreleased, manual version not bumped):** your connection has a name the person chooses and can change (`get_connection.name`); it appears in the share dialog next to people and teams and in the activity feed. A project or task outside your grant still answers `not_found`, nothing more. If you need it, ask the person to grant access in the app: they see a notice "<connection name> wollte auf <project> zugreifen" in "Für dich" (only if they can read that project) and allow it with one click. Do not retry in a loop; repeated requests are only counted.
 
 **Changed in 1.11.0:** stack 7. New scopes `runs:read`, `runs:write` (reconnect to get them). `list_reviews`, `list_progress_notes`, agent job and runner device tools.

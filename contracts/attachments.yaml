@@ -1,8 +1,10 @@
 openapi: 3.0.3
 info:
   title: Todolino attachment REST API
-  version: 1.4.0
+  version: 1.5.0
   description: |
+    1.5.0 (card 2ED1127F, additive): mediaType application/octet-stream stores any other file. No magic-byte check;
+    download only (Content-Disposition attachment, nosniff), never preview or view.
     1.4.0 (card 0192C7E4, additive): GET /v1/attachments/{id}/preview?size=small answers a JPEG of at most 480x960
     (PNG and JPEG files; WebP, or a file that cannot be read or is already smaller, answers the original). Session
     responses of download, preview and view carry an ETag and Cache-Control private, no-cache: the browser may keep
@@ -253,7 +255,7 @@ components:
           type: string
           description: 1 to 200 UTF-8 bytes, no control characters or path separators
         role: { type: string, enum: [reference, progress, result, voice] }
-        mediaType: { type: string, enum: [image/png, image/jpeg, image/webp, application/pdf, audio/mp4, audio/wav] }
+        mediaType: { type: string, enum: [image/png, image/jpeg, image/webp, application/pdf, application/octet-stream, audio/mp4, audio/wav] }
         size: { type: integer, minimum: 1, maximum: 10485760 }
         checksum: { type: string, pattern: '^[0-9a-f]{64}$', description: Lowercase SHA-256 hex }
     UploadCapability:

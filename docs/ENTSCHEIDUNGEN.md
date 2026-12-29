@@ -2055,3 +2055,9 @@ Entscheidungen bei der Umsetzung (Begründung):
 
 - Auftrag zu C7C51871 (Lino 26.12.): Der Server ergänzt bei Fragen und Reviews `aps.content-available: 1`, damit die iPhone-App im Hintergrund laden kann. Der bisherige Hinweis bleibt sichtbar. Kennungen, Texte und die Einstellung „Inhalte anzeigen“ bleiben gleich, damit keine weiteren vertraulichen Inhalte auf dem Sperrbildschirm stehen.
 - Die App-Umsetzung und der Nachweis auf dem iPhone gehören zu C7C51871. iOS entscheidet, wann es die App dafür aufweckt. Nach manuellem Beenden startet iOS die App dafür bis zum erneuten Öffnen nicht automatisch. [Apple-Dokumentation](https://developer.apple.com/documentation/uikit/uiapplicationdelegate/application(_:didreceiveremotenotification:fetchcompletionhandler:))
+
+## 29.12.2026: Jede Datei als Anhang, nur zum Herunterladen (Karte 2ED1127F)
+
+- Konzept „Aufgabe über Teilen anlegen“, Frage 1 A (ohne Anmerkung angenommen): alle Dateiarten. Der Server nimmt dafür `application/octet-stream` an (Vertrag `attachments.yaml` 1.5.0, Handbuch 1.119.0).
+- Keine Prüfung der Formatkennung und kein neues Format: Solche Dateien werden nur mit `Content-Disposition: attachment` und `nosniff` ausgeliefert, nie angesehen. Grund: So kann eine HTML- oder SVG-Datei im Browser nichts ausführen. Keine Virenprüfung (wie bisher bei PDF).
+- Größe unverändert 10 MB. `add_attachment` (Build-Bilder) bleibt bei Bildern und PDF.
