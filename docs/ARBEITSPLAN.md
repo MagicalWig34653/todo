@@ -8,6 +8,12 @@ Server, MCP und PWA auf `brain/decision-stack-8d7100af`; Stand und Offenes in [S
 
 Server, MCP und PWA auf `brain/decision-stack-2d66cc0a`; Stand in [STATUS](STATUS.md). Nächste Schritte: CI der Stufe „full“ (mit den geänderten Browser-Specs), Bilder aus dem Lauf an die Karte, Merge nach `main`. Danach iPhone-App (`082982D7`). Kein Deploy.
 
+## Checkpoint 29.12.2026 – Verbindungslimit je FTP-Ziel (`CD765F30`, f-dab92324)
+
+- Optional „Verbindungen gleichzeitig“ je FTP-/FTPS-Ziel (PWA, API, MCP `set_deploy_target_connections`), Code `deploy_too_many_connections`; Migration `AddDeployTargetMaxConnections`.
+- Geprüft lokal: FTP-Testserver mit einer Verbindung (Server- und Browsertest), Vertrag, Web-Tests. `deploy-folders` läuft gegen die gebaute PWA.
+- Offen: Ursache des Neulade-Hängers nur eingegrenzt (Vite-Entwicklungsserver), nicht nachgestellt.
+
 ## Checkpoint 27.12.2026 – iPhone-Vorladesignal für Fragen und Reviews (`48E56CE8`, f-de4f7d27)
 
 - Der Branch `brain/push-prefetch-48e56ce8` ergänzt das Feld nach dem roten Versandtest. Lokal sind 67 SQLite-Tests grün. [PR #434](https://github.com/MagicalWig34653/todo/pull/434) hält Prüfstatus und Übernahme nach `main` fest. Nach der Übernahme folgen App-Seite und Gerätemessung mit C7C51871. Belege in [STATUS](STATUS.md).

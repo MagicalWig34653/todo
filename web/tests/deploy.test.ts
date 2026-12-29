@@ -32,6 +32,11 @@ describe('deploy form', () => {
 		expect(writeBody({ ...f, password: 'pw', port: '0x16' })).toEqual({ problem: 'port' });
 		expect(writeBody({ ...f, password: 'pw', port: '1e3' })).toEqual({ problem: 'port' });
 		expect(writeBody({ ...f, password: 'pw', mappings: 'public htdocs' })).toEqual({ problem: 'mappings' });
+		// Card CD765F30: the connection limit is optional and FTP only.
+		for (const maxConnections of ['0', '33', '1.5']) expect(writeBody({ ...f, password: 'pw', protocol: 'ftp', maxConnections })).toEqual({ problem: 'maxConnections' });
+		expect(writeBody({ ...f, password: 'pw', protocol: 'ftp', maxConnections: '2' })).toMatchObject({ body: { maxConnections: 2 } });
+		expect((writeBody({ ...f, password: 'pw', protocol: 'ftp' }) as { body: object }).body).not.toHaveProperty('maxConnections');
+		expect((writeBody({ ...f, password: 'pw', maxConnections: '2' }) as { body: object }).body).not.toHaveProperty('maxConnections');
 	});
 
 	it('sends only what changed when editing, never an empty secret', () => {

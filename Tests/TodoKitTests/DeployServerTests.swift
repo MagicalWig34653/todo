@@ -13,6 +13,7 @@ final class DeployServerTests: XCTestCase {
     /// Login that writes but may not delete (`internal-sftp -P remove`, abnahme f-6b118920).
     static let noDeletePassword = "keinloeschen-Geheim-6e14"
     static var sftpPort: Int { Int(env["TODO_TEST_DEPLOY_SFTP_PORT"] ?? "") ?? 24822 }
+    static var ftpOnePort: Int { Int(env["TODO_TEST_DEPLOY_FTP_ONE_PORT"] ?? "") ?? 24823 }
     static var ftpPort: Int { Int(env["TODO_TEST_DEPLOY_FTP_PORT"] ?? "") ?? 24821 }
     static let sftpPassword = "sftp-Geheim-41d9"
     static let ftpPassword = "ftp-Geheim-83c2"
@@ -275,7 +276,8 @@ final class DeployServerTests: XCTestCase {
         let found = try await DeployTarget.find(UUID(uuidString: id), on: f.test.app.db)
         let t = try XCTUnwrap(found)
         return DeployConnection(protocolName: t.protocolName, host: t.host, port: t.port, basePath: t.basePath, username: t.username,
-                                password: password, privateKey: nil, passphrase: nil, hostKey: t.hostKey, tlsCertificate: t.tlsCertificate)
+                                password: password, privateKey: nil, passphrase: nil, hostKey: t.hostKey, tlsCertificate: t.tlsCertificate,
+                                maxConnections: t.maxConnections)
     }
 
     func testSFTPPullDeliversDriftAndTargetedReadsNeverFollowLinks() async throws {
@@ -370,6 +372,55 @@ final class DeployServerTests: XCTestCase {
             let ftp = try await f.post("/v1/deploy-targets/\(plain)/pull", ["files": []])
             XCTAssertEqual(pulled(ftp.body), ["plain.txt": "plain\n", "sub/deep file #1.txt": "deep\n"], ftp.text)
             assertNoSecret(f, [escaped.text, ftp.text], Self.ftpPassword)
+        }
+    }
+
+    // MARK: Connection limit (card CD765F30), against a server that takes a single connection
+
+    private func oneConnectionTarget(_ f: Fixture, _ extra: Obj) async throws -> String {
+        var body: Obj = ["name": "One", "stage": "test", "protocol": "ftp", "host": "127.0.0.1", "port": Self.ftpOnePort,
+                         "basePath": "site", "username": "deploy", "password": Self.ftpPassword]
+        body.merge(extra) { _, new in new }
+        return try await f.create(body)
+    }
+
+    /// With the limit 1 every step runs through: connection test, compare, upload, delete and the folder clean-up.
+    func testLimitOneRunsEveryStepOnAServerWithOneConnection() async throws {
+        try await fixture { f in
+            let id = try await oneConnectionTarget(f, ["maxConnections": 1])
+            let test = try await f.post("/v1/deploy-targets/\(id)/test")
+            XCTAssertEqual(test.body["ok"] as? Bool, true, test.text)
+            let compare = try await f.post("/v1/deploy-targets/\(id)/compare", ["files": Self.manifest])
+            XCTAssertEqual(compare.body["ok"] as? Bool, true, compare.text)
+            let conn = try await connection(f, id, password: Self.ftpPassword)
+            XCTAssertEqual(conn.maxConnections, 1)
+            let transport = RcloneDeployTransport(workDirectory: f.work)
+            let files = (1...6).map { DeployUploadFile(path: "limit/d\($0)/f.txt", data: Data("\($0)".utf8)) }
+            _ = try await transport.upload(conn, files: files)
+            let linked = try await transport.linkedPaths(conn, paths: files.map(\.path))
+            XCTAssertEqual(linked, [])
+            // Two operations at once still take turns.
+            async let first = transport.read(conn, paths: files.map(\.path))
+            async let second = transport.list(conn)
+            let (read, listed) = try await (first, second)
+            XCTAssertEqual(read.count, 6)
+            XCTAssertTrue(listed.contains { $0.path == "limit/d6/f.txt" })
+            try await transport.delete(conn, paths: files.map(\.path))
+            try await transport.removeEmptyFolders(conn, folders: (1...6).map { "limit/d\($0)" } + ["limit"])
+            let after = try await transport.list(conn)
+            XCTAssertFalse(after.contains { $0.path.hasPrefix("limit/") })
+        }
+    }
+
+    /// Without the limit the same server refuses, and the person reads why instead of "wrong password".
+    func testWithoutLimitAFullServerSaysTooManyConnections() async throws {
+        try await fixture { f in
+            let id = try await oneConnectionTarget(f, [:])
+            let compare = try await f.post("/v1/deploy-targets/\(id)/compare", ["files": Self.manifest])
+            XCTAssertEqual(compare.body["code"] as? String, "deploy_too_many_connections", compare.text)
+            let wrong = try await oneConnectionTarget(f, ["name": "Wrong", "password": "falsch-Geheim-0000", "maxConnections": 1])
+            let refused = try await f.post("/v1/deploy-targets/\(wrong)/test")
+            XCTAssertEqual(refused.body["code"] as? String, "deploy_auth_failed", refused.text)
         }
     }
 

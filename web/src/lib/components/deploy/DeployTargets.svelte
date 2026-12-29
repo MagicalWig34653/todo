@@ -241,6 +241,13 @@
 					<label class="text-sm font-medium" for={fid('user')}>{t('deploy.form.username')}</label>
 					<Input id={fid('user')} autocomplete="off" autocapitalize="none" spellcheck={false} bind:value={form.username} />
 				</div>
+				{#if form.protocol !== 'sftp'}
+					<div class="flex min-w-0 flex-col gap-1 sm:col-span-2">
+						<label class="text-sm font-medium" for={fid('limit')}>{t('deploy.form.maxConnections')}</label>
+						<Input id={fid('limit')} inputmode="numeric" autocomplete="off" aria-describedby={fid('limit-h')} bind:value={form.maxConnections} />
+						<p class="text-muted-foreground text-xs" id={fid('limit-h')}>{t('deploy.form.maxConnectionsHint')}</p>
+					</div>
+				{/if}
 				<div class="flex flex-col gap-1.5 sm:col-span-2">
 					<label class="text-sm font-medium" for={fid('health')}>{t('deploy.form.healthURL')}</label>
 					<Textarea id={fid('health')} rows={3} autocomplete="off" maxlength={8192} aria-describedby={fid('health-h')} bind:value={form.healthURL} />

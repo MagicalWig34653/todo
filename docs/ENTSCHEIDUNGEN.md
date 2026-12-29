@@ -151,6 +151,8 @@
 - [22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)](#22122026-eine-erledigt-zeile-je-erledigter-karte-im-pwa-projekt-chat-karte-6ce66748)
 - [23.12.2026: Deploy-Reiter im neuen Design (Karte 1115D023)](#23122026-deploy-reiter-im-neuen-design-karte-1115d023)
 - [29.12.2026: Zurückgehaltene Dateien stehen schon im Vergleich (Karte FCA347CA)](#29122026-zurückgehaltene-dateien-stehen-schon-im-vergleich-karte-fca347ca)
+- [29.12.2026: Verbindungslimit je FTP-Ziel (Karte CD765F30)](#29122026-verbindungslimit-je-ftp-ziel-karte-cd765f30)
+- [29.12.2026: Browsertest „Deploy-Ordner“ läuft gegen die gebaute PWA (Karte CD765F30)](#29122026-browsertest-deploy-ordner-läuft-gegen-die-gebaute-pwa-karte-cd765f30)
 - [23.12.2026: Umschalter der Projektseite zeigt wieder alle Ansichten (Karte 021B3BA3)](#23122026-umschalter-der-projektseite-zeigt-wieder-alle-ansichten-karte-021b3ba3-f-dc90fda2)
 - [26.12.2026: Knöpfe wirken sofort (Karte AC2D6402, Teil A, f-a1c8ed67)](#26122026-knöpfe-wirken-sofort-karte-ac2d6402-teil-a-f-a1c8ed67)
 
@@ -1589,6 +1591,18 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 - Preis: Der Vergleich lädt abweichende Dateien von GitHub (Grenzen wie beim Plan, Urteil je Blob gemerkt).
 - Entscheidung 2: „älter“ misst am letzten Commit der Datei, nicht am Stand des Branches (ersetzt 2A06456E an diesem Punkt). Sonst nur, wenn der Inhalt in der Geschichte der Datei steht. Höchstens 500 neue Datumsabfragen je Lauf, gemerkt je Commit und Pfad; ohne Antwort bleibt es ein Konflikt.
 - Grund 2: Nach jedem Merge galten neuere Server-Dateien als „alt“ und waren vorgewählt.
+
+## 29.12.2026: Verbindungslimit je FTP-Ziel (Karte CD765F30)
+
+- Entscheidung: Jedes FTP-/FTPS-Ziel kann optional „Verbindungen gleichzeitig“ (1 bis 32) bekommen; leer bleibt wie bisher. Zu viele Verbindungen (421, 530 mit „maximum“/„too many“) haben einen eigenen Code und Text statt „Passwort falsch“.
+- Grund: Ein Server ließ nur wenige Verbindungen zu; die Meldung nannte fälschlich die Anmeldung.
+- Durchsetzung: rclone `concurrency`, dazu in der App ein Vorgang nach dem anderen je Server und Benutzer und kurzes Wiederholen (1, 2, 4 s). Gilt nur innerhalb einer App-Instanz.
+- Ausnahme zu „Ziele ändern nur Personen“: MCP `set_deploy_target_connections` ändert nur diese Zahl (Verwalterrecht). Grund: Auftrag verlangt les- und setzbar über MCP.
+
+## 29.12.2026: Browsertest „Deploy-Ordner“ läuft gegen die gebaute PWA (Karte CD765F30)
+
+- Entscheidung: `scripts/deploy-folders-e2e.sh` baut die PWA und lässt sie von der App ausliefern, wie die übrigen E2E-Jobs; bei Fehlschlag bleibt die Playwright-Aufzeichnung als Artefakt.
+- Grund: Auf `main` wurde ein Neuladen in 60 s nicht fertig. Laut Protokoll fragte die alte Seite nicht mehr an und die neue nie; vermutlich hing das Laden am Vite-Entwicklungsserver. Lokal nicht nachstellbar (150 Neuladungen).
 
 ## 22.12.2026: Orange als Akzent, Status als Ampel
 

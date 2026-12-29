@@ -24,6 +24,8 @@ const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 const SFTP_PORT = process.env.E2E_DEPLOY_SFTP_PORT;
 const FTPS_PORT = process.env.E2E_DEPLOY_FTPS_PORT;
 const FTPS_CERT = process.env.E2E_DEPLOY_FTPS_CERT;
+/** An FTP server that takes a single connection (card CD765F30). */
+const FTP_ONE_PORT = process.env.E2E_DEPLOY_FTP_ONE_PORT;
 const GITHUB = process.env.E2E_GITHUB_URL;
 const SHOTS = process.env.E2E_SHOTS;
 /** The bare repository behind the GitHub stand-in, to commit to and to look at the pull request branch. */
@@ -1114,4 +1116,45 @@ test('real SFTP and GitHub: a person with the role Bearbeiten fetches server cha
 	expect(conflicted).toEqual(['kontakt.php']);
 	expect(bare('show', `${tree}:css/app.css`)).toBe('a{}\nb{}\nneuer{}');
 	expect(bare('show', `${tree}:about.php`)).toBe('auf dem Server geaendert');
+});
+
+test('real FTP server with one connection: the message names the cause, the limit 1 lets the test through (card CD765F30)', async () => {
+	test.skip(!FTP_ONE_PORT, 'needs scripts/deploy-pwa-e2e.sh (FTP container that takes one connection)');
+	test.setTimeout(180_000);
+	const p = await createProject('Webshop');
+	await openTargets('Webshop');
+	await dialog().getByTestId('deploy-add').click();
+	await form().getByLabel('Name', { exact: true }).fill('Testserver');
+	await expect(form().getByLabel('Verbindungen gleichzeitig (optional)')).toHaveCount(0);
+	await form().getByLabel('Protokoll').selectOption('ftp');
+	await form().getByLabel('Host').fill('127.0.0.1');
+	await form().getByLabel('Port').fill(FTP_ONE_PORT!);
+	await form().getByLabel('Basispfad').fill('site');
+	await form().getByLabel('Benutzer').fill('deploy');
+	await form().getByLabel('Passwort', { exact: true }).fill('ftp-Geheim-83c2');
+	await form().getByTestId('deploy-save').click();
+	await expect(dialog().getByTestId('deploy-status')).toHaveText('Ziel gespeichert.');
+
+	const row = rows().first();
+	const result = dialog().getByTestId('deploy-test-result');
+	await row.getByTestId('deploy-test').click();
+	await expect(result).toContainText('zu viele gleichzeitig', { timeout: 60_000 });
+	await expect(result).not.toContainText('Passwort oder Schlüssel stimmen nicht');
+	if (SHOTS) await shotBoth('ftp-limit-message', result);
+
+	await row.getByTestId('deploy-edit').click();
+	const limit = form().getByLabel('Verbindungen gleichzeitig (optional)');
+	await limit.fill('0');
+	await form().getByTestId('deploy-save').click();
+	await expect(form().getByTestId('deploy-form-error')).toContainText('1 bis 32');
+	await limit.fill('1');
+	if (SHOTS) await shotBoth('ftp-limit-field', limit);
+	await form().getByTestId('deploy-save').click();
+	await expect(dialog().getByTestId('deploy-status')).toHaveText('Ziel gespeichert.');
+	const listed = (await (await page.request.get(`/v1/projects/${p.id}/deploy-targets`)).json()) as { items: { maxConnections?: number }[] };
+	expect(listed.items[0].maxConnections).toBe(1);
+
+	await row.getByTestId('deploy-test').click();
+	await expect(result).toContainText('Verbindung ok', { timeout: 90_000 });
+	if (SHOTS) await shotBoth('ftp-limit-passes', result);
 });

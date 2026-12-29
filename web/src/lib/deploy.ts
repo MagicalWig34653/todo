@@ -44,6 +44,8 @@ export interface DeployTarget {
 	authMethod: 'password' | 'key';
 	hostKey: { confirmed: boolean; type?: string; fingerprint?: string };
 	tlsCertificatePinned: boolean;
+	/** FTP/FTPS: most connections open at the same time; absent = no limit. */
+	maxConnections?: number;
 	healthURL?: string;
 	healthURLs?: string[];
 	reviewCardOnFetch?: boolean;
@@ -66,6 +68,7 @@ export interface DeployTargetWrite {
 	privateKey?: string | null;
 	privateKeyPassphrase?: string | null;
 	tlsCertificate?: string | null;
+	maxConnections?: number | null;
 	healthURL?: string | null;
 	healthURLs?: string[];
 	reviewCardOnFetch?: boolean;
@@ -184,6 +187,8 @@ export interface DeployForm {
 	basePath: string;
 	username: string;
 	auth: 'password' | 'key';
+	/** Text field, FTP/FTPS only; empty = no limit. */
+	maxConnections: string;
 	password: string;
 	privateKey: string;
 	passphrase: string;
@@ -209,6 +214,7 @@ export const emptyForm = (): DeployForm => ({
 	basePath: '',
 	username: '',
 	auth: 'password',
+	maxConnections: '',
 	password: '',
 	privateKey: '',
 	passphrase: '',
@@ -238,6 +244,7 @@ export function formOf(target: DeployTarget): DeployForm {
 		reviewCardOnFetch: target.reviewCardOnFetch ?? true,
 		username: target.username,
 		auth: target.authMethod === 'key' ? 'key' : 'password',
+		maxConnections: target.maxConnections === undefined ? '' : String(target.maxConnections),
 		includes: (target.rules.includes ?? []).join('\n'),
 		excludes: (target.rules.excludes ?? []).join('\n'),
 		mappings: (target.rules.mappings ?? []).map((m) => `${m.local} -> ${m.remote}`).join('\n'),
@@ -251,7 +258,9 @@ const lines = (text: string) =>
 		.map((l) => l.trim())
 		.filter(Boolean);
 
-export type FormProblem = 'name' | 'host' | 'port' | 'username' | 'secret' | 'authChange' | 'passphrase' | 'mappings';
+export const MAX_CONNECTIONS = 32;
+
+export type FormProblem = 'name' | 'host' | 'port' | 'username' | 'secret' | 'maxConnections' | 'authChange' | 'passphrase' | 'mappings';
 
 export function parseMappings(text: string): { local: string; remote: string }[] | null {
 	const out: { local: string; remote: string }[] = [];
@@ -278,6 +287,9 @@ export function writeBody(form: DeployForm, existing?: DeployTarget): { body: De
 	if (port < 1 || port > 65535) return { problem: 'port' };
 	const username = form.username.trim();
 	if (!username) return { problem: 'username' };
+	const limitText = form.protocol === 'sftp' ? '' : form.maxConnections.trim();
+	if (limitText !== '' && !(/^\d{1,2}$/.test(limitText) && Number(limitText) >= 1 && Number(limitText) <= MAX_CONNECTIONS)) return { problem: 'maxConnections' };
+	const maxConnections = limitText === '' ? null : Number(limitText);
 	const mappings = parseMappings(form.mappings);
 	if (!mappings) return { problem: 'mappings' };
 	const auth = form.protocol === 'sftp' ? form.auth : 'password';
@@ -293,6 +305,7 @@ export function writeBody(form: DeployForm, existing?: DeployTarget): { body: De
 		if (form.tlsCertificate.trim()) full.tlsCertificate = form.tlsCertificate.trim();
 	}
 	if (!existing) {
+		if (maxConnections !== null) full.maxConnections = maxConnections;
 		if (form.healthURL.trim()) full.healthURLs = lines(form.healthURL);
 		if (!form.reviewCardOnFetch) full.reviewCardOnFetch = false;
 		if (auth === 'key') {
@@ -308,6 +321,8 @@ export function writeBody(form: DeployForm, existing?: DeployTarget): { body: De
 	}
 	if (form.reviewCardOnFetch !== (existing.reviewCardOnFetch ?? true)) body.reviewCardOnFetch = form.reviewCardOnFetch;
 	if (name !== existing.name) body.name = name;
+	// SFTP drops the limit on the server; for FTP an emptied field removes it.
+	if (form.protocol !== 'sftp' && maxConnections !== (existing.maxConnections ?? null)) body.maxConnections = maxConnections;
 	if (form.stage !== existing.stage) body.stage = form.stage;
 	if (form.protocol !== existing.protocol) body.protocol = form.protocol;
 	if (host !== existing.host) body.host = host;

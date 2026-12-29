@@ -385,6 +385,42 @@ final class DeployTargetTests: XCTestCase {
     }
 
     /// Card D091535A: the connection test writes a probe file on the server, so an agent needs a write scope for it.
+    /// Card CD765F30: the connection limit is optional, FTP only, kept by clients that do not know it, and settable over MCP.
+    func testConnectionLimitIsOptionalKeptAndSettableOverMCP() async throws {
+        try await fixture { f in
+            let made = try await f.created(["protocol": "ftp", "port": 21])
+            let id = try XCTUnwrap(made["id"] as? String)
+            XCTAssertNil(made["maxConnections"])
+            func patch(_ body: Obj) async throws -> (status: HTTPStatus, body: Obj?) {
+                let r = try await f.test.json(.PATCH, "/v1/deploy-targets/\(id)", body, token: f.session)
+                return (r.status, r.body)
+            }
+            let set = try await patch(["maxConnections": 2])
+            XCTAssertEqual(set.body?["maxConnections"] as? Int, 2, "\(set.body ?? [:])")
+            let older = try await patch(["name": "Renamed"])
+            XCTAssertEqual(older.body?["maxConnections"] as? Int, 2)
+            for invalid in [0, 33] {
+                let refused = try await patch(["maxConnections": invalid])
+                XCTAssertEqual(refused.body?["reason"] as? String, "deploy_max_connections_invalid")
+            }
+            let cleared = try await patch(["maxConnections": NSNull()])
+            XCTAssertNil(cleared.body?["maxConnections"])
+
+            let writing = try await f.o.tokens(scope: CommandCenterTests.scopes + " projects:write").access
+            let byAgent = try await f.mcp(writing, "set_deploy_target_connections", ["targetID": id, "maxConnections": 3])
+            XCTAssertFalse(byAgent.isError, byAgent.text)
+            XCTAssertEqual(byAgent.json?["maxConnections"] as? Int, 3)
+            let list = try await f.mcp(writing, "list_deploy_targets", ["projectID": f.projectID])
+            XCTAssertEqual((list.json?["targets"] as? [Obj])?.first?["maxConnections"] as? Int, 3)
+            let removed = try await f.mcp(writing, "set_deploy_target_connections", ["targetID": id])
+            XCTAssertFalse(removed.isError, removed.text)
+            XCTAssertNil(removed.json?["maxConnections"])
+
+            let asSFTP = try await f.created(["name": "SFTP", "maxConnections": 4])
+            XCTAssertNil(asSFTP["maxConnections"])
+        }
+    }
+
     func testAgentConnectionTestNeedsAWriteScope() async throws {
         try await fixture { f in
             let made = try await f.created()

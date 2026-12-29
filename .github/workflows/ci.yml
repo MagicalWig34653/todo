@@ -451,6 +451,15 @@ jobs:
           path: ${{ runner.temp }}/folder-shots
           if-no-files-found: ignore
           retention-days: 3
+      # A failed browser step is only explainable with its trace (requests, console, pictures of every action).
+      - name: Keep the trace
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: deploy-folders-trace
+          path: web/test-results
+          retention-days: 7
 
   # Who may start agents (card 4F2C1AE5): two people in two browsers, the App built above and MariaDB as in production, with
   # pictures.
