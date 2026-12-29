@@ -384,6 +384,35 @@ extension DeployTargetTests {
         }
     }
 
+    /// Card FCA347CA: a later commit (a merge) does not make a newer server file old. "older" only when the content is in the
+    /// file's history or the server file is older than the last commit of that very file; otherwise it is a conflict.
+    func testAServerFileChangedAfterItsOwnLastCommitStaysAConflictAfterLaterCommits() async throws {
+        let repo: [String: FakeGitHub.File] = ["newer.php": .init("repo\n"), "old.php": .init("repo\n"), "history.php": .init("first\n")]
+        try await sourceFixture(repo) { f, github, id in
+            let first = github.date(github.head("main"))
+            _ = github.commit(on: "main", files: ["history.php": .init("second\n")])
+            f.transport.files = ["newer.php": Data("edited on the server\n".utf8), "old.php": Data("left over\n".utf8),
+                                 "history.php": Data("first\n".utf8)]
+            f.transport.modified = ["newer.php": first.addingTimeInterval(600), "old.php": first.addingTimeInterval(-600),
+                                    "history.php": first.addingTimeInterval(7_200)]
+            let expected = ["newer.php": "conflict", "old.php": "older", "history.php": "older"]
+            func states(_ body: Obj) -> [String: String] {
+                Dictionary((body["files"] as? [Obj] ?? []).map { ($0["serverPath"] as? String ?? "?", $0["uploadState"] as? String ?? "?") },
+                           uniquingKeysWith: { a, _ in a })
+            }
+            let r = try await compare(f, id)
+            XCTAssertEqual(states(r.body), expected, r.text)
+            let token = try await f.o.tokens(scope: CommandCenterTests.scopes + " projects:write").access
+            let agent = try await f.mcp(token, "compare_deploy_target", ["targetID": id])
+            XCTAssertEqual(states(agent.json ?? [:]), expected, agent.text)
+
+            let planned = try await post(f, "/v1/deploy-targets/\(id)/plans", [:])
+            let plan = try XCTUnwrap(planned.body["plan"] as? Obj, planned.text)
+            XCTAssertEqual((plan["blockers"] as? [Obj] ?? []).map { "\($0["serverPath"] as? String ?? "?") \($0["reason"] as? String ?? "?")" },
+                           ["newer.php server_newer"], planned.text)
+        }
+    }
+
     /// Card EABB035C: the diff of one file in the sync view, repo (GitHub) against server, with the line endings of each side.
     func testDiffShowsRepoAndServerTextOfOneFile() async throws {
         let repo: [String: FakeGitHub.File] = ["index.php": .init("a\nb\nc\n"), "neu.txt": .init("neu\n"), "bild.png": .init(data: Data([0x89, 0x50, 0x00, 0x01])),
