@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Tests for the selection of the three test levels (scripts/test_level.py)."""
 from pathlib import Path
+import os
+import re
+import subprocess
 import sys
 import unittest
 
@@ -200,6 +203,29 @@ class Workflows(unittest.TestCase):
         tl.start_full_runs('o/r', lambda *args: started.append(args[2]))
         self.assertEqual(started, ['ci.yml', 'docker-publish.yml'])
         self.assertNotIn("workflow_run.event == 'push'", self.read('e2e.yml'))
+
+
+class BrowserShards(unittest.TestCase):
+    """e2e.yml deals the full browser list out to several runners: together they must run all of it, each entry once."""
+
+    def runs(self, shard=''):
+        env = {**os.environ, 'E2E_LIST': '1', 'E2E_SHARD': shard}
+        return subprocess.run(['sh', str(ROOT / 'scripts/e2e-ci.sh'), 'image'], env=env, capture_output=True, text=True, check=True).stdout.split()
+
+    def test_the_shards_of_the_workflow_cover_the_full_list(self):
+        workflow = (ROOT / '.github/workflows/e2e.yml').read_text(encoding='utf-8')
+        matrix = re.search(r"\|\| '\[([\d,]+)\]'", workflow).group(1).split(',')
+        parts = int(re.search(r"format\('\{0\}/(\d+)', matrix\.shard\)", workflow).group(1))
+        self.assertEqual(matrix, [str(i) for i in range(1, parts + 1)])
+        whole = self.runs()
+        dealt = [run for i in matrix for run in self.runs(f'{i}/{parts}')]
+        self.assertEqual(sorted(dealt), sorted(whole))
+        self.assertIn('passkey-flow:chromium', whole)
+        self.assertIn('mobile-wide-card:webkit', whole)
+
+    def test_a_shard_outside_the_range_is_an_error(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.runs('6/5')
 
 
 if __name__ == '__main__':

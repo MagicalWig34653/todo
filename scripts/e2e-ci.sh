@@ -5,6 +5,8 @@
 # Usage: scripts/e2e-ci.sh <image> [spec:browser,browser ...]      e.g. scripts/e2e-ci.sh ghcr.io/magicalwig34653/todo-backend:sha-5e609bd
 #   E2E_WEB_ROOT=<dir>  serve this PWA build (e.g. web/build) instead of the image's own: PWA changes against a published backend
 #                       without a Swift build.
+#   E2E_SHARD=<i>/<n>   only every n-th run of that list, so n machines together run all of it (e2e.yml).
+#   E2E_LIST=1          print the runs and stop (scripts/test-test-level.py checks that the shards cover the list).
 # Without specs the curated list below runs. Needs Docker, curl and `npx playwright install` for the browsers in web/.
 set -u
 IMAGE="${1:?usage: e2e-ci.sh <image> [spec:browsers ...]}"; shift
@@ -34,9 +36,16 @@ if [ $# -eq 0 ]; then
     case " $MULTI $PHONE $SKIP " in *" $s "*) continue ;; esac
     list="$list $s:chromium"
   done
+  if [ -n "${E2E_SHARD:-}" ]; then
+    part="${E2E_SHARD%/*}"; parts="${E2E_SHARD#*/}"
+    { [ "$part" -ge 1 ] && [ "$part" -le "$parts" ]; } || { echo "bad E2E_SHARD: $E2E_SHARD" >&2; exit 2; }
+    # Dealt out run by run, not spec by spec: the three browsers of one spec may land on three machines.
+    list="$(for e in $list; do for b in $(echo "${e#*:}" | tr ',' ' '); do echo "${e%%:*}:$b"; done; done | awk -v i="$part" -v n="$parts" '(NR - 1) % n == i - 1')"
+  fi
   # shellcheck disable=SC2086  # the list is meant to split into one entry per word
   set -- $list
 fi
+[ -z "${E2E_LIST:-}" ] || { for e in "$@"; do for b in $(echo "${e#*:}" | tr ',' ' '); do echo "${e%%:*}:$b"; done; done; exit 0; }
 NAME="e2e-ci-$$"
 failed=""; advisory=""; ran=0
 SFTP="e2e-ci-sftp-$$"
