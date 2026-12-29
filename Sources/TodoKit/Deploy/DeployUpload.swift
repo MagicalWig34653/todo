@@ -557,7 +557,16 @@ struct DeployUploadService: Sendable {
             for f in listed { if let date = f.modified { modified[f.path] = date } }
             // A chosen selection checks only what it touches; the rest of Todolino's knowledge stays as it is.
             let checked = request.only == nil ? last : last.filter { selected.files[$0.key] != nil || deletes.contains($0.key) }
-            var out = DeployPlanner.upload(wanted: selected.files, last: checked, states: states, modified: modified, since: source?.committedAt)
+            var since: [String: Date] = [:]
+            if let source, let head = source.committedAt {
+                let unknown = selected.files.compactMap { serverPath, file -> (serverPath: String, repoPath: String, modified: Date)? in
+                    guard checked[serverPath] == nil, let date = modified[serverPath], let state = states[serverPath],
+                          state.sha256 != file.entry.sha256, state.normalized != file.entry.sha256 else { return nil }
+                    return (serverPath, file.path, date)
+                }
+                since = await DeployHistory.fileDates(unknown, client: source.client, commit: source.info.commit, head: head)
+            }
+            var out = DeployPlanner.upload(wanted: selected.files, last: checked, states: states, modified: modified, since: since)
             // Card 6D52838B: a locked file whose server content is a version from the history of the commit is known.
             if let source {
                 let locked = DeployHistory.candidates(out.blockers, contents: onServer)
@@ -568,7 +577,7 @@ struct DeployUploadService: Sendable {
                 known.formUnion(pulled.takenIn.keys)
                 if !known.isEmpty {
                     out = DeployPlanner.upload(wanted: selected.files, last: checked, states: states, modified: modified,
-                                               since: source.committedAt, inHistory: known)
+                                               since: since, inHistory: known)
                 }
                 for i in out.blockers.indices { out.blockers[i].pulledSha = pulled.held[out.blockers[i].serverPath] }
                 for i in out.items.indices { out.items[i].takenOverIn = pulled.takenIn[out.items[i].serverPath] }

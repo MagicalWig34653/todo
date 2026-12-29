@@ -1587,6 +1587,8 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 - Entscheidung: Der Vergleich (PWA und MCP) prüft mit Repo-Stand aus GitHub den Inhalt abweichender Dateien wie der Plan und meldet `held: secret_content`. Fällt eine Datei erst beim Plan heraus, nennt die Seite Datei und Grund und bietet „Ohne diese Dateien hochladen“. Zugangsdaten gehen weiter nie hoch.
 - Grund: Die Datei fiel erst beim Plan heraus; die Seite sagte nur „Auswahl geändert“, das Hochladen scheiterte wiederholt.
 - Preis: Der Vergleich lädt abweichende Dateien von GitHub (Grenzen wie beim Plan, Urteil je Blob gemerkt).
+- Entscheidung 2: „älter“ misst am letzten Commit der Datei, nicht am Stand des Branches (ersetzt 2A06456E an diesem Punkt). Sonst nur, wenn der Inhalt in der Geschichte der Datei steht. Höchstens 500 neue Datumsabfragen je Lauf, gemerkt je Commit und Pfad; ohne Antwort bleibt es ein Konflikt.
+- Grund 2: Nach jedem Merge galten neuere Server-Dateien als „alt“ und waren vorgewählt.
 
 ## 22.12.2026: Orange als Akzent, Status als Ampel
 

@@ -78,6 +78,7 @@ export const deDeploy = {
 	'deploy.variant.conflict': 'Konflikt',
 	'deploy.variant.older': 'Ersetzt alten Stand',
 	'deploy.variant.unverified': 'Nicht geprüft',
+	'deploy.variant.serverNewer': 'Auf dem Server nach dem letzten Stand im Repo geändert.',
 	'deploy.variant.held': 'Geschützt',
 	'deploy.variant.secretReason': 'Enthält möglicherweise ein Passwort oder einen Schlüssel.',
 	'deploy.variant.pathReason': 'Dieser Pfad ist von der Synchronisierung ausgeschlossen.',

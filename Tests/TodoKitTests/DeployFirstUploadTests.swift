@@ -14,6 +14,8 @@ final class DeployFirstUploadTests: XCTestCase {
         })
     }
 
+    private func dates(_ files: [String: (path: String, entry: DeployManifestEntry)]) -> [String: Date] { files.mapValues { _ in committed } }
+
     private func states(_ files: [String: String]) -> [String: DeployServerFileState] {
         files.mapValues { DeployServerFileState(sha256: DeployService.sha256(Data($0.utf8)), size: $0.utf8.count) }
     }
@@ -23,7 +25,7 @@ final class DeployFirstUploadTests: XCTestCase {
         let server = states(["alt.php": "alt\n", "gleich.php": "alt\n", "server.php": "auf dem Server\n", "ohne-datum.php": "alt\n"])
         let modified = ["alt.php": committed.addingTimeInterval(-86_400), "gleich.php": committed, "server.php": committed.addingTimeInterval(60)]
 
-        let out = DeployPlanner.upload(wanted: repo, last: [:], states: server, modified: modified, since: committed)
+        let out = DeployPlanner.upload(wanted: repo, last: [:], states: server, modified: modified, since: dates(repo))
         let reasons = Dictionary(uniqueKeysWithValues: out.items.map { ($0.serverPath, $0.reason) })
         XCTAssertEqual(reasons, ["alt.php": "older", "gleich.php": "older", "server.php": "drift", "ohne-datum.php": "drift", "fehlt.php": "new"])
         XCTAssertEqual(Dictionary(uniqueKeysWithValues: out.blockers.map { ($0.serverPath, $0.reason) }),
@@ -39,14 +41,14 @@ final class DeployFirstUploadTests: XCTestCase {
         let repo = wanted(["a.php": "neu\n"])
         let server = states(["a.php": "auf dem Server\n"])
         let last = ["a.php": DeployManifestState(path: "a.php", sha256: DeployService.sha256(Data("von Todolino\n".utf8)))]
-        let out = DeployPlanner.upload(wanted: repo, last: last, states: server, modified: ["a.php": committed.addingTimeInterval(-86_400)], since: committed)
+        let out = DeployPlanner.upload(wanted: repo, last: last, states: server, modified: ["a.php": committed.addingTimeInterval(-86_400)], since: ["a.php": committed])
         XCTAssertEqual(out.blockers.map(\.reason), ["server_changed"])
     }
 
-    /// A plan from a caller's manifest has no commit date: every unknown differing file locks as before.
+    /// A plan from a caller's manifest has no file dates: every unknown differing file locks as before.
     func testWithoutACommitDateEveryUnknownFileLocks() {
         let out = DeployPlanner.upload(wanted: wanted(["a.php": "neu\n"]), last: [:], states: states(["a.php": "alt\n"]),
-                                       modified: ["a.php": committed.addingTimeInterval(-86_400)], since: nil)
+                                       modified: ["a.php": committed.addingTimeInterval(-86_400)])
         XCTAssertEqual(out.blockers.map(\.reason), ["unknown_server_state"])
         XCTAssertNil(out.blockers.first?.serverModified)
     }

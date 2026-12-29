@@ -85,11 +85,12 @@ enum DeployPlanner {
 
     /// An upload plan. `last` = what Todolino knows from its runs at this endpoint. Any file that differs from that knowledge is
     /// a change made on the server and locks the plan. A differing file Todolino never wrote is the old state when the server
-    /// says it is not newer than `since` (the commit date, card 2A06456E); a newer one or one without a date locks.
+    /// says it is not newer than the last commit of that file (`since`, by server path; cards 2A06456E, FCA347CA); a newer one
+    /// or one without a date locks.
     /// `inHistory`: server paths whose content is a version from the git history of the uploaded commit (card 6D52838B); such a
     /// file is a known old state and never locks.
     static func upload(wanted: [String: (path: String, entry: DeployManifestEntry)], last: [String: DeployManifestState],
-                       states: [String: DeployServerFileState], modified: [String: Date] = [:], since: Date? = nil,
+                       states: [String: DeployServerFileState], modified: [String: Date] = [:], since: [String: Date] = [:],
                        inHistory: Set<String> = []) -> DeployPlanOutcome {
         var out = DeployPlanOutcome()
         out.manifest = last
@@ -114,7 +115,7 @@ enum DeployPlanner {
             } else if inHistory.contains(serverPath), known?.sha256 != state.sha256 {
                 reason = "older"
             } else if known == nil {
-                if let since, let changed = modified[serverPath] {
+                if let since = since[serverPath], let changed = modified[serverPath] {
                     if changed <= since { reason = "older" }
                     else {
                         out.blockers.append(DeployBlocker(path: path, serverPath: serverPath, reason: "server_newer",

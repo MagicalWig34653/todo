@@ -553,7 +553,9 @@ test('mixed selection: a failed Holen is said plainly and the upload is still as
 const heldFiles = [
 	...displayFiles.filter((file) => file.path !== 'about.php'),
 	{ path: 'config.php', serverPath: 'config.php', status: 'new', uploadState: 'new', repoSize: 40, held: 'secret_content' },
-	{ path: 'mail.php', serverPath: 'mail.php', status: 'new', uploadState: 'new', repoSize: 40 }
+	{ path: 'mail.php', serverPath: 'mail.php', status: 'new', uploadState: 'new', repoSize: 40 },
+	{ path: 'angebot.php', serverPath: 'angebot.php', status: 'changed', uploadState: 'conflict', repoSize: 40, serverSize: 52,
+		repoModified: '2026-11-19T10:00:00Z', serverModified: '2026-11-24T10:00:00Z' }
 ];
 const planFiles = (...paths: string[]) => ({ ...mixedPlan(), findings: [] as unknown[],
 	files: paths.map((path) => ({ action: 'upload', path, serverPath: path, reason: 'new' })), summary: { upload: paths.length, delete: 0 } });
@@ -569,10 +571,15 @@ test('a held file says why and the rest goes up; a file the plan drops is named 
 	await expect(row('config.php')).toContainText('Geschützt');
 	await expect(row('config.php')).toContainText('Enthält möglicherweise ein Passwort oder einen Schlüssel.');
 	await expect(row('config.php').getByTestId('deploy-action-upload')).toHaveCount(0);
+	await expect(row('angebot.php')).toContainText('Auf dem Server nach dem letzten Stand im Repo geändert.');
 	await view().getByTestId('deploy-transfer').click();
 	const problem = view().getByTestId('deploy-transfer-error');
 	await expect(problem).toContainText('mail.php');
 	await expect(problem).toContainText('Enthält möglicherweise ein Passwort oder einen Schlüssel.');
+	// One state and one way on: the dropped file is shown as held at once, and only the message offers the upload.
+	await expect(row('mail.php')).toContainText('Geschützt');
+	await expect(row('mail.php').getByTestId('deploy-action-upload')).toHaveCount(0);
+	await expect(view().getByTestId('deploy-transfer')).toHaveCount(0);
 	const directory = process.env.E2E_REVIEW_SHOTS;
 	if (directory) {
 		mkdirSync(directory, { recursive: true });
@@ -580,6 +587,7 @@ test('a held file says why and the rest goes up; a file the plan drops is named 
 			await page.setViewportSize({ width, height: 900 });
 			for (const mode of ['light', 'dark'] as const) {
 				await scheme(mode);
+				// Switching the scheme reloads the page, so the plan is asked again.
 				await view().getByTestId('deploy-transfer').click();
 				await expect(problem).toBeVisible();
 				await noOverflow(`held ${mode} ${width}`);
@@ -592,15 +600,100 @@ test('a held file says why and the rest goes up; a file the plan drops is named 
 	}
 	const before = (await sentBodies(page, `${base}/plans`)).length;
 	await mockServer([
-		{ url: `${base}/compare`, json: compared(heldFiles) },
+		{ url: `${base}/compare`, json: compared(heldFiles), delayMs: 1500 },
 		{ url: `${base}/plans`, method: 'POST', record: true, json: { ok: true, plan: planFiles('kontakt.php') } },
 		{ url: `/v1/deploy-plans/${mixedID}/request`, method: 'POST', json: planFiles('kontakt.php') },
 		{ url: `/v1/deploy-plans/${mixedID}/approve`, method: 'POST', json: { ...planFiles('kontakt.php'), state: 'succeeded', written: ['kontakt.php'] } }
 	]);
 	await problem.getByTestId('deploy-leave-out').click();
 	await expect(view().getByTestId('deploy-result')).toBeVisible();
+	await expect(view().getByTestId('deploy-transfer')).toContainText('vergleiche');
 	const sent = (await sentBodies(page, `${base}/plans`)).slice(before);
 	expect(sent.map((request) => (request as { only: string[] }).only)).toEqual([['kontakt.php']]);
+});
+
+test('every message about held, newer and compared files goes away again, also after an error (card FCA347CA)', async () => {
+	const base = `/v1/deploy-targets/${targetID}`;
+	const directory = process.env.E2E_REVIEW_SHOTS;
+	const picture = async (name: string) => {
+		if (!directory) return;
+		mkdirSync(directory, { recursive: true });
+		await page.screenshot({ path: join(directory, `fca347ca-gate-${name}.png`), fullPage: true, animations: 'disabled' });
+	};
+	const without = heldFiles.filter((file) => file.path !== 'angebot.php');
+	const short = { ...planFiles('kontakt.php'), findings: [{ path: 'mail.php', serverPath: 'mail.php', reason: 'secret_content' }] };
+	const newer = view().getByTestId('deploy-server-newer');
+	const problem = view().getByTestId('deploy-transfer-error');
+	const button = view().getByTestId('deploy-transfer');
+	const again = () => view().getByRole('button', { name: 'Neu vergleichen' }).click();
+
+	// The reason on a newer server file: not there, there, gone once the comparison has no conflict.
+	await mockServer([{ url: `${base}/compare`, json: compared(without) }]);
+	await page.goto(`/project/${project.id}/deploy`);
+	await expect(row('kontakt.php')).toBeVisible();
+	await expect(newer).toHaveCount(0);
+	await picture('newer-before');
+	await mockServer([{ url: `${base}/compare`, json: compared(heldFiles) }]);
+	await again();
+	await expect(newer).toBeVisible();
+	await picture('newer-during');
+	await mockServer([{ url: `${base}/compare`, json: compared(without) }]);
+	await again();
+	await expect(row('angebot.php')).toHaveCount(0);
+	await expect(newer).toHaveCount(0);
+	await picture('newer-after');
+
+	// The message about dropped files: gone after comparing again ("nothing new"), and replaced by a failed second try.
+	await mockServer([
+		{ url: `${base}/compare`, json: compared(heldFiles) },
+		{ url: `${base}/plans`, method: 'POST', json: { ok: true, plan: short } }
+	]);
+	await again();
+	await expect(row('angebot.php')).toBeVisible();
+	await expect(problem).toHaveCount(0);
+	await picture('dropped-before');
+	await button.click();
+	await expect(problem).toContainText('mail.php');
+	await picture('dropped-during');
+	await again();
+	await expect(problem).toHaveCount(0);
+	await expect(button).toBeEnabled();
+	await picture('dropped-after');
+	await button.click();
+	await expect(problem).toContainText('mail.php');
+	await mockServer([
+		{ url: `${base}/compare`, json: compared(heldFiles) },
+		{ url: `${base}/plans`, method: 'POST', abort: true }
+	]);
+	await view().getByTestId('deploy-leave-out').click();
+	await expect(problem).not.toContainText('mail.php');
+	await expect(view().getByTestId('deploy-leave-out')).toHaveCount(0);
+	await expect(button).toBeEnabled();
+
+	// The button label while comparing again after an upload: there only during the comparison, also if it fails.
+	for (const failing of [false, true]) {
+		await mockServer([
+			{ url: `${base}/compare`, json: compared(heldFiles) },
+			{ url: `${base}/plans`, method: 'POST', json: { ok: true, plan: planFiles('kontakt.php', 'mail.php') } },
+			{ url: `/v1/deploy-plans/${mixedID}/request`, method: 'POST', json: planFiles('kontakt.php', 'mail.php') },
+			{ url: `/v1/deploy-plans/${mixedID}/approve`, method: 'POST', json: { ...planFiles('kontakt.php', 'mail.php'), state: 'succeeded', written: ['kontakt.php', 'mail.php'] } }
+		]);
+		await again();
+		await expect(button).toContainText('synchronisieren');
+		await expect(button).not.toContainText('vergleiche');
+		if (!failing) await picture('comparing-before');
+		await mockServer([
+			{ url: `${base}/compare`, json: compared(heldFiles), delayMs: 2500, ...(failing ? { abort: true } : {}) },
+			{ url: `${base}/plans`, method: 'POST', json: { ok: true, plan: planFiles('kontakt.php', 'mail.php') } },
+			{ url: `/v1/deploy-plans/${mixedID}/request`, method: 'POST', json: planFiles('kontakt.php', 'mail.php') },
+			{ url: `/v1/deploy-plans/${mixedID}/approve`, method: 'POST', json: { ...planFiles('kontakt.php', 'mail.php'), state: 'succeeded', written: ['kontakt.php', 'mail.php'] } }
+		]);
+		await button.click();
+		await expect(button).toContainText('vergleiche');
+		if (!failing) await picture('comparing-during');
+		await expect(button).not.toContainText('vergleiche', { timeout: 15_000 });
+		if (!failing) await picture('comparing-after');
+	}
 });
 
 test('chosen sections are fetched before the upload is asked (Blöcke holen)', async () => {

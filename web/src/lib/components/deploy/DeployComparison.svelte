@@ -526,12 +526,11 @@
 
 	const heldReasonKey = (reason: string): MessageKey => (reason === 'blocked_path' ? 'deploy.variant.pathReason' : 'deploy.variant.secretReason');
 
-	/** Marks the files the plan dropped as held, so they are not chosen any more, and uploads the rest. */
-	function leaveOut() {
-		const reasons = new Map(dropped?.files.map((file) => [file.serverPath, file.reason]));
+	/** Marks the files the plan dropped as held: the list shows them so and they are not chosen any more. */
+	function holdBack(dropped: DeployPlan['findings']) {
+		const reasons = new Map(dropped.map((file) => [file.serverPath, file.reason]));
 		if (!comparison?.files) return;
 		comparison.files = comparison.files.map((file) => (reasons.has(key(file)) ? { ...file, held: reasons.get(key(file)) } : file));
-		void transfer();
 	}
 
 	async function transfer() {
@@ -573,6 +572,7 @@
 			if (named.length && named.length === left.length) {
 				transferError = uploadFailed(t('deploy.variant.dropped'));
 				dropped = { message: transferError, files: named };
+				holdBack(named);
 				return;
 			}
 			if (plan.files.length !== selected.size || plan.files.some((file) => selected.get(file.serverPath) !== file.action)) {
@@ -930,9 +930,9 @@
 							<li class="[overflow-wrap:anywhere]"><span class="font-medium">{file.serverPath}</span>: {t(heldReasonKey(file.reason))}</li>
 						{/each}
 					</ul>
-					{#if count > dropped.files.length}
-						<Button class="mt-3 h-auto min-h-10 max-w-full whitespace-normal max-sm:w-full" variant="outline" disabled={busy || loading}
-							data-testid="deploy-leave-out" onclick={leaveOut}>{t('deploy.variant.leaveOut')}</Button>
+					{#if count}
+						<Button class={['mt-3 h-auto min-h-10 max-w-full whitespace-normal max-sm:w-full', prodWrite && warningButton]} variant={prodWrite ? 'destructive' : 'default'} disabled={busy || loading}
+							data-testid="deploy-leave-out" onclick={() => void transfer()}>{t('deploy.variant.leaveOut')}</Button>
 					{/if}
 				{/if}
 			</div>
@@ -984,10 +984,11 @@
 					{#if skippedCount}<span>{t('deploy.variant.skippedCount', { n: skippedCount })}</span>{/if}
 					{#if selectedOutsideView}<span class="font-medium">{t('deploy.variant.outsideSelection', { n: selectedOutsideView })}</span>{/if}
 				</div>
-				{#if canDeploy || fetches.length}
+				<!-- While the message about dropped files asks, its button is the one way on. -->
+				{#if (canDeploy || fetches.length) && !(count && dropped && dropped.message === transferError)}
 					<Button bind:ref={mainButton} variant={prodWrite ? 'destructive' : 'default'} disabled={!count || busy || loading || !!compareError || !!missingPath || verificationStale}
 						class={['max-sm:w-full h-auto min-h-10 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]', prodWrite && warningButton]} data-testid="deploy-transfer" onclick={() => void transfer()}>
-						{#if fetchOnly}<ArrowLeft aria-hidden="true" class="hidden min-[360px]:inline-block" />{:else}<ArrowRight aria-hidden="true" class="hidden min-[360px]:inline-block" />{/if}{transferring ? t(fetchOnly ? 'deploy.branch.running' : 'deploy.variant.busy') : transferLabel}
+						{#if fetchOnly}<ArrowLeft aria-hidden="true" class="hidden min-[360px]:inline-block" />{:else}<ArrowRight aria-hidden="true" class="hidden min-[360px]:inline-block" />{/if}{transferring && loading && run ? t('deploy.sync.comparing') : transferring ? t(fetchOnly ? 'deploy.branch.running' : 'deploy.variant.busy') : transferLabel}
 					</Button>
 				{/if}
 			</Card>
@@ -1053,6 +1054,9 @@
 							{:else}
 								<span class="block text-sm font-medium [overflow-wrap:anywhere]">{row.node.name}</span>
 								<p class="text-muted-foreground text-xs">{t(heldReasonKey(file.held))}</p>
+							{/if}
+							{#if state === 'conflict' && file.repoModified && file.serverModified && new Date(file.serverModified) > new Date(file.repoModified)}
+								<p class="text-muted-foreground text-xs" data-testid="deploy-server-newer">{t('deploy.variant.serverNewer')}</p>
 							{/if}
 							{#if file.path && file.serverPath && file.path !== file.serverPath}<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">{t('deploy.variant.folder.repoPath', { path: file.path })}</p>{/if}
 							{#if needed?.length}<p class={['mt-1 text-xs [overflow-wrap:anywhere]', missingByFile.has(key(file)) ? 'text-destructive' : 'text-muted-foreground']}>{t('deploy.variant.requiresPaths', { paths: needed.join(', ') })}</p>{/if}
