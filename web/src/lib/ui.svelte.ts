@@ -1,10 +1,13 @@
-import { KEYS, readJSON, writeJSON } from './localPrefs.js';
+import { KEYS, readJSON, removeKey, writeJSON } from './localPrefs.js';
+import { readSidebarWidth } from './sidebarWidth.js';
 
-/** Cross-component UI state: quick-add dialog, sidebar collapse, data change tick. */
+/** Cross-component UI state: quick-add dialog, sidebar collapse and width, data change tick. */
 class Ui {
 	quickAdd = $state(false);
 	/** Desktop sidebar collapsed (device-local, `todo.sidebarCollapsed`). */
 	sidebarCollapsed = $state(readJSON<boolean>(KEYS.sidebar, false));
+	/** Chosen width of the side panel in px (device-local, `todo.sidebarWidth`); null is the standard width. */
+	sidebarWidth = $state(readSidebarWidth());
 	/** ⌘K asks the search field of the side panel to take the focus; the field clears it. */
 	searchFocus = $state(false);
 	/** Bumped when something outside the open page created or changed tasks (quick add), so the page reloads. */
@@ -29,6 +32,12 @@ class Ui {
 	toggleSidebar() {
 		this.sidebarCollapsed = !this.sidebarCollapsed;
 		writeJSON(KEYS.sidebar, this.sidebarCollapsed);
+	}
+
+	/** Stores the current side panel width; while dragging only `sidebarWidth` changes. */
+	saveSidebarWidth() {
+		if (this.sidebarWidth === null) removeKey(KEYS.sidebarWidth);
+		else writeJSON(KEYS.sidebarWidth, this.sidebarWidth);
 	}
 }
 export const ui = new Ui();

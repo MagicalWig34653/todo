@@ -1479,6 +1479,17 @@ Vorgabe Lino: Entwürfe „Ja bau das so.“ Ersetzt aus dem Eintrag vom 22.12. 
 - 28.12.: Die gemeinsame Plätze-Abfrage wird verworfen, sobald niemand sie mehr liest. Grund: Eine hängende Abfrage blieb sonst für immer stehen, auch über einen Kontowechsel.
 - 28.12.: Die Tests `rail-gauge` und `sidebar-search` laufen in der vollen CI gegen das gebaute Backend (Job „Backend E2E“). Grund: Sie brauchen das neue Feld `rail.gauge`.
 
+## 29.12.2026: Breite der Seitenleiste veränderbar (Karte 857461E8, f-99202a2c)
+
+Vorgabe Lino (Kartentitel 28.12.): In der PWA lässt sich die Breite der Seitenleiste verändern. Die schwebende Form bleibt. Eigene Entscheidungen beim Bau:
+
+- **Nur die Tafel mit den Projekten wird breiter oder schmaler**, die Geräteleiste bleibt. Grund: ihre Tasten haben feste Maße.
+- **200 bis 420 px; Standard unverändert** (216 px, ab 1280 px Fensterbreite 236 px). Die Seite daneben behält mindestens 420 px, auch neben dem offenen Assistenten; am Tablet quer und hoch endet das Ziehen darum früher (834 px: 334 px).
+- **Gerätelokal** (`todo.sidebarWidth`), wie „eingeklappt“; nicht in den Kontoeinstellungen und nicht über MCP. Grund: die passende Breite hängt am Bildschirm. Ein schmales Fenster kürzt nur die Anzeige, die gewählte Breite bleibt gespeichert.
+- **Bedienung:** Rand ziehen (Maus, Finger, Stift), Pfeiltasten in 16-px-Schritten, Pos1/Ende an die Grenzen, Doppelklick oder Eingabetaste setzt auf Standard. Neuer Baustein `ui/resize-handle`.
+- **Seitenkopf:** die Aktionen dürfen umbrechen (`max-w-full`), sonst ragten die Tasten der Zeitleiste neben der breiten Leiste aus der Seite.
+- **Bestand:** ersetzt am 24.12. („Seitenleiste am Tablet: … Breite bleibt“) nur die Unveränderlichkeit; der Standard bleibt.
+
 ## Regelwerk in Todolino: Konzeptentscheidungen (05.12.2026, Karte 3C7CD471)
 
 Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheidet Lino.

@@ -29,6 +29,8 @@
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import AssistantPanel from './assistant/AssistantPanel.svelte';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
+	import { innerWidth } from 'svelte/reactivity/window';
+	import { sidebarFit } from '#lib/sidebarWidth.js';
 	import PhoneDock from './PhoneDock.svelte';
 	import PhoneEntryHost from './PhoneEntryHost.svelte';
 
@@ -222,6 +224,8 @@
 		routeArea = area;
 		syncUrl(true);
 	}
+	const side = $derived(sidebarFit(ui.sidebarWidth, innerWidth.current ?? 1280, sideAssistant.open));
+
 	function share(p: Project) {
 		shareProject = p;
 		shareOpen = true;
@@ -251,11 +255,11 @@
 
 <svelte:window {onkeydown} />
 
-<div class="min-h-dvh">
-	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} onsearch={openSearch} />{/if}
+<div class="min-h-dvh" style:--side-panel-width={ui.wide && ui.sidebarWidth !== null ? `${side.value}px` : undefined}>
+	{#if ui.wide}<Sidebar {side} {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} onsearch={openSearch} />{/if}
 
 	<div>
-	<div class={['page-column flex min-h-dvh min-w-0 flex-col menu:pr-2', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-72 xl:pl-[22.5rem]', sideAssistant.open ? 'lg:pr-[388px] xl:pr-[396px]' : 'xl:pr-4']}>
+	<div class={['page-column flex min-h-dvh min-w-0 flex-col menu:pr-2', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-[calc(var(--side-panel-width,13.5rem)+4.5rem)] xl:pl-[calc(var(--side-panel-width,14.75rem)+7.75rem)]', sideAssistant.open ? 'lg:pr-[388px] xl:pr-[396px]' : 'xl:pr-4']}>
 		<div data-testid="page-body" class="page-body flex min-h-0 min-w-0 flex-1 flex-col">
 		<main class={['w-full min-w-0 flex-1 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))]', view === 'project' ? 'flex min-h-0 flex-col px-3.5 pt-3.5 menu:px-5 menu:pt-[18px] menu:pb-[18px]' : view === 'machines' ? 'px-4 pt-3.5 menu:px-5 menu:pt-4 menu:pb-12' : taskLists ? 'px-4 pt-6 menu:px-5 menu:pt-[18px] menu:pb-12' : 'px-4 pt-6 menu:px-8 menu:pt-8 menu:pb-12']}>
 			{#if view === 'project'}
