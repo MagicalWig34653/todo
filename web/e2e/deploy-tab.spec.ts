@@ -576,6 +576,10 @@ test('a held file says why and the rest goes up; a file the plan drops is named 
 	const problem = view().getByTestId('deploy-transfer-error');
 	await expect(problem).toContainText('mail.php');
 	await expect(problem).toContainText('Enthält möglicherweise ein Passwort oder einen Schlüssel.');
+	// One state and one way on: the dropped file is shown as held at once, and only the message offers the upload.
+	await expect(row('mail.php')).toContainText('Geschützt');
+	await expect(row('mail.php').getByTestId('deploy-action-upload')).toHaveCount(0);
+	await expect(view().getByTestId('deploy-transfer')).toHaveCount(0);
 	const directory = process.env.E2E_REVIEW_SHOTS;
 	if (directory) {
 		mkdirSync(directory, { recursive: true });
@@ -583,7 +587,6 @@ test('a held file says why and the rest goes up; a file the plan drops is named 
 			await page.setViewportSize({ width, height: 900 });
 			for (const mode of ['light', 'dark'] as const) {
 				await scheme(mode);
-				await view().getByTestId('deploy-transfer').click();
 				await expect(problem).toBeVisible();
 				await noOverflow(`held ${mode} ${width}`);
 				await page.screenshot({ path: join(directory, `fca347ca-held-${width}-${mode}.png`), fullPage: true, animations: 'disabled' });
@@ -591,17 +594,17 @@ test('a held file says why and the rest goes up; a file the plan drops is named 
 		}
 		await page.setViewportSize({ width: 1280, height: 900 });
 		await scheme('light');
-		await view().getByTestId('deploy-transfer').click();
 	}
 	const before = (await sentBodies(page, `${base}/plans`)).length;
 	await mockServer([
-		{ url: `${base}/compare`, json: compared(heldFiles) },
+		{ url: `${base}/compare`, json: compared(heldFiles), delayMs: 1500 },
 		{ url: `${base}/plans`, method: 'POST', record: true, json: { ok: true, plan: planFiles('kontakt.php') } },
 		{ url: `/v1/deploy-plans/${mixedID}/request`, method: 'POST', json: planFiles('kontakt.php') },
 		{ url: `/v1/deploy-plans/${mixedID}/approve`, method: 'POST', json: { ...planFiles('kontakt.php'), state: 'succeeded', written: ['kontakt.php'] } }
 	]);
 	await problem.getByTestId('deploy-leave-out').click();
 	await expect(view().getByTestId('deploy-result')).toBeVisible();
+	await expect(view().getByTestId('deploy-transfer')).toContainText('vergleiche');
 	const sent = (await sentBodies(page, `${base}/plans`)).slice(before);
 	expect(sent.map((request) => (request as { only: string[] }).only)).toEqual([['kontakt.php']]);
 });
