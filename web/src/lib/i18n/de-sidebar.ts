@@ -1,4 +1,4 @@
-/** Device rail gauge (card A7041CE6) and the search field of the sidebar (card 17D0D217). */
+/** Device rail gauge (card A7041CE6), the search field of the sidebar (card 17D0D217) and its width (card 857461E8). */
 export const deSidebar = {
 	'gauge.question': 'Was soll hier stehen?',
 	'gauge.day': 'Heute erledigt',
@@ -39,5 +39,8 @@ export const deSidebar = {
 	'sideSearch.empty': 'Keine Treffer für „{word}“. Versuche ein kürzeres Wort.',
 	'sideSearch.shortId': 'Kurz-IDs findet die erweiterte Suche.',
 	'sideSearch.failed': 'Die Suche ist gerade nicht möglich. Prüfe die Verbindung und tippe weiter.',
-	'sideSearch.more': 'Es gibt mehr Treffer. Alle zeigt die erweiterte Suche.'
+	'sideSearch.more': 'Es gibt mehr Treffer. Alle zeigt die erweiterte Suche.',
+	'sidebar.width': 'Breite der Seitenleiste',
+	'sidebar.widthValue': '{count} Pixel',
+	'sidebar.widthHint': 'Breite ändern: am Rand ziehen oder Pfeiltasten. Doppelklick oder Eingabetaste stellt den Standard wieder her.'
 } as const;

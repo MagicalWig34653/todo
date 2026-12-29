@@ -34,6 +34,7 @@
 	import { RouteMark } from '#lib/components/ui/route-mark/index.js';
 	import { FlowMap } from '#lib/components/ui/flow-map/index.js';
 	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
+	import { ResizeHandle } from '#lib/components/ui/resize-handle/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { actionSlots, type FileAction } from '#lib/deploy.js';
 	import { t } from '#lib/i18n/index.js';
@@ -98,6 +99,7 @@
 		waiting = true;
 		setTimeout(() => (waiting = false), 1600);
 	}
+	let columnWidth = $state(220);
 </script>
 
 {#snippet decks()}
@@ -759,5 +761,13 @@
 			links={[{ from: 'garden', to: 'laptop', waiting: false }]}
 			selected={null} onselect={() => {}} sourceLabel="Projekte" targetLabel="Rechner" legend={{ running: 'läuft', waiting: 'wartet auf Platz' }} />
 	{/snippet}
+	{#snippet resizing()}
+		<div class="surface-well relative rounded-xl p-3 text-sm" style:width={`${columnWidth}px`} data-testid="resize-column">
+			Breite {columnWidth} px
+			<ResizeHandle value={columnWidth} min={160} max={320} label="Breite der Spalte" onresize={(v) => (columnWidth = v)} onreset={() => (columnWidth = 220)} />
+		</div>
+	{/snippet}
+	{@render block('resize-handle', 'Breite ziehen', 'Am rechten Rand einer Spalte: ziehen, Pfeiltasten, Pos1 und Ende; Doppelklick oder Eingabetaste stellt den Standard her.', '<ResizeHandle value={width} min={200} max={420} label="Breite" onresize={set} onreset={reset} />', resizing)}
+
 	{@render block('flow-map', 'Flussbild', 'Zahlen oben, darunter gepunktete Linien von links nach rechts; Antippen eines Knotens wählt ihn.', '<FlowMap … />', flow)}
 </main>

@@ -22,5 +22,5 @@
 		{#if description}<Explainer class="mt-1" text={description} />{/if}
 		{@render below?.()}
 	</div>
-	{#if actions}<div class="flex shrink-0 flex-wrap items-center gap-3 sm:ml-auto">{@render actions()}</div>{/if}
+	{#if actions}<div class="flex max-w-full shrink-0 flex-wrap items-center gap-3 sm:ml-auto">{@render actions()}</div>{/if}
 </header>

@@ -13,7 +13,7 @@ const shift = (page: Page, testid: string) =>
 
 test('the catalog shows every building block', async ({ page }) => {
 	await open(page);
-	for (const id of ['lock-note', 'button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'radio', 'stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'dot-glyph'])
+	for (const id of ['lock-note', 'button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'radio', 'stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'dot-glyph', 'resize-handle'])
 		await expect(page.getByTestId(`block-${id}`)).toBeVisible();
 });
 
@@ -308,8 +308,9 @@ for (const mode of ['light', 'cream', 'dark'] as const) {
 			await open(page);
 			const canvas = page.getByTestId('display-normal').locator('canvas');
 			await expect(canvas).toHaveAttribute('data-moving', 'false', { timeout: 10_000 });
-			// The committed pictures predate the card pile (card 8D7100AF): it is left out here and seen in decision-stack.spec.ts.
-			await page.addStyleTag({ content: '[data-testid="block-swipe-deck"] { display: none !important; }' });
+			// The committed pictures predate the card pile (card 8D7100AF) and the resize handle (card 857461E8): both are left out
+			// here and seen in decision-stack.spec.ts and sidebar-width.spec.ts.
+			await page.addStyleTag({ content: '[data-testid="block-swipe-deck"], [data-testid="block-resize-handle"] { display: none !important; }' });
 			if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/catalog-${device}-${mode}.png`, fullPage: true });
 			await expect(page).toHaveScreenshot(`catalog-${device}-${mode}.png`, { fullPage: true, maxDiffPixelRatio: 0.02 });
 		});

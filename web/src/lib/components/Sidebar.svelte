@@ -25,6 +25,8 @@
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
+	import { ResizeHandle } from '#lib/components/ui/resize-handle/index.js';
+	import type { sidebarFit } from '#lib/sidebarWidth.js';
 
 	type Icon = Component<{ class?: string; 'aria-hidden'?: 'true' | boolean }>;
 
@@ -44,8 +46,10 @@
 		onteam: (teamID: string) => void;
 		/** The filter key of the search field: the search page, with the typed word. */
 		onsearch: (q: string) => void;
+		/** Width of the side panel in this window and its limits (`sidebarFit`). */
+		side: ReturnType<typeof sidebarFit>;
 	}
-	let { view, selectedID, onview, onproject, onshare, onsettings, onteam, onsearch }: Props = $props();
+	let { view, selectedID, onview, onproject, onshare, onsettings, onteam, onsearch, side }: Props = $props();
 
 	let bellOpen = $state(false);
 	const current = $derived(areaOf(view));
@@ -117,7 +121,8 @@
 
 	{#if !ui.sidebarCollapsed}
 	<!-- Below xl rail and panel together take what the old sidebar took (288 px); from xl the measures of the draft. -->
-	<div class="device flex w-[13.5rem] min-w-0 flex-col px-3 pt-3.5 pb-3 max-xl:px-1.5 xl:w-[14.75rem]" data-testid="side-panel">
+	<!-- A chosen width arrives as --side-panel-width from the shell, which moves the page by the same amount. -->
+	<div class="device relative flex w-[var(--side-panel-width,13.5rem)] min-w-0 flex-col px-3 pt-3.5 pb-3 max-xl:px-1.5 xl:w-[var(--side-panel-width,14.75rem)]" data-testid="side-panel">
 	<!-- Who is signed in: the key opens the notifications. The panel key shows on hover. -->
 	<div class="group/head relative flex items-center gap-[11px] px-1.5 pt-[3px] pb-[17px]">
 		<Popover
@@ -189,6 +194,20 @@
 
 		<ProjectSections selectedID={view === 'project' ? selectedID : null} {onproject} {onshare} onteams={onteam} emptyHint={view !== 'projects'} teams={false} />
 	</div>
+	<ResizeHandle
+		value={side.value}
+		min={side.min}
+		max={side.max}
+		label={t('sidebar.width')}
+		hint={t('sidebar.widthHint')}
+		valueText={t('sidebar.widthValue', { count: side.value })}
+		onresize={(v) => (ui.sidebarWidth = v)}
+		oncommit={() => ui.saveSidebarWidth()}
+		onreset={() => {
+			ui.sidebarWidth = null;
+			ui.saveSidebarWidth();
+		}}
+	/>
 	</div>
 	{/if}
 </nav>

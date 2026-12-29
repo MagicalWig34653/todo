@@ -150,7 +150,8 @@ der Sprechtaste und der Abspieltaste gesprochener Antworten. Bildlauf über alle
 
 ## Seite und Rahmen
 
-- **Gehäuse:** Rand, Seitenleiste und Seiteninhalt sind drei erhabene Körper nebeneinander (`page-body`, ab 768 px). Am
+- **Gehäuse:** Rand, Seitenleiste und Seiteninhalt sind drei erhabene Körper nebeneinander (`page-body`, ab 768 px). Die
+  Seitenleiste lässt sich an ihrem rechten Rand breiter und schmaler ziehen (`ui/resize-handle`). Am
   Handy ist der ganze Bildschirm das Gehäuse; oben steht keine Leiste, die Seite beginnt mit ihrem Titel.
 - **Kopf einer Projektseite:** eine Zeile. Name mit „⋯“ daneben, rechts der Umschalter (Board, Liste, Überblick im
   Projektmanagement, Chat, Deploy mit Ziel; am Handy Board, Liste, Chat). Was nicht passt oder nicht im Umschalter steht,
