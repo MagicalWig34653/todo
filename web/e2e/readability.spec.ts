@@ -116,10 +116,13 @@ test('phone: the plus button sits in the bottom bar and covers no content', asyn
 			await page.goto(path);
 			const fab = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('fab');
 			await expect(fab).toBeVisible();
-			// At the end of the page the content ends above the bar.
-			await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+			// At the end of the page the content ends above the bar. Content can still arrive, so every look scrolls to the end again.
 			await expect
-				.poll(() => page.evaluate(() => document.querySelector('main')!.getBoundingClientRect().bottom - document.querySelector('[data-testid="phone-dock"]')!.getBoundingClientRect().top - parseFloat(getComputedStyle(document.querySelector('main')!).paddingBottom)))
+				.poll(() => page.evaluate(() => {
+					window.scrollTo(0, document.documentElement.scrollHeight);
+					const main = document.querySelector('main')!;
+					return main.getBoundingClientRect().bottom - document.querySelector('[data-testid="phone-dock"]')!.getBoundingClientRect().top - parseFloat(getComputedStyle(main).paddingBottom);
+				}))
 				.toBeLessThanOrEqual(1);
 			await page.evaluate(() => window.scrollTo(0, 0));
 		}
