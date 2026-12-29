@@ -81,7 +81,11 @@ test('the switch turns "Für dich" into the list, which takes the same decisions
 	await entry(phone, REVIEW).getByRole('button', { name: 'Freigeben', exact: true }).click();
 	await expect.poll(() => taskStatus(open.taskID)).toBe('done');
 	await toggle(phone).click();
-	await expect(phone.getByText('Alles ruhig')).toBeVisible();
+	await expect(toggle(phone)).toBeChecked();
+	// Everything is decided; what happened stays below as news.
+	await expect(phone.getByTestId('posts')).toBeVisible();
+	await expect(phone.getByTestId('needs-card')).toHaveCount(0);
+	await expect(phone.getByTestId('decision-card')).toHaveCount(0);
 	await expect.poll(stored).toBe(true);
 	await other.close();
 

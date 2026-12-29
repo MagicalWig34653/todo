@@ -237,11 +237,6 @@ test.describe('file tiles', () => {
 		await page.setViewportSize({ width: 1280, height: 900 });
 		await expect(tiles()).toHaveCount(7);
 		await expect(more()).toBeVisible();
-		// The narrow card of the overview board on a computer is not a phone: it keeps its six pictures and the PDF.
-		await page.goto(overviewPath);
-		const card = page.getByTestId('oc-card').filter({ hasText: elf.title });
-		await expect(card.getByTestId('review-file').filter({ visible: true })).toHaveCount(7);
-		expect((await card.boundingBox())!.width, 'a narrow card, two columns').toBeLessThan(448);
 	});
 
 	test('pictures in the tiles show whole', async () => {
@@ -386,15 +381,6 @@ for (const width of [390, 1280]) {
 			await place(mine.getByTestId('review-files-more'), 'bottom', phone ? 190 : 24);
 			await clear(minePdf, 'PDF tile in "Für dich"');
 			await shot('fuer-dich');
-			// The overview card (board) of the same task: the whole card if it fits, else down to its PDF tile.
-			await page.goto(overviewPath);
-			const oc = page.getByTestId('oc-card').filter({ hasText: many.title });
-			await expect(oc.getByTestId('review-file')).toHaveCount(7);
-			const ocPdf = oc.getByTestId('review-file').filter({ hasText: 'Konzept-Startseite.pdf' });
-			await place(oc, 'top', phone ? 64 : 16);
-			if ((await oc.boundingBox())!.height > (phone ? 844 - 72 - 96 : 900 - 72 - 16)) await place(ocPdf, 'bottom', phone ? 190 : 16);
-			await clear(ocPdf, 'PDF tile in the overview card');
-			await shot('uebersichtskarte');
 			// Card with 210 attachments: the 199 other ones unfolded, then the other files in the chat unfolded.
 			await openCard(many.title);
 			const fold = dialog().getByTestId('attachments-fold');

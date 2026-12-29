@@ -78,6 +78,8 @@ test('failed: says so and loads again on request', async ({ browser }) => {
 		await expect(page.getByText('Alles ruhig')).toHaveCount(0);
 		await intoView(page, 'stack-failed');
 	});
+	// Anna has seen the page before; without the kept view a failed load has nothing to show.
+	await forgetPages(anna);
 	await anna.route(STACK, (route) => route.fulfill({ status: 500, json: { error: true, reason: 'boom' } }));
 	await anna.goto('/for-you');
 	await expect(anna.getByTestId('stack-failed')).toBeVisible();
