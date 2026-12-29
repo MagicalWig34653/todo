@@ -4,7 +4,7 @@ import { waitingOf } from './waitingDeploys.js';
 /** Fixed lane order of ADR 0014; the server always returns the lanes in this order. */
 export const LANE_ORDER: LaneKey[] = ['running', 'question', 'review', 'ready', 'blocked', 'done'];
 
-export type OverviewSection = 'board' | 'decide' | 'updates';
+export type OverviewSection = 'board' | 'questions' | 'reviews' | 'updates';
 
 /** Display percent, clamped to 0..100 and rounded; unknown input counts as 0. */
 export function percentOf(p: Pick<Progress, 'percent'> | null | undefined): number {

@@ -14,9 +14,9 @@ describe('bundled deletion requests', () => {
 		const b = { ...bundle('delete_attachment', 5), items: ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, name: id })) } as DeletionBundle;
 		const three = ['a', 'b', 'c'].map((id) => ({ id, state: 'executed', code: 'deleted' }));
 		expect(bundleTitle(decidedBundle(b, three))).toBe('3 Anhänge an „Startseite“ löschen');
-		expect(leftOpenText(b, three)).toBe('2 weitere sind noch offen und folgen im Stapel.');
+		expect(leftOpenText(b, three)).toBe('2 weitere sind noch offen.');
 		expect(bundleTitle(decidedBundle(b, three.slice(0, 1)))).toBe('1 Anhang an „Startseite“ löschen');
-		expect(leftOpenText(b, [...three, ...three.slice(0, 1)])).toBe('1 weiterer ist noch offen und folgt im Stapel.');
+		expect(leftOpenText(b, [...three, ...three.slice(0, 1)])).toBe('1 weiterer ist noch offen.');
 		expect(leftOpenText({ ...b, count: 3 }, three)).toBeNull();
 	});
 	it('labels the buttons with what a tap decides', () => {

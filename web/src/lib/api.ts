@@ -5,6 +5,7 @@ import type { ChannelMessagePage } from './brainChannel.js';
 import type { PhoneConversation, PhoneFocus, PhoneSettings } from './phoneCall.js';
 import type { ActionRequest, ForYouPage } from './forYou.js';
 import type { Decision, DecisionResult } from './deletionBundles.js';
+import type { BatchResponse } from './reviewBulk.js';
 import type { ReviewVariant } from './reviewVariants.js';
 import type { BrainAuditItem, BrainMandate } from './brainMandate.js';
 import type { PipelineStepName, PlanDecisionInput, RetryInput, TaskPipeline } from './pipeline.js';
@@ -701,6 +702,8 @@ export interface Preferences {
 	dashboard?: { widgets: { id: string; visible: boolean; size: string }[] } | null;
 	/** What the device rail shows; left out by writers that do not change it. */
 	rail?: { gauge: 'day' | 'agents' | 'load' };
+	/** How "Für dich" shows what waits; left out by writers that do not change it. */
+	forYou?: { decisionStack: boolean };
 	appearance: {
 		colorScheme: 'system' | 'light' | 'cream' | 'dark';
 		accent: string;
@@ -1846,7 +1849,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<unknown>(shared ? 'PUT' : 'DELETE', `/admin/assistant-access/runners/${deviceID}`, shared ? {} : undefined),
 		decideAssistantRequest: (id: string, approve: boolean) => request<unknown>('POST', `/admin/assistant-access/requests/${id}/decide`, { approve }),
 		/** Card 8D7100AF (contracts/decision-stack.yaml): everything that waits for a decision, newest first. */
-		decisionStack: (projectID?: string) => request<DecisionStackPage>('GET', `/decision-stack${query({ projectID })}`),
+		decisionStack: () => request<DecisionStackPage>('GET', '/decision-stack'),
 		forYou: (params: { cursor?: string | null; limit?: number; projectID?: string; mode?: string } = {}) =>
 			request<ForYouPage>('GET', `/feed${query({ ...params, bundled: 'true' })}`),
 		actionRequest: (id: string) => request<ActionRequest>('GET', `/action-requests/${id}`),
@@ -2152,6 +2155,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		answerQuestion: (id: string, answer: string, freeText?: boolean) => request<Question>('POST', `/questions/${id}/answer`, freeText ? { answer, freeText: true } : { answer }),
 		listReviews: (p: { projectID?: string; state?: Review['state'] | 'all'; limit?: number; brainRecommended?: boolean } = {}) =>
 			request<Review[]>('GET', `/reviews${query({ projectID: p.projectID, state: p.state ?? 'pending', limit: p.limit, brainRecommended: p.brainRecommended === undefined ? undefined : String(p.brainRecommended) })}`),
+		/** Bulk decision (contracts/command-center.yaml 1.5.0): one result per review, no overall rollback. */
+		decideReviewsBatch: (reviewIDs: string[], decision: 'accept' | 'changes_requested', note?: string) =>
+			request<BatchResponse>('POST', '/reviews/decisions', { decisions: reviewIDs.map((reviewID) => ({ reviewID })), decision, note: note || undefined }),
 		/** `variantID`: the chosen variant, required by the server when accepting a review with variants. */
 		decideReview: (taskID: string, decision: 'accept' | 'request_changes', note?: string, variantID?: string) =>
 			request<Review>('POST', `/tasks/${taskID}/review/decision`, { decision, note: note || undefined, variantID: variantID || undefined }),

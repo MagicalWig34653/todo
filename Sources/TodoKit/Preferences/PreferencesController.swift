@@ -67,6 +67,20 @@ struct RailPreferences: Content, Equatable {
     }
 }
 
+/// How "Für dich" shows what waits: the decision stack (default) or the list (card 2D66CC0A).
+struct ForYouPreferences: Content, Equatable {
+    var decisionStack: Bool
+
+    static let defaults = ForYouPreferences(decisionStack: true)
+
+    static func validated(_ raw: Any) throws -> ForYouPreferences {
+        guard let d = raw as? [String: Any], Set(d.keys) == ["decisionStack"], let flag = d["decisionStack"] as? Bool else {
+            throw Abort(.badRequest, reason: "invalid_preferences")
+        }
+        return ForYouPreferences(decisionStack: flag)
+    }
+}
+
 /// The stored document. Top-level sections are namespaced so later preference groups need no new endpoint.
 struct PreferencesDocument: Content, Equatable {
     static let currentVersion = 2
@@ -76,15 +90,17 @@ struct PreferencesDocument: Content, Equatable {
     var dashboard: DashboardPreferences?
     /// Absent like `dashboard`: keeps what is stored.
     var rail: RailPreferences?
+    /// Absent like `dashboard`: keeps what is stored.
+    var forYou: ForYouPreferences?
 
-    static let defaults = PreferencesDocument(version: currentVersion, appearance: .defaults, dashboard: nil, rail: nil)
+    static let defaults = PreferencesDocument(version: currentVersion, appearance: .defaults, dashboard: nil, rail: nil, forYou: nil)
 
     /// Strict validation of a client document: exact keys, known enum values, hex colour exactly for `custom`.
     static func validated(from data: Data) throws -> PreferencesDocument {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw Abort(.badRequest, reason: "invalid_preferences")
         }
-        guard Set(root.keys).isSubset(of: ["version", "appearance", "dashboard", "rail"]) else { throw Abort(.badRequest, reason: "unknown_preferences_key") }
+        guard Set(root.keys).isSubset(of: ["version", "appearance", "dashboard", "rail", "forYou"]) else { throw Abort(.badRequest, reason: "unknown_preferences_key") }
         guard let version = root["version"] as? Int, version >= 1, version <= currentVersion else {
             throw Abort(.badRequest, reason: "unsupported_preferences_version")
         }
@@ -106,7 +122,9 @@ struct PreferencesDocument: Content, Equatable {
         if let raw = root["dashboard"] { dashboard = try DashboardPreferences.validated(raw) }
         var rail: RailPreferences?
         if let raw = root["rail"] { rail = try RailPreferences.validated(raw) }
-        return PreferencesDocument(version: currentVersion, appearance: .init(colorScheme: scheme, accent: accent, accentCustomHex: hex, glow: glow), dashboard: dashboard, rail: rail)
+        var forYou: ForYouPreferences?
+        if let raw = root["forYou"] { forYou = try ForYouPreferences.validated(raw) }
+        return PreferencesDocument(version: currentVersion, appearance: .init(colorScheme: scheme, accent: accent, accentCustomHex: hex, glow: glow), dashboard: dashboard, rail: rail, forYou: forYou)
     }
 
     /// Upgrades a stored document of an older schema version: version 1 has no dashboard layout (defaults apply).
@@ -124,6 +142,7 @@ struct PreferencesResponse: Content {
     var appearance: AppearancePreferences
     var dashboard: DashboardPreferences
     var rail: RailPreferences
+    var forYou: ForYouPreferences
     /// 0 while nothing was stored (defaults apply).
     var revision: Int
     var updatedAt: Date?
@@ -137,10 +156,10 @@ struct PreferencesController: RouteCollection {
 
     static func response(_ row: UserPreferences?) throws -> PreferencesResponse {
         guard let row else {
-            return PreferencesResponse(version: PreferencesDocument.currentVersion, appearance: .defaults, dashboard: .defaults, rail: .defaults, revision: 0, updatedAt: nil)
+            return PreferencesResponse(version: PreferencesDocument.currentVersion, appearance: .defaults, dashboard: .defaults, rail: .defaults, forYou: .defaults, revision: 0, updatedAt: nil)
         }
         let doc = try PreferencesDocument.migrated(version: row.version, document: row.document)
-        return PreferencesResponse(version: doc.version, appearance: doc.appearance, dashboard: doc.dashboard ?? .defaults, rail: doc.rail ?? .defaults, revision: row.revision, updatedAt: row.updatedAt)
+        return PreferencesResponse(version: doc.version, appearance: doc.appearance, dashboard: doc.dashboard ?? .defaults, rail: doc.rail ?? .defaults, forYou: doc.forYou ?? .defaults, revision: row.revision, updatedAt: row.updatedAt)
     }
 
     /// Shared by `PUT /v1/me/preferences` and the MCP tool `update_settings`. `expectedRevision` (MCP) makes a stale write fail with 409 `version_conflict`.
@@ -171,10 +190,11 @@ struct PreferencesController: RouteCollection {
         guard let buffer = req.body.data, buffer.readableBytes <= 4096 else { throw Abort(.badRequest, reason: "invalid_preferences") }
         var doc = try PreferencesDocument.validated(from: Data(buffer.readableBytesView))
         // Clients that send only their part (older ones, the appearance settings) must not wipe the other stored sections.
-        if doc.dashboard == nil || doc.rail == nil, let stored = try await UserPreferences.query(on: req.db).filter(\.$userID == userID).first() {
+        if doc.dashboard == nil || doc.rail == nil || doc.forYou == nil, let stored = try await UserPreferences.query(on: req.db).filter(\.$userID == userID).first() {
             let kept = try PreferencesDocument.migrated(version: stored.version, document: stored.document)
             doc.dashboard = doc.dashboard ?? kept.dashboard
             doc.rail = doc.rail ?? kept.rail
+            doc.forYou = doc.forYou ?? kept.forYou
         }
         let row = try await Self.save(doc, userID: userID, expectedRevision: nil, on: req.db)
         return try Self.response(row)

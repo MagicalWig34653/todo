@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.54.0
+  version: 1.55.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.55.0 (Karte 2D66CC0A, additiv, Handbuch 1.119.0, contracts/identity.yaml): get_settings liefert forYou.decisionStack, update_settings nimmt
+    decisionStack (Stapel oder Liste auf „Für dich“).
     1.54.0 (Karte BBD9F607, ADR 0056, Handbuch 1.118.0, contracts/connections.yaml 1.18.0): selection kennt subtreeProjectIDs („mit
     Unterprojekten“); GET /oauth/authorize und /oauth/grants liefern dazu subtreesDecided. Ein Projekt, das die Person lesen kann, die Verbindung
     aber nicht hat, beantwortet tools/call mit {error: project_not_released, noticeSent, message} statt not_found. Die Scopes admin:* werden nur

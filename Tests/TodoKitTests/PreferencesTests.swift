@@ -48,6 +48,30 @@ final class PreferencesTests: XCTestCase {
         }
     }
 
+    /// Card 2D66CC0A: "Für dich" shows the decision stack unless the account switched it off.
+    func testDecisionStackIsOnByDefaultStoredAndKeptByOlderClients() async throws {
+        let t = try await TestApp.make()
+        defer { Task { await t.shutdown() } }
+        let a = try await t.register(token: "bootstrap-secret", name: "Alice")
+        let first = try await t.json(.GET, "/v1/me/preferences", token: a.session)
+        XCTAssertEqual((first.body?["forYou"] as? [String: Any])?["decisionStack"] as? Bool, true)
+        var body = doc()
+        body["forYou"] = ["decisionStack": false]
+        let put = try await t.json(.PUT, "/v1/me/preferences", body, token: a.session)
+        XCTAssertEqual(put.status, .ok)
+        XCTAssertEqual((put.body?["forYou"] as? [String: Any])?["decisionStack"] as? Bool, false)
+        // An older app writes without the section: the choice stays.
+        let older = try await t.json(.PUT, "/v1/me/preferences", doc(scheme: "light"), token: a.session)
+        XCTAssertEqual(older.status, .ok)
+        XCTAssertEqual((older.body?["forYou"] as? [String: Any])?["decisionStack"] as? Bool, false)
+        for section: Any in [["decisionStack": "no"], ["decisionStack": true, "view": "list"], [String: Any](), "off"] {
+            var bad = doc()
+            bad["forYou"] = section
+            let r = try await t.json(.PUT, "/v1/me/preferences", bad, token: a.session)
+            XCTAssertEqual(r.status, .badRequest, "\(section)")
+        }
+    }
+
     func testCreamSchemeIsAccepted() async throws {
         let t = try await TestApp.make()
         defer { Task { await t.shutdown() } }

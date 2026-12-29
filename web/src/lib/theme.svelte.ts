@@ -15,7 +15,9 @@ const K = {
 	owner: 'todo.prefsOwner',
 	pending: 'todo.prefsPending',
 	gauge: 'todo.railGauge',
-	gaugePending: 'todo.railGaugePending'
+	gaugePending: 'todo.railGaugePending',
+	stack: 'todo.decisionStack',
+	stackPending: 'todo.decisionStackPending'
 } as const;
 
 function read(key: string): string | null {
@@ -35,7 +37,8 @@ function write(key: string, value: string | null) {
 }
 
 /**
- * Appearance and the gauge of the device rail. The colour scheme and the gauge belong to the account (`/v1/me/preferences`) and are cached in localStorage
+ * Appearance, the gauge of the device rail and the choice of "Für dich" (stack or list). The colour scheme, the gauge and
+ * that choice belong to the account (`/v1/me/preferences`) and are cached in localStorage
  * for instant, flash-free start and offline use; reduced transparency stays device-local.
  * Reconcile rule (on every session load): an unsent local change of the same account wins and is pushed; an account
  * that never stored anything adopts a customised local cache once (unless it was written for another account);
@@ -47,6 +50,8 @@ class Theme {
 	systemDark = $state(false);
 	sync = $state<SyncState>('idle');
 	gauge = $state<RailGauge>('day');
+	/** "Für dich" shows the decision stack (on by default) or the list. */
+	decisionStack = $state(true);
 	private started = false;
 	private account: string | null = null;
 	private flushing = false;
@@ -62,6 +67,7 @@ class Theme {
 		if (mode === 'light' || mode === 'cream' || mode === 'dark') this.mode = mode;
 		if (read(K.transparency) === 'reduced') this.transparency = 'reduced';
 		this.gauge = asRailGauge(read(K.gauge));
+		this.decisionStack = read(K.stack) !== 'off';
 		const query = matchMedia('(prefers-color-scheme: dark)');
 		this.systemDark = query.matches;
 		query.addEventListener('change', (e) => {
@@ -95,6 +101,13 @@ class Theme {
 		if (this.account) write(K.gaugePending, this.account);
 		this.changed();
 	}
+	/** Like the gauge: sent only while it was chosen here, so a choice made elsewhere (other device, MCP) survives. */
+	setDecisionStack(on: boolean) {
+		this.decisionStack = on;
+		write(K.stack, on ? null : 'off');
+		if (this.account) write(K.stackPending, this.account);
+		this.changed();
+	}
 	resetAll() {
 		this.mode = 'system';
 		write(K.mode, null);
@@ -109,6 +122,7 @@ class Theme {
 		// The contract still carries accent and glow; both are fixed (Lino 23.12.2026).
 		const body: Preferences = { version: 1, appearance: { colorScheme: this.mode, accent: 'orange', glow: 'off' } };
 		if (read(K.gaugePending) === this.account) body.rail = { gauge: this.gauge };
+		if (read(K.stackPending) === this.account) body.forYou = { decisionStack: this.decisionStack };
 		return body;
 	}
 	private changed() {
@@ -134,6 +148,7 @@ class Theme {
 						// a refused document would fail forever: drop it, the next session load shows the account's values
 						write(K.pending, null);
 						write(K.gaugePending, null);
+						write(K.stackPending, null);
 						this.sync = 'idle';
 					} else this.sync = 'pending';
 					return;
@@ -141,6 +156,7 @@ class Theme {
 				if (JSON.stringify(this.body()) === sent) {
 					write(K.pending, null);
 					write(K.gaugePending, null);
+					write(K.stackPending, null);
 					this.sync = 'saved';
 				}
 			}
@@ -171,6 +187,7 @@ class Theme {
 		const neverSet = !remote.revision;
 		if (pending || (neverSet && !this.isDefault() && (owner === null || owner === accountID))) {
 			this.adoptGauge(remote);
+			this.adoptStack(remote);
 			this.changed();
 			return;
 		}
@@ -205,6 +222,12 @@ class Theme {
 		write(K.mode, a.colorScheme === 'system' ? null : a.colorScheme);
 		this.apply();
 		this.adoptGauge(remote);
+		this.adoptStack(remote);
+	}
+	private adoptStack(remote: Preferences) {
+		if (this.account && read(K.stackPending) === this.account) return;
+		this.decisionStack = remote.forYou?.decisionStack ?? true;
+		write(K.stack, this.decisionStack ? null : 'off');
 	}
 	private adoptGauge(remote: Preferences) {
 		if (this.account && read(K.gaugePending) === this.account) return;

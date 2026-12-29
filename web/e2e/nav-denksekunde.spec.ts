@@ -313,8 +313,8 @@ test('after an own change the kept page is not played back (answered question st
 	await page.goto('/for-you');
 	await openProject('Gartenhaus');
 	await openView(page, 'overview');
-	await page.getByTestId('cc-section-decide').click();
-	await bringUp(page, { hasText: 'Welche Farbe' });
+	await page.getByTestId('cc-section-questions').click();
+	await expect(page.getByTestId('cc-questions')).toContainText('Welche Farbe');
 	await page.getByTestId('area-forYou').click();
 	const need = await bringUp(page, { hasText: 'Welche Farbe' });
 	const answered = page.waitForResponse((r) => r.url().includes('/answer'), SENT);
@@ -324,8 +324,8 @@ test('after an own change the kept page is not played back (answered question st
 	await sleep(SEEN_LATENCY_MS * 4);
 	await openProject('Gartenhaus');
 	await openView(page, 'overview');
-	await watch(page, '[data-testid="decision-stack"]', 'Welche Farbe');
-	await page.getByTestId('cc-section-decide').click();
+	await watch(page, '[data-testid="cc-questions"]', 'Welche Farbe');
+	await page.getByTestId('cc-section-questions').click();
 	await sleep(SEEN_LATENCY_MS * 3);
 	expect(await wasSeen(page), 'the answered question came back from the kept answer').toBe(false);
 });
