@@ -19,6 +19,7 @@ import { dePipeline } from './de-pipeline.js';
 import { deUsage } from './de-usage.js';
 import { dePipelineOverview } from './de-pipeline-overview.js';
 import { deMachines } from './de-machines.js';
+import { deDevices } from './de-devices.js';
 import { deSeats } from './de-seats.js';
 import { deDashboard } from './de-dashboard.js';
 import { deAssistant } from './de-assistant.js';
@@ -55,6 +56,7 @@ export const de = {
 	...deSeats,
 	...dePipelineOverview,
 	...deMachines,
+	...deDevices,
 	'app.name': 'Todolino',
 	'common.loading': 'Wird geladen …',
 	'common.save': 'Speichern',
@@ -1506,6 +1508,7 @@ export const de = {
 	'scope.channels:read': 'Den Brain-Kanal (Sprach- und Textnachrichten) lesen',
 	'scope.channels:write': 'In den Brain-Kanal schreiben',
 	'scope.machines:write': 'Messwerte deiner Rechner melden',
+	'scope.devices:write': 'Als Administrator Geräte ansehen, Projekte zuteilen, anhalten und Tests starten; mit Zugriff auf alle Projekte auch einbinden, einstellen und entfernen',
 	'card.breadcrumb': 'Pfad der Karte',
 	'card.prev': 'Vorherige Karte',
 	'card.next': 'Nächste Karte',

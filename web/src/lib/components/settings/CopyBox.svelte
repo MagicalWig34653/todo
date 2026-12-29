@@ -27,8 +27,8 @@
 
 <div class="flex flex-col gap-1">
 	<span class="text-xs font-medium">{label}</span>
-	<div class="flex items-stretch gap-2">
-		<code class="bg-muted min-w-0 flex-1 rounded-lg px-3 py-2 font-mono text-xs break-all select-all" data-testid={testid} data-copy-value={testid ?? label}>{value}</code>
+	<div class="flex flex-wrap items-stretch gap-2">
+		<code class="bg-muted min-w-0 flex-1 basis-48 rounded-lg px-3 py-2 font-mono text-xs wrap-anywhere select-all" data-testid={testid} data-copy-value={testid ?? label}>{value}</code>
 		<Button type="button" size="sm" variant="outline" class="shrink-0 self-start" aria-label="{t('claude.copy')}: {label}" onclick={copy}>
 			{copied ? t('claude.copied') : t('claude.copy')}
 		</Button>

@@ -159,6 +159,35 @@
   Grund: vorher sah derselbe Fehler je nach Seite anders aus und stand doppelt. Konflikte und Meldungen in Dialogen bleiben.
 - Ohne geladene Daten keine Aussage („Keine verbunden“, „nichts geteilt“), sondern Platzhalter oder Fehler.
 
+## 26.12.2026: Linux-Geräteprogramm ohne Docker, nur feste Auftragsarten (Karte `6C6FC1E0`, ADR 0057)
+
+- Entscheidung: Eine Python-Datei ohne Fremdpakete als systemd-Dienst; Grenzen und abgeschlossener Bereich über systemd, Platz über ein eigenes Laufwerk; nur ausgehende HTTPS-Abfragen; Kopplung mit dem vorhandenen Einmalcode (ADR 0008). Einzelheiten: [ADR 0057](adr/0057-linux-geraeteprogramm.md), [LINUX-GERAETE.md](LINUX-GERAETE.md).
+- Grund: Der Entwurf ist freigegeben (26.12.). Docker-Zugriff entspräche Root, systemd ist auf den Zielgeräten vorhanden.
+
+## 27.12.2026: Geräte im Server (Karte `6C6FC1E0`, Teil 2)
+
+- Eigene Tabellen `compute_devices`, `compute_grants`, `compute_jobs` statt `runner_devices`. Grund: Ein Gerätetoken erreicht so nie die Mac-Runner-Wege, und ein Gerät gehört keinem Konto.
+- Nur Administratoren, über MCP eigener Scope `devices:write`; Lauf-Token bekommen ihn nie. Grund: Wer Geräte einbindet oder Aufträge einreiht, bestimmt, welcher Code auf einer Maschine läuft.
+- Wählbar sind die Projekte, die der Administrator sieht; „Neue Projekte“ gilt nur für später angelegte. Grund: Niemand gibt fremde Projekte blind frei.
+- Aufträge einreihen vorerst nur per MCP und REST; nur öffentliche Repositorys. Grund: Die Vorlage sieht keine Taste dafür vor, und auf dem Gerät liegen keine Zugangsdaten.
+- „Agents“, Mac und Live-Auslastung werden nicht gezeigt. Grund: Es geht noch nicht bzw. wird nicht gemeldet.
+
+## 27.12.2026: Härtung der Geräte (Karte `6C6FC1E0`, f-781edb60)
+
+- Eine projektbeschränkte MCP-Verbindung darf lesen, ihre Projekte zuteilen, dafür Aufträge einreihen, ein Gerät anhalten und den Not-Aus auslösen. Hinzufügen, Entfernen, Weiter, Name, Grenzen und die Voreinstellung für neue Projekte verlangen eine unbeschränkte Verbindung. Grund: Diese Schritte wirken auf alle Projekte; Anhalten ist die sichere Richtung.
+- Präzisiert am 28.12.2026: Für die Geräteverwaltung umfasst eine unbeschränkte Verbindung alle eigenen Projekte ohne Ausschlüsse und erreicht alle sichtbaren Projekte. Eine einzeln gewählte Projektliste bleibt auf ihre Auswahl beschränkt. So gilt die erteilte Projektfreigabe auch dann weiter, wenn Projekte hinzukommen.
+- Der Einmalcode steht nicht im Befehl; das Gerät fragt ihn unsichtbar ab (als Argument weiter möglich, für unbeaufsichtigtes Einrichten). Grund: nichts Geheimes in Befehlszeile und Verlauf.
+- Ohne bestätigte Verbindung endet laufende Arbeit nach 5 Minuten; Anhalten zeigt „angefordert“, „bestätigt“, „nicht erreichbar“. Grund: Ein Stopp, den das Gerät nicht hört, darf nicht wie ausgeführt aussehen.
+- Der Einbinde-Dialog sagt, wer bestimmt, welcher Code läuft. Die vom Server unabhängige Prüfung des Installationspakets ist Bedingung vor dem ersten Gerät einer fremden Person (offen).
+- Geräte-Abfragen (Auftrag holen, Lebenszeichen, Ergebnis) und Entfernen wiederholen die Transaktion bei MariaDB-Fehler 1020. Gemessen (27.12., 2 Replikate, 8 Geräte): vorher bekamen 7 von 8 gleichzeitigen Abfragen einen 500, nachher „nichts zu tun“; nie zwei Zuschläge.
+- Kein eigenes Anfragelimit für das Koppeln ergänzt. Grund: 80-Bit-Code, 10 Minuten gültig, einmal nutzbar.
+
+## 27.12.2026: Geräte nach der Abnahme (Karte `6C6FC1E0`, f-781edb60)
+
+- Aufträge lassen sich in der Oberfläche starten (ersetzt „nur per MCP und REST“). Ohne Commit nimmt das Gerät den neuesten Stand des Hauptzweigs. Grund: Menschen kennen keine Commit-Nummern, und der Server ruft dafür nichts im Netz auf.
+- „Eigene Geräte“ steht oben auf der Seite „Rechner“; die Meldungen darunter heißen „Agent“. Grund: ein Begriff je Sache, das eingebundene Gerät darf nicht unter „kein Rechner“ stehen.
+- Abweichungen von der Vorlage, die bleiben: breiter zweispaltiger Dialog statt eigener Seite (ein Weg zum Gerät, gleiche Bedienung am Handy); keine Prüfzeile „Grenzen halten unter Volllast“, weil das beim Einbinden nicht geprüft wird.
+
 ## Bestätigte Nutzervorgaben
 
 1. Todo und Projektplanung in einer intuitiven Anwendung.

@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 29.12.2026 – Geräte-Härtung (Karte `6C6FC1E0`, PR #419)
+
+- Gerätevertrag, MCP-Rechte und Geräteablauf sind auf `8599b9a3b` belegt. Acht Bilder hängen an Karte `6C6FC1E0`. Nach dem Abgleich mit `main` (`ff7b4f594`) folgen CI, MariaDB und der vollständige Ablauf mit dem echten Linux-Gerät auf dem neuen PR-Kopf. Danach steht die unabhängige Nachprüfung an. Stand in [STATUS](STATUS.md).
+
 ## Checkpoint 26.12.2026 – Entscheidungsstapel (`8D7100AF`, f-58d62e49)
 
 Server, MCP und PWA auf `brain/decision-stack-8d7100af`; Stand und Offenes in [STATUS](STATUS.md). `brain/for-you-newest-first-229a5a87` ist eingemischt. Nächste Schritte: Branch vom Mac pushen (Vertrag zuerst für die iPhone-App), PR, CI, Bilder aus `docs/screenshots/decision-stack/` an die Karte. Danach iPad und Mac. Kein Deploy.

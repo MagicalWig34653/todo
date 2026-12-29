@@ -99,7 +99,7 @@ test('without any report the view says so instead of inventing machines', async 
 	await expect(page.getByTestId('machine-card')).toHaveCount(0);
 	// The next step in plain words, with the way there.
 	await expect(page.getByTestId('machines-empty')).not.toContainText('Orchestrator');
-	await expect(page.getByTestId('machines-empty').getByRole('link', { name: 'Verbindung einrichten' })).toHaveAttribute('href', '/settings/agent-access#mcp');
+	await expect(page.getByTestId('machines-empty').getByRole('link', { name: 'Agent verbinden' })).toHaveAttribute('href', '/settings/agent-access#mcp');
 	await shots('1-leer');
 });
 

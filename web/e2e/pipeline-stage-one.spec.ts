@@ -88,7 +88,7 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await owner.goto('/for-you');
 	await owner.getByRole('link', { name: 'Rechner', exact: true }).click({ timeout: 7_000 });
 	await expect(owner).toHaveURL(/\/machines$/);
-	await expect(pipeline.getByText('Noch hat sich kein Rechner gemeldet.')).toBeVisible();
+	await expect(pipeline.getByText('Noch meldet kein Agent seine Auslastung.')).toBeVisible();
 	await stateShots(owner, 'leer');
 
 	const me = (await api<{ id: string }>(owner, 'get', '/v1/me')).id;
@@ -347,7 +347,7 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	expect(shared.snapshot).toBeNull();
 	expect(shared.shared.length).toBeGreaterThan(0);
 	await member.goto('/machines');
-	await expect(member.getByTestId('machines-view').getByText('Noch hat sich kein Rechner gemeldet.')).toBeVisible();
+	await expect(member.getByTestId('machines-view').getByText('Noch meldet kein Agent seine Auslastung.')).toBeVisible();
 	await expect(member.getByText(titles.stuck)).toHaveCount(0);
 	await expect(member.getByRole('button', { name: /Sofort starten/ })).toHaveCount(0);
 	await stateShots(member, 'teammitglied');

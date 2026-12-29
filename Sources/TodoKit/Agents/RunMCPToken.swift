@@ -12,6 +12,7 @@ enum RunMCPToken {
     /// Work on the project's board; no account, sharing, team or admin tools and no creating projects.
     static let scopes = OAuthController.scopes.filter {
         !($0.hasPrefix("account:") || $0.hasPrefix("sharing:") || $0.hasPrefix("teams:") || $0.hasPrefix("admin:")
+          || $0.hasPrefix("devices:")
           || $0 == "projects:write" || $0 == "filters:write")
     }
 

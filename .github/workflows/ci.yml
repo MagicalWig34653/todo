@@ -75,6 +75,8 @@ jobs:
           key: swift-6.2-noble-${{ hashFiles('Package.resolved') }}
       - name: Build (App and tests)
         run: swift build --build-tests
+      - name: Device contract test runtime
+        run: apt-get update -qq && apt-get install -y -qq python3
       - name: Test the changed classes
         env:
           CLASSES: ${{ needs.level.outputs.swift }}
@@ -202,6 +204,8 @@ jobs:
           path: ${{ runner.temp }}
       - name: Unpack the built binaries
         run: mkdir -p .build/debug && tar -xzf "$RUNNER_TEMP/backend-build.tar.gz" -C .build/debug
+      - name: Device contract test runtime
+        run: apt-get update -qq && apt-get install -y -qq python3
       # MariaDB-only tests are skipped.
       - name: Test (shard ${{ matrix.shard }}/2)
         run: scripts/ci-test-shard.sh ${{ matrix.shard }} 2
@@ -304,7 +308,7 @@ jobs:
           export PROFILE_SHOTS="$RUNNER_TEMP/profile-shots" TRASH_SHOTS="$RUNNER_TEMP/trash-shots"
           export VISIBILITY_SHOTS="$RUNNER_TEMP/visibility-shots" E2E_SHOTS="$RUNNER_TEMP/deploy-reader-shots"
           WEB_CHECK_UNIT=0 E2E_NATIVE=.build/debug/App scripts/web-check.sh pipeline-stage-one pipeline-stage-two machines \
-            invite-confirmation profile-picture trash visibility deploy-reader project-delete-runner rail-gauge sidebar-search
+            invite-confirmation profile-picture trash visibility deploy-reader project-delete-runner devices rail-gauge sidebar-search
       - name: Keep the profile pictures
         if: failure()
         continue-on-error: true

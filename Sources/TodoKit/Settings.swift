@@ -55,6 +55,8 @@ public struct AppSettings: Sendable {
     public var attachmentMaxBytes: Int
     /// Directory with the built PWA, served same-origin next to the API. nil or missing directory: API only.
     public var webRoot: String?
+    /// Installer served at `GET /node` (linux-node/build-installer.sh, NODE_INSTALLER_FILE); missing file: 404.
+    public var nodeInstallerFile = "/usr/share/todolino/install-node.sh"
     /// Minutes between automatic cleanup runs (CLEANUP_INTERVAL_MINUTES); 0 disables the in-process scheduler.
     public var cleanupIntervalMinutes: Int = 360
     /// Days after which sync tombstones and stored mutation results are purged (SYNC_RETENTION_DAYS); 0 keeps them.
@@ -120,6 +122,7 @@ public struct AppSettings: Sendable {
         s.secureCookies = s.relyingPartyOrigin.hasPrefix("https://")
         // Default /srv/web is where the container image ships the PWA; absent directory means API only.
         s.webRoot = try RuntimeEnvironment.value("WEB_ROOT", get: get) ?? "/srv/web"
+        s.nodeInstallerFile = try RuntimeEnvironment.value("NODE_INSTALLER_FILE", get: get) ?? s.nodeInstallerFile
         return s
     }
 }

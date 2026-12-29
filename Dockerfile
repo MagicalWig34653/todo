@@ -14,6 +14,8 @@ RUN swift package resolve
 COPY licenses licenses
 COPY scripts/check-third-party-notices.sh scripts/
 RUN scripts/check-third-party-notices.sh
+COPY linux-node linux-node
+RUN sh linux-node/build-installer.sh __TODOLINO_SERVER__ > /install-node.sh
 COPY Sources Sources
 COPY Tests Tests
 # Cross-module optimisation specialises the generic row decoding of the database packages (card D2B38E1E: large reads
@@ -41,6 +43,7 @@ COPY --from=build /src/.build/release/App /usr/local/bin/todo-app
 COPY --from=rclone /out/rclone /usr/local/bin/rclone
 COPY --from=web /web/build /srv/web
 COPY licenses /usr/share/licenses/todo-app
+COPY --from=build /install-node.sh /usr/share/todolino/install-node.sh
 ENV WEB_ROOT=/srv/web
 # jemalloc instead of glibc malloc (card D2B38E1E): many threads allocate small objects while answering large lists.
 ENV LD_PRELOAD=libjemalloc.so.2

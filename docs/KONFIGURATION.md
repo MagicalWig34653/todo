@@ -32,7 +32,7 @@ Für jede Einstellung gilt: **Umgebungsvariable (falls gesetzt und nicht leer) >
 
 „Sofort“ heißt: auf dem ändernden Replikat gleich, auf den übrigen (Swarm: 3 Replikate) nach höchstens etwa 10 Sekunden. „Nach Neustart“: gespeichert, aber erst beim nächsten Start des Dienstes gelesen (Rolling Update genügt). Die PWA kennzeichnet solche Einstellungen.
 
-**Nur per Umgebung oder Docker-Secret** (in der PWA nur lesbar, mit Hinweis): Datenbank-Verbindung (`DB_*`, `DB_PASSWORD_FILE`), `RP_ID`, `RP_ORIGIN`, `RP_NAME`, `OAUTH_ISSUER`, `WEB_ROOT`, der Konfigurationsschlüssel `SETTINGS_ENCRYPTION_KEY` und `BOOTSTRAP_TOKEN`. Grund: ohne Datenbank gibt es keine gespeicherten Werte (Henne und Ei), und ein Fehler bei `RP_ID`/`RP_ORIGIN`/`OAUTH_ISSUER` würde Passkeys und Tokens unbrauchbar machen oder den Zugang zur PWA selbst verschließen.
+**Nur per Umgebung oder Docker-Secret** (in der PWA nur lesbar, mit Hinweis): Datenbank-Verbindung (`DB_*`, `DB_PASSWORD_FILE`), `RP_ID`, `RP_ORIGIN`, `RP_NAME`, `OAUTH_ISSUER`, `WEB_ROOT`, `NODE_INSTALLER_FILE` (Befehl unter `GET /node` für Linux-Geräte), der Konfigurationsschlüssel `SETTINGS_ENCRYPTION_KEY` und `BOOTSTRAP_TOKEN`. Grund: ohne Datenbank gibt es keine gespeicherten Werte (Henne und Ei), und ein Fehler bei `RP_ID`/`RP_ORIGIN`/`OAUTH_ISSUER` würde Passkeys und Tokens unbrauchbar machen oder den Zugang zur PWA selbst verschließen.
 
 ## Sicherheit
 

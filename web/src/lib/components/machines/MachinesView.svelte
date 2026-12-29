@@ -33,6 +33,7 @@
 	import PipelineEntryFacts from '../pipeline/PipelineEntryFacts.svelte';
 	import PipelineVersions from '../pipeline/PipelineVersions.svelte';
 	import MachineCard from './MachineCard.svelte';
+	import DevicesSection from '../devices/DevicesSection.svelte';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import CircleHelp from '@lucide/svelte/icons/circle-help';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -306,6 +307,8 @@
 			{/if}
 		</div>
 	</header>
+
+	{#if auth.user?.isAdmin}<div class="mb-6 [&>section]:mt-0"><DevicesSection /></div>{/if}
 
 	{#if seats.failed}
 		<LoadFailed text={t(snapshot ? 'machines.refreshError' : 'machines.error')} detail={snapshot ? `${t('pipelineOverview.stale', { time: reportTime })}.` : undefined} onretry={reload} class="mb-4" />
