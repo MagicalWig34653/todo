@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import { api, type Device, type DeviceChoice, type DeviceCode, type DeviceLimits, type DeviceProject } from '#lib/api.js';
 	import type { Work } from '#lib/devices.js';
@@ -27,11 +28,40 @@
 	let newBuilds = $state(false);
 	let code = $state<DeviceCode | null>(null);
 	let busy = $state(false);
+	let confirmingClose = $state(false);
+	let content = $state<HTMLDivElement | null>(null);
+	let keepButton = $state<HTMLButtonElement | null>(null);
 	let now = $state(Date.now());
 
 	const rows = $derived(projects.map((project) => ({ ...project, ...chosen[project.projectID] })));
 	const connected = $derived(!!code && devices.some((device) => device.id === code?.deviceID && !['waiting', 'expired'].includes(device.state)));
 	const seconds = $derived(code ? Math.min(600, Math.max(0, Math.round((Date.parse(code.expiresAt) - now) / 1000))) : 0);
+
+	const completed = $derived(connected || !!code && seconds === 0);
+	const closeMessage = $derived(busy ? 'devices.discardPending' : connected ? 'devices.connectedHint'
+		: code ? seconds > 0 ? 'devices.discardCode' : 'devices.codeExpired' : 'devices.discardSettings');
+	const edited = $derived(name !== '' || limits.cpu !== 50 || limits.ram !== 50 || limits.disk !== 100 || limits.when !== 'always'
+		|| newTests || newBuilds || Object.values(chosen).some((choice) => choice.tests || choice.builds));
+
+	async function keepAdding() {
+		confirmingClose = false;
+		await tick();
+		content?.querySelector<HTMLElement>('input,button')?.focus();
+	}
+
+	function requestClose() {
+		if (confirmingClose) {
+			void keepAdding();
+		} else if (busy || (!connected && (code || edited))) {
+			confirmingClose = true;
+		} else {
+			open = false;
+		}
+	}
+
+	$effect(() => {
+		if (confirmingClose) keepButton?.focus();
+	});
 
 	function choose(choices: DeviceChoice[]) {
 		const next = { ...chosen };
@@ -44,12 +74,14 @@
 	const chooseNew = (work: Work, value: boolean) => (work === 'tests' ? (newTests = value) : (newBuilds = value));
 
 	async function showCommand() {
+		if (busy || code) return;
 		busy = true;
 		await attempt(async () => {
 			code = await api.addDevice({
 				name: name.trim(), limits, newTests, newBuilds,
 				projects: Object.entries(chosen).map(([projectID, choice]) => ({ projectID, ...choice }))
 			});
+			now = Date.now();
 		}, async () => onchanged());
 		busy = false;
 	}
@@ -67,14 +99,26 @@
 	$effect(() => {
 		if (open) return;
 		code = null;
+		confirmingClose = false;
+		limits = { cpu: 50, ram: 50, disk: 100, when: 'always' };
 		name = '';
 		chosen = {};
 		newTests = newBuilds = false;
 	});
 </script>
 
-<Dialog bind:open title={code ? t('devices.commandTitle') : t('devices.add')} sheet class="max-h-none" testid="device-add">
-	{#if !code}
+<Dialog bind:open={() => open, (value) => { if (value) open = true; else requestClose(); }} title={confirmingClose ? t('devices.discardTitle') : code ? t('devices.commandTitle') : t('devices.add')} sheet class="max-h-none" testid="device-add">
+	<div bind:this={content}>
+	{#if confirmingClose}
+		<div class="grid gap-4" data-testid="device-discard">
+			<p role="status">{t(closeMessage)}</p>
+			{#if code && seconds === 0 && !connected}<p>{t('devices.discardSettings')}</p>{/if}
+			<div class="flex flex-wrap justify-end gap-2">
+				<Button bind:ref={keepButton} class="min-h-11" data-testid="device-discard-keep" onclick={() => void keepAdding()}>{t(completed ? 'devices.discardBack' : 'devices.keepAdding')}</Button>
+				<Button variant="destructive" class="min-h-11" disabled={busy} data-testid="device-discard-confirm" onclick={() => { if (!busy) open = false; }}>{t(connected ? 'common.close' : 'devices.discardConfirm')}</Button>
+			</div>
+		</div>
+	{:else if !code}
 		<form
 			class="grid grid-cols-1 gap-4"
 			onsubmit={(event) => {
@@ -132,7 +176,8 @@
 					<li>{t('devices.oneCommandRemoves')}</li>
 				</ul>
 			{/if}
-			<Button variant="outline" class="min-h-11 justify-self-end" onclick={() => (open = false)}>{t('devices.done')}</Button>
+			<Button variant="outline" class="min-h-11 justify-self-end" onclick={requestClose}>{t('devices.done')}</Button>
 		</div>
 	{/if}
+	</div>
 </Dialog>

@@ -48,7 +48,7 @@ async function shots(name: string, focus?: Locator, tall = false) {
 			await waitForStableVisuals(page);
 			if (SHOTS) {
 				mkdirSync(SHOTS, { recursive: true });
-				await page.screenshot({ path: `${SHOTS}/${name}-${width}-${mode === 'dark' ? 'dunkel' : 'hell'}.png`, animations: 'disabled' });
+				await page.screenshot({ path: `${SHOTS}/${name}-${width}-${mode === 'dark' ? 'dunkel' : 'hell'}.png`, animations: 'disabled', mask: [page.getByTestId('device-code')] });
 			}
 		}
 	}
@@ -64,7 +64,7 @@ async function large(name: string) {
 	await largeText(page, true);
 	await waitForStableVisuals(page);
 	const found = await largeTextProblems(page);
-	if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-390-gross.png`, animations: 'disabled' });
+	if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-390-gross.png`, animations: 'disabled', mask: [page.getByTestId('device-code')] });
 	// A sheet can push its own content past the screen without the page getting wider.
 	const outside = await page.evaluate(() =>
 		[...document.querySelectorAll('dialog[open] *, [role="dialog"] *')]
@@ -95,6 +95,13 @@ test.afterAll(async () => {
 	await page.context().close();
 });
 
+// The shared page can otherwise appear in Playwright's failure context with a still-valid code.
+test.afterEach(async ({}, info) => {
+	if (info.status !== info.expectedStatus) {
+		await page.getByTestId('device-code').evaluateAll((elements) => elements.forEach((element) => { element.textContent = '[redacted]'; }));
+	}
+});
+
 const dialog = (name: 'device-add' | 'device-detail') => page.getByTestId(name);
 
 test('loading and a failed load are shown, retry works', async () => {
@@ -118,7 +125,45 @@ test('loading and a failed load are shown, retry works', async () => {
 	problems.length = 0;
 });
 
+test('unfinished device settings require an explicit discard', async () => {
+	test.setTimeout(SHOTS ? 180_000 : 60_000);
+	await page.goto('/machines');
+	await page.getByTestId('device-add-open').click();
+	const form = dialog('device-add');
+	await form.getByLabel('Name', { exact: true }).fill('Noch nicht fertig');
+	await form.getByLabel('Gartenplanung, Tests').check();
+	await form.getByTestId('device-when-night').click();
+	await form.getByRole('slider', { name: 'Prozessor' }).focus();
+	await page.keyboard.press('ArrowRight');
+	for (const close of [
+		() => page.keyboard.press('Escape'),
+		() => form.getByRole('button', { name: 'Schließen', exact: true }).click(),
+		() => page.getByTestId('dialog-backdrop').locator(':scope > button').click({ position: { x: 2, y: 2 }, force: true })
+	]) {
+		await close();
+		await expect(form.getByTestId('device-discard-confirm')).toBeVisible();
+		await shots('geraet-angaben-behalten');
+		// Escape dismisses the question safely, too.
+		await page.keyboard.press('Escape');
+		await expect(form.getByLabel('Name', { exact: true })).toHaveValue('Noch nicht fertig');
+		await expect(form.getByLabel('Gartenplanung, Tests')).toBeChecked();
+		await expect(form.getByTestId('device-when-night')).toHaveAttribute('aria-pressed', 'true');
+		await expect(form.getByRole('slider', { name: 'Prozessor' })).toHaveAttribute('aria-valuetext', '60 %');
+	}
+	await page.keyboard.press('Escape');
+	await form.getByTestId('device-discard-confirm').click();
+	await expect(form).toHaveCount(0);
+	await expect(page.getByTestId('device-add-open')).toBeFocused();
+	await page.getByTestId('device-add-open').click();
+	await expect(form.getByLabel('Name', { exact: true })).toHaveValue('');
+	await expect(form.getByLabel('Gartenplanung, Tests')).not.toBeChecked();
+	await expect(form.getByRole('slider', { name: 'Prozessor' })).toHaveAttribute('aria-valuetext', '50 %');
+	await page.keyboard.press('Escape');
+	await expect(form).toHaveCount(0);
+});
+
 test('a device is added with one command and its projects', async () => {
+	test.setTimeout(SHOTS ? 240_000 : 90_000);
 	await page.goto('/machines');
 	await expect(page.getByTestId('devices')).toContainText('Noch kein Gerät eingebunden.');
 	await shots('geraete-leer', page.getByTestId('devices'));
@@ -134,21 +179,56 @@ test('a device is added with one command and its projects', async () => {
 	await expect(form.getByTestId('device-show-command')).toBeInViewport();
 	await shots('geraet-einbinden');
 	await large('geraet-einbinden');
+	let creations = 0;
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/v1/devices', async (route) => {
+		if (route.request().method() !== 'POST') return route.continue();
+		creations++;
+		await held;
+		await route.continue();
+	});
 	await form.getByTestId('device-show-command').click();
+	await page.keyboard.press('Escape');
+	await expect(form.getByTestId('device-discard-confirm')).toBeDisabled();
+	await expect(form.getByTestId('device-discard')).toContainText('Befehl wird erstellt');
+	release();
+	await expect(form.getByTestId('device-discard-confirm')).toBeEnabled();
+	await expect(form.getByTestId('device-discard')).toContainText('nicht erneut anzeigen');
+	await form.getByTestId('device-discard-keep').click();
 	const command = await form.getByTestId('device-command').innerText();
 	expect(command).toMatch(/^curl -fsS \S+\/node \| sh -s -- --cpu 50 --ram 50 --disk 100 --when always$/);
 	// The code is not part of the command; the device asks for it.
 	const code = await form.getByTestId('device-code').innerText();
-	expect(code).toMatch(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
+	expect(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/.test(code)).toBe(true);
 	await expect(form.getByTestId('device-countdown')).toContainText('gültig noch');
 	await expect(form.getByTestId('device-preview')).toContainText('So fragt das Gerät nach');
 	await shots('geraet-befehl');
 	await large('geraet-befehl');
+	for (const close of [
+		() => page.keyboard.press('Escape'),
+		() => form.getByRole('button', { name: 'Schließen', exact: true }).click(),
+		() => page.getByTestId('dialog-backdrop').locator(':scope > button').click({ position: { x: 2, y: 2 }, force: true }),
+		() => form.getByRole('button', { name: 'Fertig', exact: true }).click()
+	]) {
+		await close();
+		await expect(form.getByTestId('device-discard')).toContainText('nicht erneut anzeigen');
+		await shots('geraet-code-behalten');
+		await form.getByTestId('device-discard-keep').click();
+		// Boolean assertions cannot print the one-time code to a failing report.
+		expect(await form.getByTestId('device-code').innerText() === code).toBe(true);
+		expect(await form.getByTestId('device-command').innerText() === command).toBe(true);
+	}
+	expect(creations).toBe(1);
+	await page.unroute('**/v1/devices');
 
+	await page.keyboard.press('Escape');
 	const paired = await device.post('/v1/runner/pair', { data: { code } });
 	expect(paired.status()).toBe(200);
 	token = ((await paired.json()) as { token: string }).token;
 	expect((await beat()).status).toBe(200);
+	await expect(form.getByTestId('device-discard')).toContainText('arbeitet ab jetzt selbstständig');
+	await form.getByTestId('device-discard-keep').click();
 	await expect(form.getByTestId('device-connected')).toContainText('arbeitet ab jetzt selbstständig');
 	await expect(form).not.toContainText('mit „j“');
 	await shots('geraet-gerade-verbunden');
@@ -290,6 +370,24 @@ test('what could not be deleted is named, and nothing claims it is all gone', as
 	await expect(page.getByTestId('device-card')).toHaveCount(0);
 });
 
+test('a valid code can be abandoned deliberately without changing its server lifetime', async () => {
+	await page.goto('/machines');
+	await page.getByTestId('device-add-open').click();
+	const form = dialog('device-add');
+	await form.getByTestId('device-show-command').click();
+	const code = await form.getByTestId('device-code').innerText();
+	await form.getByRole('button', { name: 'Fertig', exact: true }).click();
+	await expect(form.getByTestId('device-discard')).toContainText('bleibt bis zum angezeigten Ablauf gültig');
+	await form.getByTestId('device-discard-confirm').click();
+	await expect(form).toHaveCount(0);
+	await page.getByTestId('device-add-open').click();
+	await expect(form.getByTestId('device-show-command')).toBeVisible();
+	await expect(form.getByTestId('device-code')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	// Only status is reported, never the response token or code.
+	expect((await device.post('/v1/runner/pair', { data: { code } })).status()).toBe(200);
+});
+
 test('a code that ran out says so', async () => {
 	await page.clock.install();
 	await page.goto('/machines');
@@ -297,7 +395,15 @@ test('a code that ran out says so', async () => {
 	const form = dialog('device-add');
 	await form.getByTestId('device-show-command').click();
 	await expect(form.getByTestId('device-countdown')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(form.getByTestId('device-discard-confirm')).toBeVisible();
 	await page.clock.fastForward('10:05');
+	await expect(form.getByTestId('device-discard')).toContainText('abgelaufen');
+	await form.getByTestId('device-discard-keep').click();
 	await expect(form.getByTestId('device-code-expired')).toContainText('abgelaufen');
 	await shots('geraet-code-abgelaufen');
+	await form.getByRole('button', { name: 'Fertig', exact: true }).click();
+	await expect(form.getByTestId('device-discard')).toContainText('Projektwahl gehen beim Verlassen verloren');
+	await form.getByTestId('device-discard-confirm').click();
+	await expect(form).toHaveCount(0);
 });
