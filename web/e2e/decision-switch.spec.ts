@@ -90,8 +90,8 @@ test('the switch turns "Für dich" into the list, which takes the same decisions
 	await other.close();
 
 	// The first device takes the newer choice over when the page is opened again.
-	await forgetPages(page);
-	await page.reload();
+	await forgetPages(page); // leaves the app
+	await page.goto('/for-you');
 	await expect(toggle(page)).toBeChecked();
 });
 
