@@ -81,6 +81,28 @@ extension DeployTargetTests {
         }
     }
 
+    /// Card FCA347CA: a file whose content looks like a secret never goes up, so the compare already says so (web and MCP).
+    func testCompareHoldsBackFilesWhoseContentLooksLikeASecret() async throws {
+        let repo: [String: FakeGitHub.File] = ["index.html": .init("<p>a</p>\n"), "config.php": .init("<?php $password = 'invented-secret-1234';\n"),
+                                               "mail.php": .init("<?php $smtp_password = 'invented-secret-5678';\n"),
+                                               "same_config.php": .init("<?php $password = 'invented-secret-9012';\n")]
+        try await sourceFixture(repo) { f, _, id in
+            f.transport.files = ["mail.php": Data("<?php // old\n".utf8), "same_config.php": Data("<?php $password = 'invented-secret-9012';\n".utf8)]
+            let r = try await compare(f, id)
+            XCTAssertEqual(r.status, .ok, r.text)
+            func held(_ body: Obj) -> [String: String] {
+                Dictionary((body["files"] as? [Obj] ?? []).compactMap { row in
+                    (row["held"] as? String).map { (row["serverPath"] as? String ?? "?", $0) } }, uniquingKeysWith: { a, _ in a })
+            }
+            XCTAssertEqual(held(r.body), ["config.php": "secret_content", "mail.php": "secret_content"], r.text)
+            XCTAssertFalse(r.text.contains("invented-secret"))
+
+            let token = try await f.o.tokens(scope: CommandCenterTests.scopes + " projects:write").access
+            let agent = try await f.mcp(token, "compare_deploy_target", ["targetID": id])
+            XCTAssertEqual(held(agent.json ?? [:]), held(r.body), agent.text)
+        }
+    }
+
     /// Card 3B419B1C: the Deploy tab locks the upload for every `requiredUploads` entry. Guarded and silenced includes and
     /// everything the target's rules (or `*.local.php`) keep out of an upload must never appear there.
     func testCompareNamesOnlyPrerequisitesAnUploadCanBring() async throws {
