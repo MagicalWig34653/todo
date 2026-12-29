@@ -13,6 +13,7 @@ enum DeployLimits {
     static let maxPath = 512
     static let maxUsername = 128
     static let maxSecret = 16_384
+    static let maxConnections = 32
     static let maxCertificate = 16_384
     static let maxPatterns = 200
     static let maxPattern = 256
@@ -231,6 +232,8 @@ final class DeployTarget: Model, @unchecked Sendable {
     /// FTPS: PEM of the only trusted certificate (public data); `nil` = system trust.
     @OptionalField(key: "tls_certificate") var tlsCertificate: String?
     // Newline-delimited canonical URLs. Existing rows contain a single address.
+    /// FTP/FTPS: most connections open at the same time; `nil` = no limit of our own.
+    @OptionalField(key: "max_connections") var maxConnections: Int?
     @OptionalField(key: "health_url") var healthURL: String?
     var healthURLs: [String] { healthURL?.split(separator: "\n").map(String.init) ?? [] }
     @OptionalField(key: "review_card_on_fetch") var reviewCardOnFetch: Bool?
@@ -274,6 +277,11 @@ struct CreateDeployTargets: AsyncMigration {
     func revert(on db: any Database) async throws { try await db.schema(DeployTarget.schema).delete() }
 }
 
+struct AddDeployTargetMaxConnections: AsyncMigration {
+    func prepare(on db: any Database) async throws { try await db.schema(DeployTarget.schema).field("max_connections", .int).update() }
+    func revert(on db: any Database) async throws { try await db.schema(DeployTarget.schema).deleteField("max_connections").update() }
+}
+
 struct AddDeployTargetSavedBy: AsyncMigration {
     func prepare(on db: any Database) async throws { try await db.schema(DeployTarget.schema).field("saved_by", .uuid).update() }
     func revert(on db: any Database) async throws { try await db.schema(DeployTarget.schema).deleteField("saved_by").update() }
@@ -307,6 +315,7 @@ func configureDeploy(_ app: Application) {
     app.migrations.add(AddDeployTargetReviewCard())
     app.migrations.add(CreateDeployPulledFiles())
     app.migrations.add(AddDeployPlanSupersededBy())
+    app.migrations.add(AddDeployTargetMaxConnections())
     configureGitHubConnect(app)
     // GitHub App for pull requests (ADR 0042, environment or Docker secret only). A wrong configuration switches the write path
     // off and is named here without values; the server starts anyway.

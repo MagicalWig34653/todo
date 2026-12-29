@@ -24,6 +24,7 @@ struct DeployTargetDTO: Content {
     let authMethod: String
     let hostKey: DeployHostKeyDTO
     let tlsCertificatePinned: Bool
+    let maxConnections: Int?
     let healthURL: String?
     let healthURLs: [String]
     let reviewCardOnFetch: Bool
@@ -37,6 +38,7 @@ struct DeployTargetDTO: Content {
         host = t.host; port = t.port; basePath = t.basePath; username = t.username; authMethod = t.authMethod
         hostKey = DeployHostKeyDTO(confirmed: t.hostKey != nil, type: t.hostKeyType, fingerprint: t.hostKey?.fingerprint)
         tlsCertificatePinned = t.tlsCertificate != nil
+        maxConnections = t.maxConnections
         healthURLs = t.healthURLs
         healthURL = healthURLs.first
         reviewCardOnFetch = t.reviewCardOnFetch ?? true
@@ -61,10 +63,12 @@ struct DeployTargetSummary: Content, Equatable {
     let username: String
     let hostKeyConfirmed: Bool
     let healthCheckCount: Int
+    let maxConnections: Int?
     init(_ t: DeployTarget) throws {
         id = try t.requireID(); name = t.name; stage = t.stage; self.protocol = t.protocolName
         host = t.host; port = t.port; basePath = t.basePath; username = t.username; hostKeyConfirmed = t.hostKey != nil
         healthCheckCount = t.healthURLs.count
+        maxConnections = t.maxConnections
     }
 }
 
@@ -172,6 +176,8 @@ struct DeployHostKeyRequest: Content { let fingerprint: String }
 /// Absent = unchanged, `null` = remove, value = set (only for the optional secrets and the certificate).
 enum DeployChange<T: Sendable>: Sendable { case keep, clear, set(T) }
 
+struct DeployConnectionLimitRequest: Decodable { let maxConnections: Int }
+
 struct DeployTargetRequest: Decodable {
     var name: String?
     var stage: String?
@@ -188,9 +194,10 @@ struct DeployTargetRequest: Decodable {
     var reviewCardOnFetch: Bool?
     var healthURLs: [String]?
     var rules: DeployRulesDTO?
+    var maxConnections: DeployChange<Int> = .keep
 
     private enum Keys: String, CodingKey {
-        case name, stage, `protocol`, host, port, basePath, username, password, privateKey, privateKeyPassphrase, tlsCertificate, healthURL, healthURLs, reviewCardOnFetch, rules
+        case name, stage, `protocol`, host, port, basePath, username, password, privateKey, privateKeyPassphrase, tlsCertificate, healthURL, healthURLs, reviewCardOnFetch, rules, maxConnections
     }
 
     init(from decoder: any Decoder) throws {
@@ -213,6 +220,9 @@ struct DeployTargetRequest: Decodable {
         healthURLs = try c.decodeIfPresent([String].self, forKey: .healthURLs)
         reviewCardOnFetch = try c.decodeIfPresent(Bool.self, forKey: .reviewCardOnFetch)
         rules = try c.decodeIfPresent(DeployRulesDTO.self, forKey: .rules)
+        if c.contains(.maxConnections) {
+            maxConnections = try c.decodeNil(forKey: .maxConnections) ? .clear : .set(try c.decode(Int.self, forKey: .maxConnections))
+        }
     }
 }
 
@@ -370,6 +380,14 @@ struct DeployService: Sendable {
         }
         if !protocolValue.usesTLS { certificate = nil }
 
+        var maxConnections = creating ? nil : t.maxConnections
+        switch r.maxConnections {
+        case .keep: break
+        case .clear: maxConnections = nil
+        case .set(let value): maxConnections = try Self.validMaxConnections(value)
+        }
+        if protocolValue == .sftp { maxConnections = nil }
+
         var checks = creating ? [] : t.healthURLs
         switch r.healthURL {
         case .keep: break
@@ -413,9 +431,26 @@ struct DeployService: Sendable {
         }
         t.name = name; t.stage = stage; t.protocolName = proto; t.host = host; t.port = port; t.basePath = basePath
         t.healthURL = healthURL
+        t.maxConnections = maxConnections
         if let value = r.reviewCardOnFetch { t.reviewCardOnFetch = value }
         t.username = username; t.tlsCertificate = certificate; t.rules = try rulesDTO.encoded()
         t.savedBy = try user.requireID()
+    }
+
+    static func validMaxConnections(_ value: Int) throws -> Int {
+        guard (1...DeployLimits.maxConnections).contains(value) else { throw Abort(.badRequest, reason: "deploy_max_connections_invalid") }
+        return value
+    }
+
+    /// The connection limit alone (MCP): endpoint and secrets stay as they are. `nil` removes the limit.
+    func setMaxConnections(_ id: UUID, _ value: Int?) async throws -> DeployTarget {
+        let t = try await target(id, role: .manage)
+        guard t.protocolName != DeployProtocol.sftp.rawValue else { throw Abort(.badRequest, reason: "deploy_protocol_invalid") }
+        t.maxConnections = try value.map(Self.validMaxConnections)
+        t.updatedAt = Date()
+        try await t.save(on: db)
+        app.logger.info("deploy connection limit set", metadata: ["target": .string(id.uuidString)])
+        return t
     }
 
     // MARK: Host key
@@ -442,7 +477,7 @@ struct DeployService: Sendable {
         let secret = try app.requireSettingsRuntime().keyRing.openDeploy(t.secretCiphertext, keyID: t.secretKeyID, targetID: try t.requireID(), endpoint: endpoint)
         return DeployConnection(protocolName: t.protocolName, host: address, port: t.port, basePath: t.basePath, username: t.username,
                                 password: secret.password, privateKey: secret.privateKey, passphrase: secret.passphrase,
-                                hostKey: t.hostKey, tlsCertificate: t.tlsCertificate)
+                                hostKey: t.hostKey, tlsCertificate: t.tlsCertificate, maxConnections: t.maxConnections)
     }
 
     func failure(_ t: DeployTarget, _ code: String, _ action: String) -> String {

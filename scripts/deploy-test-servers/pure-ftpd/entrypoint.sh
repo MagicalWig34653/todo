@@ -14,4 +14,4 @@ fi
 (printf '%s\n%s\n' "$FTP_PASS" "$FTP_PASS") | pure-pw useradd "$FTP_USER" -f /etc/pure-ftpd/pureftpd.passwd -u ftpuser -d /home/"$FTP_USER" >/dev/null
 pure-pw mkdb /etc/pure-ftpd/pureftpd.pdb -f /etc/pure-ftpd/pureftpd.passwd
 chown -R ftpuser:ftpgroup /home/"$FTP_USER"
-exec /usr/sbin/pure-ftpd -l puredb:/etc/pure-ftpd/pureftpd.pdb -E -j -R -A -P "${PUBLICHOST:-127.0.0.1}" -p 30000:30009 -Y "${TLS_MODE:-1}" -c 10 -C 10
+exec /usr/sbin/pure-ftpd -l puredb:/etc/pure-ftpd/pureftpd.pdb -E -j -R -A -P "${PUBLICHOST:-127.0.0.1}" -p "${PASV_PORTS:-30000:30009}" -Y "${TLS_MODE:-1}" -c "${MAX_CONNECTIONS:-10}" -C "${MAX_CONNECTIONS:-10}"

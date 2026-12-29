@@ -5,7 +5,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 scratch="$(mktemp -d)"
-port="${E2E_PORT:-25448}"
 backend_port="${BACKEND_PORT:-29448}"
 github_port="${E2E_GITHUB_PORT:-29449}"
 native="${E2E_NATIVE:-.build/debug/App}"
@@ -22,7 +21,7 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 [ -x "$native" ] || { echo "Build App first (swift build) or set E2E_NATIVE." >&2; exit 1; }
 command -v rclone >/dev/null || { echo "rclone is required." >&2; exit 1; }
-for own_port in "$port" "$backend_port" "$github_port"; do
+for own_port in "$backend_port" "$github_port"; do
   if curl -s --max-time 1 -o /dev/null "http://localhost:$own_port/"; then echo "Port $own_port is in use." >&2; exit 1; fi
 done
 sftp_host="${E2E_SFTP_HOST:-127.0.0.1}"
@@ -60,8 +59,12 @@ rclone copy "$server" e2e:site
 openssl genrsa -out "$scratch/app.pem" 2048 2>/dev/null
 openssl rsa -in "$scratch/app.pem" -pubout -out "$scratch/app.pub" 2>/dev/null
 client_secret="cs-E2E-$(openssl rand -hex 16)"
-export DATABASE_DRIVER=sqlite DB_NAME="$scratch/db.sqlite" RP_ID=localhost RP_ORIGIN="http://localhost:$port"
+export DATABASE_DRIVER=sqlite DB_NAME="$scratch/db.sqlite" RP_ID=localhost RP_ORIGIN="http://localhost:$backend_port"
 export BOOTSTRAP_TOKEN=dev-bootstrap-only DEPLOY_ALLOW_PRIVATE_HOSTS=1
+# The built PWA, served by the App as in production. The Vite dev server delivers hundreds of single modules per page load; on a
+# CI runner a reload once never finished (60 s, main run of 29.12.2026): the old page was gone, the new one never ran.
+(cd web && npm run build >"$scratch/web-build.log" 2>&1) || { tail -40 "$scratch/web-build.log" >&2; exit 1; }
+export WEB_ROOT="$PWD/web/build"
 SETTINGS_ENCRYPTION_KEY="$(openssl rand -base64 32)"; export SETTINGS_ENCRYPTION_KEY
 export GITHUB_APP_ID=424242 GITHUB_APP_PRIVATE_KEY_FILE="$scratch/app.pem" GITHUB_APP_SLUG=todolino-e2e
 export GITHUB_APP_CLIENT_ID=Iv23liE2ECLIENT GITHUB_APP_CLIENT_SECRET="$client_secret"
@@ -118,7 +121,7 @@ backend_pid=$!
 for _ in $(seq 1 30); do curl -fs "http://127.0.0.1:$backend_port/health/ready" >/dev/null 2>&1 && break; sleep 1; done
 curl -fs "http://127.0.0.1:$backend_port/health/ready" >/dev/null
 status=0
-(cd web && E2E_PORT="$port" BACKEND_URL="http://127.0.0.1:$backend_port" E2E_FOLDERS_SFTP_HOST="$sftp_host" E2E_FOLDERS_SFTP_PORT="$sftp_port" \
-  E2E_FOLDERS_HEALTH_URL="http://127.0.0.1:$backend_port/health/ready" npx playwright test e2e/deploy-folders.spec.ts --project=chromium --reporter=line) || status=$?
+(cd web && E2E_BASE_URL="http://localhost:$backend_port" E2E_FOLDERS_SFTP_HOST="$sftp_host" E2E_FOLDERS_SFTP_PORT="$sftp_port" \
+  E2E_FOLDERS_HEALTH_URL="http://127.0.0.1:$backend_port/health/ready" npx playwright test e2e/deploy-folders.spec.ts --project=chromium --reporter=line --trace=retain-on-failure) || status=$?
 [ "$status" = 0 ] || tail -40 "$scratch/backend.log"
 exit "$status"

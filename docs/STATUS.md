@@ -45,6 +45,12 @@
 
 ## 26.12.2026: „Für dich“ neueste zuerst (Karte `229A5A87`, f-48fa4710; Branch `brain/for-you-newest-first-229a5a87`, kein Deploy)
 
+## 29.12.2026: Verbindungslimit je FTP-Ziel und rotes `main` (Karte `CD765F30`, f-dab92324; Branch `brain/ftp-connection-limit-cd765f30`, kein Deploy)
+
+- Optional „Verbindungen gleichzeitig“ je FTP-/FTPS-Ziel (PWA, API, MCP `set_deploy_target_connections`), Code `deploy_too_many_connections`; Migration `AddDeployTargetMaxConnections`.
+- Geprüft lokal: FTP-Testserver mit einer Verbindung (Server- und Browsertest), Vertrag, Web-Tests. `deploy-folders` läuft gegen die gebaute PWA.
+- Offen: Ursache des Neulade-Hängers nur eingegrenzt (Vite-Entwicklungsserver), nicht nachgestellt.
+
 ## 27.12.2026: iPhone-Vorladesignal für Fragen und Reviews (`48E56CE8`, f-de4f7d27)
 
 - Server in `brain/push-prefetch-48e56ce8`: `aps.content-available: 1` bei `question` und `review` für C7C51871. Sichtbarer Alert, Texte und `showContent` wie bisher. Additiver APNs-Vertrag 1.9.0, siehe ADR 0021. Keine Migration und kein Deploy.

@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.55.0
+  version: 1.56.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.56.0 (Karte CD765F30, additiv, Handbuch 1.120.0, contracts/deploy.yaml 1.31.0): neues Werkzeug
+    set_deploy_target_connections (projects:write, Verwalten); list_deploy_targets nennt maxConnections.
     1.55.0 (Karte 2D66CC0A, additiv, Handbuch 1.119.0, contracts/identity.yaml): get_settings liefert forYou.decisionStack, update_settings nimmt
     decisionStack (Stapel oder Liste auf „Für dich“).
     1.54.0 (Karte BBD9F607, ADR 0056, Handbuch 1.118.0, contracts/connections.yaml 1.18.0): selection kennt subtreeProjectIDs („mit
@@ -493,6 +495,7 @@ x-mcp-tools:
   list_calls: {scope: 'tasks:read', notes: 'Siehe contracts/calls.yaml. Argumente status?, limit?; Ergebnis {items: [Call]}, neueste zuerst. REST GET /v1/calls.'}
   report_session_event: {scope: 'tasks:write', required: [taskID, kind, text], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht. Arten tool, note, question, progress; Text bis 280 Zeichen; Idempotenz über clientUUID.'}
   list_deploy_targets: {scope: 'projects:read', required: [projectID], notes: 'Siehe contracts/deploy.yaml. Ergebnis {targets: [DeployTargetSummary]}: id, name, stage, protocol, hostKeyConfirmed; nie Host oder Zugangsdaten.'}
+  set_deploy_target_connections: {scope: 'projects:write', required: [targetID], notes: 'Siehe contracts/deploy.yaml. Nur FTP/FTPS, Verwalten-Rechte; maxConnections 1-32, weglassen entfernt die Obergrenze. Ergebnis DeployTargetSummary.'}
   test_deploy_target: {scope: 'projects:write', required: [targetID], notes: 'Siehe contracts/deploy.yaml. Bearbeiten-Rechte am Projekt. Ergebnis {ok, code?, files?}; schreibt eine kleine Probedatei und entfernt sie wieder.'}
   compare_deploy_target: {scope: 'projects:read', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. files = Repo-Manifest [{path, size, sha256}]; Ergebnis DeployCompareResult (same, new, changed, serverOnly, unverified). Nur lesen.'}
   pull_server_changes: {scope: 'projects:read', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. files = Repo-Manifest [{path, size, sha256, eol?}], optional paths, maxBytes (Vorgabe 262144), eol. Ergebnis DeployPullResult; Geheimnisse und Ausschlüsse nur als findings. Branch und Commit legt der Agent selbst an. Nur lesen.'}

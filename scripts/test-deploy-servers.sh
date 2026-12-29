@@ -13,15 +13,20 @@ FTP_PORT="${TODO_TEST_DEPLOY_FTP_PORT:-24821}"
 PASV="${TODO_TEST_DEPLOY_PASV:-30000}"
 SFTP=todo-deploy-test-sftp
 FTP=todo-deploy-test-ftp
+# A second FTP server that takes a single connection (card CD765F30).
+FTP_ONE=todo-deploy-test-ftp-one
+FTP_ONE_PORT="${TODO_TEST_DEPLOY_FTP_ONE_PORT:-24823}"
 DIR="$(mktemp -d "${TMPDIR:-/tmp}/todo-deploy-test.XXXXXX")"
 SWIFT="${SWIFT:-swift}"  # may be a command with arguments, e.g. "sparsam swift"
 
 sftp_id=
 ftp_id=
+one_id=
 cleanup() {
   if [ "${KEEP:-0}" != 1 ]; then
     if [ -n "$sftp_id" ]; then docker rm -fv "$sftp_id" >/dev/null 2>&1 || true; fi
     if [ -n "$ftp_id" ]; then docker rm -fv "$ftp_id" >/dev/null 2>&1 || true; fi
+    if [ -n "$one_id" ]; then docker rm -fv "$one_id" >/dev/null 2>&1 || true; fi
   fi
   rm -rf "$DIR"
 }
@@ -41,6 +46,9 @@ sftp_id="$(docker run -d --name "$SFTP" -p "127.0.0.1:$SFTP_PORT:22" "${E2E_SFTP
 PASV_END=$((PASV + 9))
 ftp_id="$(docker run -d --name "$FTP" --cap-add SYS_NICE --cap-add DAC_READ_SEARCH --cap-add SYS_RESOURCE \
   -p "127.0.0.1:$FTP_PORT:21" -p "127.0.0.1:$PASV-$PASV_END:30000-30009" \
+  -e FTP_USER=deploy -e FTP_PASS=ftp-Geheim-83c2 -e TLS_MODE=1 todo-deploy-pureftpd:test)"
+one_id="$(docker run -d --name "$FTP_ONE" --cap-add SYS_NICE --cap-add DAC_READ_SEARCH --cap-add SYS_RESOURCE \
+  -p "127.0.0.1:$FTP_ONE_PORT:21" -p "127.0.0.1:30010-30019:30010-30019" -e PASV_PORTS=30010:30019 -e MAX_CONNECTIONS=1 \
   -e FTP_USER=deploy -e FTP_PASS=ftp-Geheim-83c2 -e TLS_MODE=1 todo-deploy-pureftpd:test)"
 [ "$PASV" = 30000 ] || { echo "Passive Ports müssen 30000-30009 sein (pure-ftpd meldet diese Ports)" >&2; exit 2; }
 
@@ -87,11 +95,13 @@ links='L=/home/deploy/links; mkdir -p $L/sub /home/deploy/elsewhere; printf "pla
   printf "STRENG-GEHEIM-2\n" > /home/deploy/elsewhere/in-dir.txt; ln -sf ../elsewhere $L/dirlink;
   ln -sfn ../elsewhere $L/.well-known; ln -sf ../secret14.tx $L/.versteckt.txt'
 docker exec "$FTP" sh -c "$fill; $links; mkdir -p /home/deploy/prod-upload; chown -R -h ftpuser:ftpgroup /home/deploy"
+for _ in $(seq 1 30); do docker exec "$FTP_ONE" test -f /etc/pure-ftpd/pureftpd.pdb 2>/dev/null && break; sleep 1; done
+docker exec "$FTP_ONE" sh -c "$fill; mkdir -p /home/deploy/site/a /home/deploy/site/b/c /home/deploy/site/d; printf 'x\n' > /home/deploy/site/a/1.txt; printf 'y\n' > /home/deploy/site/b/c/2.txt; printf 'z\n' > /home/deploy/site/d/3.txt; chown -R ftpuser:ftpgroup /home/deploy"
 docker exec "$FTP" cat /etc/ssl/private/pure-ftpd.pem | openssl x509 > "$DIR/ftp-cert.pem"
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -keyout "$DIR/other.key" -out "$DIR/other-cert.pem" 2>/dev/null
 
 
-export TODO_TEST_DEPLOY_SERVERS=1 TODO_TEST_DEPLOY_DIR="$DIR" TODO_TEST_DEPLOY_SFTP_PORT="$SFTP_PORT" TODO_TEST_DEPLOY_FTP_PORT="$FTP_PORT"
+export TODO_TEST_DEPLOY_SERVERS=1 TODO_TEST_DEPLOY_DIR="$DIR" TODO_TEST_DEPLOY_SFTP_PORT="$SFTP_PORT" TODO_TEST_DEPLOY_FTP_PORT="$FTP_PORT" TODO_TEST_DEPLOY_FTP_ONE_PORT="$FTP_ONE_PORT"
 if [ "${1:-}" = --exec ]; then shift; "$@"; else
   ARGS=("$@"); [ ${#ARGS[@]} -eq 0 ] && ARGS=(--filter Deploy)
   $SWIFT test "${ARGS[@]}"

@@ -27,6 +27,8 @@ struct DeployConnection: Sendable {
     let passphrase: String?
     let hostKey: DeployHostKey?
     let tlsCertificate: String?
+    /// FTP/FTPS: upper bound of connections open at the same time; `nil` = no bound.
+    var maxConnections: Int? = nil
 }
 
 struct DeployRemoteFile: Sendable, Equatable {
@@ -54,7 +56,8 @@ struct DeployTransportError: Error, Sendable, Equatable {
 /// Card A6B8A6E0: the step of a run or connection test that failed, so the person knows where to look:
 /// `login`, `read`, `backup`, `write` or `verify`.
 enum DeployStep {
-    static let loginCodes: Set<String> = ["deploy_host_key_unconfirmed", "deploy_host_key_mismatch", "deploy_tls_untrusted", "deploy_auth_failed"]
+    static let loginCodes: Set<String> = ["deploy_host_key_unconfirmed", "deploy_host_key_mismatch", "deploy_tls_untrusted", "deploy_auth_failed",
+                                          "deploy_too_many_connections"]
 
     /// A refused login or key is always the login; anything else during the first connection is the login when the server was not
     /// reached, otherwise reading. Later on, the step that was running.

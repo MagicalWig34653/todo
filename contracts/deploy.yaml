@@ -1,9 +1,14 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.30.0
+  version: 1.31.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
+
+    1.31.0 (Karte CD765F30, additiv): Ziele haben optional maxConnections (1-32, nur FTP/FTPS; fehlt = keine Obergrenze). Anfrage:
+    fehlt = unverändert, null = entfernen. Obergrenze für gleichzeitige Verbindungen je Ziel, rclone und curl eingeschlossen; Läufe
+    gegen denselben Server warten aufeinander. Neuer Code deploy_too_many_connections (FTP 421 oder 530 mit Höchstzahl), Fehlercode
+    deploy_max_connections_invalid. MCP set_deploy_target_connections.
 
     1.30.0 (Karte FCA347CA, Verhalten geändert, keine neuen Felder): Eine nie hochgeladene, abweichende Server-Datei gilt nur noch als
     alter Stand (`uploadState: older`, Planzeile `older` ohne Sperre), wenn ihr Inhalt in der Git-Geschichte der Datei steht oder sie
@@ -160,7 +165,7 @@ info:
     Repository-ID (deploy_github_repository_changed), Schreibrecht derselben GitHub-Nutzer-ID (deploy_github_repository_access_lost).
     Der Zielserver wird erst danach gelesen. Ein Webhook ist nicht nötig. Konto löschen entfernt Verbindungen und Zuordnungen.
 
-    Fehlercodes der Verbindung: deploy_host_key_unconfirmed, deploy_host_key_mismatch, deploy_tls_untrusted, deploy_auth_failed,
+    Fehlercodes der Verbindung: deploy_host_key_unconfirmed, deploy_host_key_mismatch, deploy_tls_untrusted, deploy_auth_failed, deploy_too_many_connections (FTP 421 oder 530 mit Höchstzahl),
     deploy_base_path_missing, deploy_unreachable, deploy_target_loopback, deploy_target_metadata, deploy_target_link_local, deploy_target_blocked, deploy_target_unresolvable, deploy_target_own_server, deploy_target_not_allowed (veraltet), deploy_transport_unavailable (rclone fehlt),
     deploy_secret_unreadable (Schlüssel rotiert), deploy_failed. Antworten und Logs enthalten nie Zugangsdaten oder Ausgaben von rclone.
 
@@ -791,6 +796,7 @@ components:
         port: {type: integer, description: 'Vorgabe 22 (sftp), 21 (ftp, ftps), 990 (ftps-implicit)'}
         basePath: {type: string, description: 'relativ zum Login-Verzeichnis oder absolut; ohne ..'}
         username: {type: string}
+        maxConnections: {type: integer, minimum: 1, maximum: 32, nullable: true, description: 'nur ftp, ftps, ftps-implicit: höchstens so viele Verbindungen gleichzeitig. Fehlt = unverändert (beim Anlegen kein Limit), null entfernt das Limit (1.31.0).'}
         password: {type: string, nullable: true, writeOnly: true}
         privateKey: {type: string, nullable: true, writeOnly: true, description: 'nur sftp, PEM/OpenSSH'}
         privateKeyPassphrase: {type: string, nullable: true, writeOnly: true}
@@ -813,6 +819,7 @@ components:
         basePath: {type: string}
         username: {type: string}
         authMethod: {type: string, enum: [password, key]}
+        maxConnections: {type: integer, minimum: 1, maximum: 32, description: 'nur gesetzt, wenn das Ziel ein Limit hat (1.31.0)'}
         hostKey: {type: object, required: [confirmed], properties: {confirmed: {type: boolean}, type: {type: string}, fingerprint: {type: string}}}
         tlsCertificatePinned: {type: boolean}
         healthURL: {type: string, format: uri, description: 'Erste Prüfadresse für ältere Clients'}
@@ -833,6 +840,7 @@ components:
         protocol: {type: string}
         hostKeyConfirmed: {type: boolean}
         healthCheckCount: {type: integer, minimum: 0, maximum: 8}
+        maxConnections: {type: integer, minimum: 1, maximum: 32, description: 'nur gesetzt, wenn das Ziel ein Limit hat (1.31.0)'}
     DeployTestResult:
       type: object
       required: [ok]
