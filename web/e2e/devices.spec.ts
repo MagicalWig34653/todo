@@ -358,6 +358,7 @@ test('what could not be deleted is named, and nothing claims it is all gone', as
 	const detail = dialog('device-detail');
 	await detail.getByTestId('device-remove').click();
 	await detail.getByTestId('device-remove-confirm').click();
+	await expect(detail.getByTestId('device-removing')).toBeVisible();
 	expect((await beat()).body.command).toBe('remove');
 	expect((await node('/v1/node/removed', { counted: 13, left: ['user', 'dir'] })).status).toBe(204);
 	await expect(detail.getByTestId('device-leftovers')).toContainText('1 × Benutzer', { timeout: 10_000 });
