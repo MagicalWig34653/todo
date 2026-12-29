@@ -127,13 +127,8 @@ test('the detail column shows the card and −/+ move a date by one day', async 
 	await expect(detail.getByTestId('timeline-start-value')).toContainText(shown(2));
 	await detail.getByTestId('timeline-start-minus').click();
 	await expect(detail.getByTestId('timeline-start-value')).toContainText(shown(1));
-	// The buttons show the new date before the server has it, so wait for the saved value.
-	await expect
-		.poll(async () => {
-			const saved = await api<{ rows: { title: string; start: string; end: string }[] }>('get', `/v1/planning/timeline?from=${day(-30)}&to=${day(60)}&timeZone=Europe/Berlin`);
-			return saved.rows.find((r) => r.title.startsWith('Holz'));
-		})
-		.toMatchObject({ start: day(1), end: day(8) });
+	const saved = await api<{ rows: { title: string; start: string; end: string }[] }>('get', `/v1/planning/timeline?from=${day(-30)}&to=${day(60)}&timeZone=Europe/Berlin`);
+	expect(saved.rows.find((r) => r.title.startsWith('Holz'))).toMatchObject({ start: day(1), end: day(8) });
 	await row(page, 'Bauplan zeichnen').click();
 	await expect(detail.getByTestId('timeline-activity')).toContainText('Maße sind aufgenommen');
 	await detail.getByTestId('timeline-open-card').click();
