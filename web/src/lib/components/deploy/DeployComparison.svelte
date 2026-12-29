@@ -1054,6 +1054,9 @@
 								<span class="block text-sm font-medium [overflow-wrap:anywhere]">{row.node.name}</span>
 								<p class="text-muted-foreground text-xs">{t(heldReasonKey(file.held))}</p>
 							{/if}
+							{#if state === 'conflict' && file.repoModified && file.serverModified && new Date(file.serverModified) > new Date(file.repoModified)}
+								<p class="text-muted-foreground text-xs" data-testid="deploy-server-newer">{t('deploy.variant.serverNewer')}</p>
+							{/if}
 							{#if file.path && file.serverPath && file.path !== file.serverPath}<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">{t('deploy.variant.folder.repoPath', { path: file.path })}</p>{/if}
 							{#if needed?.length}<p class={['mt-1 text-xs [overflow-wrap:anywhere]', missingByFile.has(key(file)) ? 'text-destructive' : 'text-muted-foreground']}>{t('deploy.variant.requiresPaths', { paths: needed.join(', ') })}</p>{/if}
 							{#if uses?.length}<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">{t('deploy.variant.requiredFor', { paths: uses.slice(0, 3).join(', ') })}</p>{/if}
