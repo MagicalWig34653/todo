@@ -816,6 +816,13 @@ test('a quick-add line with date, priority and label keeps them when the answer 
 	await open('list', c);
 	const field = page.getByLabel('Aufgabe hinzufügen in Offen');
 	const complete = async (title: string) => {
+		// calm() can find nothing on the way before the line's requests have started: wait for the finished card itself.
+		await expect
+			.poll(async () => {
+				const [card] = await listed(title);
+				return !!card?.planning?.dueAt && (card.planning.priority ?? 0) > 0 && !!card.labels?.length;
+			}, { timeout: 15_000 })
+			.toBe(true);
 		const [made, ...more] = await listed(title);
 		expect(more).toEqual([]);
 		expect(made.planning?.dueAt).toBeTruthy();
