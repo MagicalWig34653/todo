@@ -9,7 +9,7 @@
 ## 29.12.2026: Breite der Seitenleiste veränderbar (Karte `857461E8`, f-99202a2c; Branch `brain/pwa-sidebar-width`; nur PWA, kein Deploy)
 
 - Stand: Rand der Seitenleiste ziehen (Maus, Touch), Tastatur, Grenzen, Doppelklick auf Standard, Wert bleibt auf dem Gerät. Schmale Ansicht pixelgleich. Regeln: `docs/ENTSCHEIDUNGEN.md` (29.12.).
-- Geprüft (lokal): vitest 2853, `svelte-check` ohne Fehler, `sidebar-width` in Chromium, WebKit, Firefox, `sidebar-search`, `component-catalog` ohne die Bildvergleiche. Der neue Katalogblock ist aus den freigegebenen Katalogbildern ausgeblendet (wie der Kartenstapel).
+- Geprüft (lokal): vitest 2853, `svelte-check` ohne Fehler, `sidebar-width` (8 Fälle, auch schmaler ziehen und neu laden) in Chromium, WebKit, Firefox, `sidebar-search`, `component-catalog` ohne die Bildvergleiche. Der neue Katalogblock ist aus den freigegebenen Katalogbildern ausgeblendet (wie der Kartenstapel).
 - Offen: an echtem iPad nicht ausprobiert. Nebenbefund: am Handy bricht ein sehr langer Projektname in der Überschrift mitten im Wort um (schon vorher).
 
 ## 27.12.2026: Entscheidungsstapel, zweite Runde (Karte `8D7100AF`, f-5b3e9306; Branch `brain/decision-stack-8d7100af`, PR #424, kein Merge, kein Deploy)

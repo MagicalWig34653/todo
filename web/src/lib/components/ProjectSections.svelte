@@ -179,7 +179,8 @@
 
 <section aria-label={t('projects.mine')}>
 	<div class={sectionHead}>
-		<h2 class="label-mono">{t('projects.mine')}</h2>
+		<!-- Never wraps: beside both keys it needs a few px of the right padding at the narrowest panel width. -->
+		<h2 class="label-mono whitespace-nowrap">{t('projects.mine')}</h2>
 		<span class="flex items-center gap-0.5">
 			<Button variant="ghost" size="icon-xs" class="hit-area tactile-row {tree.length ? quiet : ''}" aria-label={t('projects.addProject')} data-testid="add-project" onclick={() => openAdd()}>
 				<Plus class="size-4" aria-hidden="true" />

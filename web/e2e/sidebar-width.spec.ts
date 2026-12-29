@@ -76,6 +76,18 @@ test('a click without a drag stores nothing and a double click returns to the st
 	expect(await width()).toBe(236);
 });
 
+test('dragging the edge narrower works and the narrower width is kept after a reload', async () => {
+	await drag(-24);
+	expect(await width()).toBe(212);
+	expect(await gap()).toBe(12);
+	expect(await stored()).toBe('212');
+	await page.reload();
+	await expect(panel()).toBeVisible();
+	expect(await width()).toBe(212);
+	await handle().dblclick();
+	expect(await width()).toBe(236);
+});
+
 test('the keyboard moves the edge between the limits and Enter returns to the standard width', async () => {
 	await handle().focus();
 	await page.keyboard.press('ArrowRight');
@@ -91,6 +103,10 @@ test('the keyboard moves the edge between the limits and Enter returns to the st
 	await page.keyboard.press('ArrowLeft');
 	expect(await width()).toBe(200);
 	await expect(handle()).toHaveAttribute('aria-valuemin', '200');
+	// At the narrowest the headings of the panel stay on one line and are not cut off.
+	const heading = page.locator('#main-nav').getByRole('heading', { name: 'Meine Projekte' });
+	const fit = await heading.evaluate((h) => ({ lines: Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)), cut: h.scrollWidth > h.clientWidth }));
+	expect(fit).toEqual({ lines: 1, cut: false });
 	expect(await stored()).toBe('200');
 	await page.keyboard.press('Enter');
 	expect(await width()).toBe(236);
