@@ -115,6 +115,11 @@
 - Offen: Linos Antwort, ob „Kanban/Liste“ neben „Board · Liste“ bleiben soll; iPhone-App ist eine eigene Karte.
 - Stand 26.12.: `main` mit #356 eingeholt. Abnahme-Befunde behoben: Zahl im Reiter „Reviews“ nur einmal, seitliches Überlaufen am Handy durch den gleitenden Schieber-Knopf (`overflow-x-clip`), Zähler-Kontrast. macOS-Katalogbilder sind veraltet. Merge von PR #366 nach grüner CI samt Browser-Lauf (`e2e.yml`, `web=branch`).
 
+## 29.12.2026: Deploy hält Zugangsdaten sichtbar zurück (Karte `FCA347CA`, f-f7981b2c; Fehler 1 von 2; kein Deploy)
+
+- Vergleich meldet `held: secret_content`; fällt eine Datei erst beim Plan heraus, „Ohne diese Dateien hochladen“ (`contracts/deploy.yaml` 1.29.0). Wirkt erst nach einem Server-Deploy.
+- Offen: Fehler 2 (neuere Server-Dateien gelten nach einem Merge als „alt“).
+
 ## 25.12.2026: Politur der übrigen Seiten (Karte `3B035C44`, f-4349bb37; PR #368 in `main` als `5d55791a`, kein Deploy)
 
 - Orange nur noch auf der Sprechtaste, Kästchen/Auswahl/Schalter aus dem Katalog, „Labels“, Platzhalter statt Ladesätze,

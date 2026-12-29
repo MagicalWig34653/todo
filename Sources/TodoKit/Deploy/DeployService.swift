@@ -104,7 +104,7 @@ struct DeployCompareFile: Content, Equatable {
     var repoModified: String? = nil
     /// When the server file last changed (ISO 8601), when the server says (card EABB035C).
     var serverModified: String? = nil
-    /// `secret_name` | `blocked_path`: never uploaded, fetched, shown or deleted (card EABB035C).
+    /// `secret_name` | `blocked_path` | `secret_content`: never uploaded, fetched, shown or deleted (card EABB035C).
     var held: String? = nil
     /// The upload safety assessment of a differing file, before it is selected in the project tab.
     var uploadState: String? = nil
@@ -120,6 +120,17 @@ extension DeployCompareFile {
     static func heldReason(repo: String, server: String) -> String? {
         if DeployPlanner.isTemporary(repo) || DeployPlanner.isTemporary(server) { return "blocked_path" }
         return DeploySecretGuard.pathReason(server) ?? DeploySecretGuard.pathReason(repo)
+    }
+}
+
+/// Verdicts by git blob id: the same content is downloaded and scanned once, however often it is compared.
+actor DeploySecretVerdicts {
+    static let shared = DeploySecretVerdicts()
+    private var known: [String: Bool] = [:]
+    func verdict(_ key: String) -> Bool? { known[key] }
+    func keep(_ secret: Bool, for key: String) {
+        if known.count >= 20_000 { known.removeAll() }
+        known[key] = secret
     }
 }
 
@@ -532,6 +543,10 @@ struct DeployService: Sendable {
                     result.files = files
                 }
             }
+            if let source, var files = result.files {
+                try await Self.holdSecretContent(&files, source: source)
+                result.files = files
+            }
             if let source {
                 let excluded = source.files.keys.filter { rules.isExcluded($0) }
                 result.excludedCount = excluded.count
@@ -595,6 +610,38 @@ struct DeployService: Sendable {
             return DeployCompareResult(ok: false, code: failure(t, e.code, "compare"), summary: nil, files: nil)
         } catch let e as any AbortError where DeployRefusal.codes.contains(e.reason) {
             return DeployCompareResult(ok: false, code: failure(t, e.reason, "compare"), summary: nil, files: nil)
+        }
+    }
+
+    /// Card FCA347CA: what the plan would drop for its content is already held in the compare. Same check, same bounds as a plan;
+    /// a file beyond them or one GitHub does not answer for stays open and the plan names it.
+    private static func holdSecretContent(_ files: inout [DeployCompareFile], source: DeployGitSource) async throws {
+        var budget = DeployUploadLimits.maxContent
+        var open: [(index: Int, blob: String, config: Bool)] = []
+        for (i, file) in files.enumerated() where file.status != "same" && file.held == nil && open.count < DeployUploadLimits.maxPlanFiles {
+            guard let entry = source.files[file.path], file.repoSize != nil, let blob = entry.gitBlob,
+                  entry.size <= min(DeployUploadLimits.maxFile, budget) else { continue }
+            budget -= entry.size
+            open.append((i, blob, DeploySecretGuard.isConfigLike(file.serverPath) || DeploySecretGuard.isConfigLike(file.path)))
+        }
+        let client = source.client
+        for start in stride(from: 0, to: open.count, by: 8) {
+            try Task.checkCancellation()
+            let held = await withTaskGroup(of: (Int, Bool).self) { group in
+                for item in open[start..<min(start + 8, open.count)] {
+                    let paths = (files[item.index].serverPath, files[item.index].path)
+                    group.addTask {
+                        let key = "\(item.blob) \(item.config)"
+                        if let known = await DeploySecretVerdicts.shared.verdict(key) { return (item.index, known) }
+                        guard let data = try? await client.blob(item.blob) else { return (item.index, false) }
+                        let secret = DeploySecretGuard.containsSecret(path: paths.0, data: data) || DeploySecretGuard.containsSecret(path: paths.1, data: data)
+                        await DeploySecretVerdicts.shared.keep(secret, for: key)
+                        return (item.index, secret)
+                    }
+                }
+                return await group.reduce(into: [Int]()) { if $1.1 { $0.append($1.0) } }
+            }
+            for i in held { files[i].held = "secret_content" }
         }
     }
 

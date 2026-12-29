@@ -86,6 +86,8 @@
 	/** How far a run in several passes has come. */
 	let progress = $state<{ done: number; total: number } | null>(null);
 	let transferError = $state('');
+	/** Card FCA347CA: files the plan held back; the offer stands only as long as its message does. */
+	let dropped = $state<{ message: string; files: DeployPlan['findings'] } | null>(null);
 	/** Holen reports on its own: the upload that follows must not overwrite its message. */
 	let fetchError = $state('');
 	let verificationStale = $state(false);
@@ -522,11 +524,22 @@
 		approvalHeading?.focus();
 	}
 
+	const heldReasonKey = (reason: string): MessageKey => (reason === 'blocked_path' ? 'deploy.variant.pathReason' : 'deploy.variant.secretReason');
+
+	/** Marks the files the plan dropped as held, so they are not chosen any more, and uploads the rest. */
+	function leaveOut() {
+		const reasons = new Map(dropped?.files.map((file) => [file.serverPath, file.reason]));
+		if (!comparison?.files) return;
+		comparison.files = comparison.files.map((file) => (reasons.has(key(file)) ? { ...file, held: reasons.get(key(file)) } : file));
+		void transfer();
+	}
+
 	async function transfer() {
 		if (transferring || loading || verificationStale || compareError || missingPath || !source || !count) return;
 		transferring = true;
 		transferError = '';
 		fetchError = '';
+		dropped = null;
 		run = null;
 		pull = null;
 		/** Next to a Holen the message must say which of the two failed. */
@@ -553,6 +566,13 @@
 				transferError = t('deploy.variant.changedSinceCompare');
 				if (plan.blockers.length) transferError += ` ${blockerText(plan.blockers[0])}`;
 				transferError = uploadFailed(transferError);
+				return;
+			}
+			const left = [...selected.keys()].filter((path) => !plan.files.some((file) => file.serverPath === path));
+			const named = left.length ? plan.findings.filter((finding) => left.includes(finding.serverPath)) : [];
+			if (named.length && named.length === left.length) {
+				transferError = uploadFailed(t('deploy.variant.dropped'));
+				dropped = { message: transferError, files: named };
 				return;
 			}
 			if (plan.files.length !== selected.size || plan.files.some((file) => selected.get(file.serverPath) !== file.action)) {
@@ -904,6 +924,17 @@
 		{#if transferError}
 			<div class="border-destructive/40 bg-destructive/5 rounded-2xl border px-4 py-3 text-sm" data-testid="deploy-transfer-error" role="alert">
 				<p class="font-medium text-destructive [overflow-wrap:anywhere]">{transferError}</p>
+				{#if dropped?.message === transferError}
+					<ul class="mt-2 space-y-1">
+						{#each dropped.files as file (file.serverPath)}
+							<li class="[overflow-wrap:anywhere]"><span class="font-medium">{file.serverPath}</span>: {t(heldReasonKey(file.reason))}</li>
+						{/each}
+					</ul>
+					{#if count > dropped.files.length}
+						<Button class="mt-3 h-auto min-h-10 max-w-full whitespace-normal max-sm:w-full" variant="outline" disabled={busy || loading}
+							data-testid="deploy-leave-out" onclick={leaveOut}>{t('deploy.variant.leaveOut')}</Button>
+					{/if}
+				{/if}
 			</div>
 		{/if}
 		{@render fetchOutcome()}
@@ -1021,7 +1052,7 @@
 								{#if file.status === 'serverOnly'}<p class="text-muted-foreground text-xs">{t('deploy.variant.folder.absentLocally')}</p>{/if}
 							{:else}
 								<span class="block text-sm font-medium [overflow-wrap:anywhere]">{row.node.name}</span>
-								<p class="text-muted-foreground text-xs">{t(file.held === 'secret_name' ? 'deploy.variant.secretReason' : 'deploy.variant.pathReason')}</p>
+								<p class="text-muted-foreground text-xs">{t(heldReasonKey(file.held))}</p>
 							{/if}
 							{#if file.path && file.serverPath && file.path !== file.serverPath}<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">{t('deploy.variant.folder.repoPath', { path: file.path })}</p>{/if}
 							{#if needed?.length}<p class={['mt-1 text-xs [overflow-wrap:anywhere]', missingByFile.has(key(file)) ? 'text-destructive' : 'text-muted-foreground']}>{t('deploy.variant.requiresPaths', { paths: needed.join(', ') })}</p>{/if}

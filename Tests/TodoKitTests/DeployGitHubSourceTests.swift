@@ -70,14 +70,37 @@ extension DeployTargetTests {
             // The sync view names how old the repository state is (GitHub carries no date per file).
             XCTAssertEqual(source["committedAt"] as? String, ISO8601DateFormatter().string(from: github.date(github.head("main"))), r.text)
 
-            // Read only: one token with `contents: read` for this repository, then nothing but GET; no file content is fetched.
+            // Read only: one token with `contents: read` for this repository, then nothing but GET; content only of differing files (secret check, FCA347CA).
             let token = try XCTUnwrap(github.requests.first)
             XCTAssertEqual(token.json["permissions"] as? [String: String], ["contents": "read"])
             XCTAssertEqual(token.json["repositories"] as? [String], ["site"])
             XCTAssertEqual(github.requests.filter { $0.method != "GET" }.count, 1, "only the token")
-            XCTAssertFalse(github.requests.contains { $0.url.contains("/git/blobs") })
+            XCTAssertEqual(Set(github.requests.filter { $0.url.contains("/git/blobs/") }.map { String($0.url.suffix(40)) }),
+                           Set(["neu\n", "x\n"].map { FakeGitHub.blobSHA(Data($0.utf8)) }))
             XCTAssertEqual(f.transport.writes, [])
             for secret in [FakeGitHub.token, "PRIVATE KEY", Self.password] { XCTAssertFalse((r.text + f.capture.lines.joined()).contains(secret), secret) }
+        }
+    }
+
+    /// Card FCA347CA: a file whose content looks like a secret never goes up, so the compare already says so (web and MCP).
+    func testCompareHoldsBackFilesWhoseContentLooksLikeASecret() async throws {
+        let repo: [String: FakeGitHub.File] = ["index.html": .init("<p>a</p>\n"), "config.php": .init("<?php $password = 'invented-secret-1234';\n"),
+                                               "mail_settings.php": .init("<?php $smtp_password = 'invented-secret-5678';\n"),
+                                               "same_config.php": .init("<?php $password = 'invented-secret-9012';\n")]
+        try await sourceFixture(repo) { f, _, id in
+            f.transport.files = ["mail_settings.php": Data("<?php // old\n".utf8), "same_config.php": Data("<?php $password = 'invented-secret-9012';\n".utf8)]
+            let r = try await compare(f, id)
+            XCTAssertEqual(r.status, .ok, r.text)
+            func held(_ body: Obj) -> [String: String] {
+                Dictionary((body["files"] as? [Obj] ?? []).compactMap { row in
+                    (row["held"] as? String).map { (row["serverPath"] as? String ?? "?", $0) } }, uniquingKeysWith: { a, _ in a })
+            }
+            XCTAssertEqual(held(r.body), ["config.php": "secret_content", "mail_settings.php": "secret_content"], r.text)
+            XCTAssertFalse(r.text.contains("invented-secret"))
+
+            let token = try await f.o.tokens(scope: CommandCenterTests.scopes + " projects:write").access
+            let agent = try await f.mcp(token, "compare_deploy_target", ["targetID": id])
+            XCTAssertEqual(held(agent.json ?? [:]), held(r.body), agent.text)
         }
     }
 

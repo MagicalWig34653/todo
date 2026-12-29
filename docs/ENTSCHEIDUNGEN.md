@@ -150,6 +150,7 @@
 - [22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)](#22122026-überfahren-nutzt-überall-die-fläche-hover-karte-2bbc71df)
 - [22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)](#22122026-eine-erledigt-zeile-je-erledigter-karte-im-pwa-projekt-chat-karte-6ce66748)
 - [23.12.2026: Deploy-Reiter im neuen Design (Karte 1115D023)](#23122026-deploy-reiter-im-neuen-design-karte-1115d023)
+- [29.12.2026: Zurückgehaltene Dateien stehen schon im Vergleich (Karte FCA347CA)](#29122026-zurückgehaltene-dateien-stehen-schon-im-vergleich-karte-fca347ca)
 - [23.12.2026: Umschalter der Projektseite zeigt wieder alle Ansichten (Karte 021B3BA3)](#23122026-umschalter-der-projektseite-zeigt-wieder-alle-ansichten-karte-021b3ba3-f-dc90fda2)
 - [26.12.2026: Knöpfe wirken sofort (Karte AC2D6402, Teil A, f-a1c8ed67)](#26122026-knöpfe-wirken-sofort-karte-ac2d6402-teil-a-f-a1c8ed67)
 
@@ -1580,6 +1581,12 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
   - `WaitingDeploys` liegt zwar in `components/deploy/`, gehört aber zu „Für dich“, Übersicht und Zentrale und wird mit diesen Seiten umgebaut.
   - Nachtrag (f-48e16229): Kein Orange auf der Deploy-Seite. Verweise stehen in der Textfarbe, „Nur Server“, „Wiederherstellen“ und „Test“ als umrandete Marke, Auswahl und Fokus neutral. Grund: Maßstab der Board-Politur (3B035C44, „Orange nur für die Sprechtaste“).
 - Grund: Vorlage v2 (Punkte und Gerät) bei unveränderten Funktionen.
+
+## 29.12.2026: Zurückgehaltene Dateien stehen schon im Vergleich (Karte FCA347CA)
+
+- Entscheidung: Der Vergleich (PWA und MCP) prüft mit Repo-Stand aus GitHub den Inhalt abweichender Dateien wie der Plan und meldet `held: secret_content`. Fällt eine Datei erst beim Plan heraus, nennt die Seite Datei und Grund und bietet „Ohne diese Dateien hochladen“. Zugangsdaten gehen weiter nie hoch.
+- Grund: Die Datei fiel erst beim Plan heraus; die Seite sagte nur „Auswahl geändert“, das Hochladen scheiterte wiederholt.
+- Preis: Der Vergleich lädt abweichende Dateien von GitHub (Grenzen wie beim Plan, Urteil je Blob gemerkt).
 
 ## 22.12.2026: Orange als Akzent, Status als Ampel
 
