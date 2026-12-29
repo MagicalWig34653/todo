@@ -122,7 +122,7 @@
 	{#if !ui.sidebarCollapsed}
 	<!-- Below xl rail and panel together take what the old sidebar took (288 px); from xl the measures of the draft. -->
 	<!-- A chosen width arrives as --side-panel-width from the shell, which moves the page by the same amount. -->
-	<div class="device relative flex w-[var(--side-panel-width,13.5rem)] min-w-0 flex-col px-3 pt-3.5 pb-3 max-xl:px-1.5 xl:w-[var(--side-panel-width,14.75rem)]" data-testid="side-panel">
+	<div class="device flex w-[var(--side-panel-width,13.5rem)] min-w-0 flex-col px-3 pt-3.5 pb-3 max-xl:px-1.5 xl:w-[var(--side-panel-width,14.75rem)]" data-testid="side-panel">
 	<!-- Who is signed in: the key opens the notifications. The panel key shows on hover. -->
 	<div class="group/head relative flex items-center gap-[11px] px-1.5 pt-[3px] pb-[17px]">
 		<Popover
@@ -194,20 +194,27 @@
 
 		<ProjectSections selectedID={view === 'project' ? selectedID : null} {onproject} {onshare} onteams={onteam} emptyHint={view !== 'projects'} teams={false} />
 	</div>
-	<ResizeHandle
-		value={side.value}
-		min={side.min}
-		max={side.max}
-		label={t('sidebar.width')}
-		hint={t('sidebar.widthHint')}
-		valueText={t('sidebar.widthValue', { count: side.value })}
-		onresize={(v) => (ui.sidebarWidth = v)}
-		oncommit={() => ui.saveSidebarWidth()}
-		onreset={() => {
-			ui.sidebarWidth = null;
-			ui.saveSidebarWidth();
-		}}
-	/>
 	</div>
 	{/if}
 </nav>
+
+{#if !ui.sidebarCollapsed}
+	<!-- Beside the navigation, not inside it: the handle reaches past the panel and would widen the navigation's scroll area.
+	     This empty box stands on the panel's right edge: nav offset + rail + gap (classes of the nav and rail above) + panel. -->
+	<div class="fixed inset-y-2 left-[calc(var(--side-panel-width,13.5rem)+4.25rem)] z-[29] hidden w-0 menu:block xl:inset-y-4 xl:left-[calc(var(--side-panel-width,14.75rem)+7rem)]">
+		<ResizeHandle
+			value={side.value}
+			min={side.min}
+			max={side.max}
+			label={t('sidebar.width')}
+			hint={t('sidebar.widthHint')}
+			valueText={t('sidebar.widthValue', { count: side.value })}
+			onresize={(v) => (ui.sidebarWidth = v)}
+			oncommit={() => ui.saveSidebarWidth()}
+			onreset={() => {
+				ui.sidebarWidth = null;
+				ui.saveSidebarWidth();
+			}}
+		/>
+	</div>
+{/if}
