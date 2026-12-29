@@ -81,6 +81,8 @@ export const deDeploy = {
 	'deploy.variant.held': 'Geschützt',
 	'deploy.variant.secretReason': 'Enthält möglicherweise ein Passwort oder einen Schlüssel.',
 	'deploy.variant.pathReason': 'Dieser Pfad ist von der Synchronisierung ausgeschlossen.',
+	'deploy.variant.dropped': 'Noch nichts hochgeladen. Diese Dateien bleiben zurück:',
+	'deploy.variant.leaveOut': 'Ohne diese Dateien hochladen',
 	'deploy.variant.action': 'Aktion',
 	'deploy.variant.fileAction': 'Aktion für {path}',
 	'deploy.variant.upload': '→ Hochladen',
