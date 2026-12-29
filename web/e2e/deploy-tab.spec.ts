@@ -587,6 +587,8 @@ test('a held file says why and the rest goes up; a file the plan drops is named 
 			await page.setViewportSize({ width, height: 900 });
 			for (const mode of ['light', 'dark'] as const) {
 				await scheme(mode);
+				// Switching the scheme reloads the page, so the plan is asked again.
+				await view().getByTestId('deploy-transfer').click();
 				await expect(problem).toBeVisible();
 				await noOverflow(`held ${mode} ${width}`);
 				await page.screenshot({ path: join(directory, `fca347ca-held-${width}-${mode}.png`), fullPage: true, animations: 'disabled' });
@@ -594,6 +596,7 @@ test('a held file says why and the rest goes up; a file the plan drops is named 
 		}
 		await page.setViewportSize({ width: 1280, height: 900 });
 		await scheme('light');
+		await view().getByTestId('deploy-transfer').click();
 	}
 	const before = (await sentBodies(page, `${base}/plans`)).length;
 	await mockServer([
