@@ -4,6 +4,7 @@ name: E2E
 # commit, so the tests see exactly what would be deployed (production bundle, no extra Swift build). One fresh container and SQLite
 # database per spec and browser (scripts/e2e-ci.sh). Not a gate for the tags: "Docker publish" sets them only after green CI and a
 # start smoke per architecture (card E1CB7997); a red run here still means "do not deploy this tag". Cards D434B3FD, 330C57F8, A7865053, DA09D11A.
+# The full list takes about 100 minutes on one runner, so it is dealt out to 5 runners (card 2D66CC0A); chosen specs run on one.
 on:
   workflow_run:
     workflows: ["Docker publish"]
@@ -56,10 +57,14 @@ jobs:
 
   e2e:
     name: Playwright against the published image
+    strategy:
+      # Every shard runs to the end: a red one must not hide what the others would have found.
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.specs && '[1]' || '[1,2,3,4,5]') }}
     needs: scope
     if: github.event_name == 'workflow_dispatch' || needs.scope.outputs.full == 'true'
     runs-on: ubuntu-24.04
-    # The full list takes more than an hour; 60 minutes cut off the last specs of every run.
     timeout-minutes: 100
     env:
       HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -104,6 +109,7 @@ jobs:
       - name: Run the specs (fresh database per spec and browser)
         env:
           SPECS: ${{ inputs.specs }}
+          E2E_SHARD: ${{ !inputs.specs && format('{0}/5', matrix.shard) || '' }}
           E2E_PICTURES: ${{ runner.temp }}/pictures
         run: |
           # shellcheck disable=SC2086  # SPECS splits into one entry per word; empty runs the full list
@@ -113,19 +119,19 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: playwright-pictures
+          name: playwright-pictures-${{ matrix.shard }}
           path: ${{ runner.temp }}/pictures
           if-no-files-found: ignore
           retention-days: 3
       - name: Deploy tab against disposable SFTP and PHP servers
-        if: inputs.specs == ''
+        if: inputs.specs == '' && matrix.shard == 1
         run: E2E_IMAGE="$IMAGE" scripts/deploy-variant-a-e2e.sh
       - name: Keep traces and screenshots of failed tests
         if: failure()
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: playwright-test-results
+          name: playwright-test-results-${{ matrix.shard }}
           path: web/test-results
           if-no-files-found: ignore
           retention-days: 3

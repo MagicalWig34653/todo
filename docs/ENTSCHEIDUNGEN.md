@@ -2012,6 +2012,7 @@ Entscheidungen bei der Umsetzung (Begründung):
 - **Die Wahl liegt am Konto** (`forYou.decisionStack` im Einstellungsdokument, Standard an; MCP `get_settings`/`update_settings`). Grund: gilt auf allen Geräten. Ein Gerät ohne eigene Wahl sendet das Feld nicht, so überschreibt ein offener Tab keine Änderung per MCP; ältere Apps, die es weglassen, ändern nichts (additiv, Handbuch 1.119.0, `oauth-mcp.yaml` 1.55.0).
 - **Lösch-, Rollen- und Zugriffsanfragen** stehen in der Web-App in „Für dich“ (beide Darstellungen), nicht mehr im Projekt-Überblick: die alten Listen kannten sie nicht, und sie sollen nicht doppelt erscheinen. MCP `get_decision_stack` bleibt unverändert, auch mit `projectID`.
 - **Board-Karten entscheiden weiter nichts,** sie öffnen die Aufgabe.
+- **Voller Browser-Lauf auf 5 Linux-Runnern** (Nachtrag, `e2e.yml`): Ein Runner brauchte über 100 Minuten und wurde abgebrochen. Statt die Zeitgrenze zu erhöhen, verteilt `E2E_SHARD` die Läufe reihum; ein Test belegt, dass zusammen die ganze Liste läuft. Gezielte Läufe (`specs`) bleiben auf einem Runner.
 
 ## 26.12.2026: „Für dich“ zeigt die neuesten Fragen, Reviews und Pläne zuerst (Karte 229A5A87, f-48fa4710)
 

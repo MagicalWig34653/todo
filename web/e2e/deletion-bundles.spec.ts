@@ -162,7 +162,7 @@ test('one bundle: a selection is deleted with one tap, the rest is rejected with
 	await card.getByTestId('bundle-confirm').click();
 	// The result stays on the card until "Weiter"; what is still open follows as a card of its own.
 	await expect(page.getByTestId('bundle-outcome')).toHaveText('3 gelöscht. Das ist nicht rückgängig zu machen.');
-	await expect(page.getByTestId('bundle-left')).toHaveText('2 weitere sind noch offen und folgen im Stapel.');
+	await expect(page.getByTestId('bundle-left')).toHaveText('2 weitere sind noch offen.');
 	await expect(page.locator('[data-testid="bundle-card"][data-state="decided"]').getByTestId('bundle-title')).toHaveText('3 Anhänge an „Startseite neu“ löschen');
 	expect(await files()).toEqual(['startseite-dunkel-alt.png', 'startseite-mobil-alt.png']);
 	await shot('03-bestaetigt');

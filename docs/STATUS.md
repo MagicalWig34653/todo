@@ -18,6 +18,7 @@
 - Server: `forYou.decisionStack` am Konto (Standard an), per REST und MCP; Handbuch 1.119.0, `oauth-mcp` 1.55.0.
 - PWA: Schalter „Als Stapel“ auf „Für dich“; aus zeigt die frühere Liste. Projekt-Überblick wieder mit den Reitern „Offene Fragen“ und „Reviews“ samt Sammelfreigabe; `ProjectDecisionStack` ist gelöscht. Regeln: `docs/ENTSCHEIDUNGEN.md` (2D66CC0A).
 - Nicht Teil davon: iPhone-App (Karte `082982D7`). Wirkt erst nach Linos Deploy.
+- Nachtrag: PR #446 ist gemergt (`38cfaf8aa`), Image `sha-38cfaf8`. Der volle Browser-Lauf auf main lief ins Zeitlimit; er ist jetzt auf 5 Runner verteilt, `deletion-bundles` und `ui-nav` sind an die neue Oberfläche angepasst. Offen: ein voller grüner Lauf.
 
 ## 27.12.2026: Entscheidungsstapel, zweite Runde (Karte `8D7100AF`, f-5b3e9306; Branch `brain/decision-stack-8d7100af`, PR #424, kein Merge, kein Deploy)
 
