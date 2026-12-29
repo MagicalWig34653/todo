@@ -1,6 +1,6 @@
 # Linux-Geräte: Programm und Schnittstelle zum Server
 
-Stand: 27.12.2026. Das Programm liegt in `linux-node/`, der Vertrag zum Gerät in [`contracts/device-node.yaml`](../contracts/device-node.yaml), der für Menschen und Agenten in [`contracts/devices.yaml`](../contracts/devices.yaml), die Entscheidung in [ADR 0056](adr/0056-linux-geraeteprogramm.md). Server, MCP und Web sind gebaut (Branch `brain/devices-linux-6c6fc1e0`, nicht gemergt).
+Stand: 27.12.2026. Das Programm liegt in `linux-node/`, der Vertrag zum Gerät in [`contracts/device-node.yaml`](../contracts/device-node.yaml), der für Menschen und Agenten in [`contracts/devices.yaml`](../contracts/devices.yaml), die Entscheidung in [ADR 0057](adr/0057-linux-geraeteprogramm.md). Server, MCP und Web sind gebaut (Branch `brain/devices-linux-6c6fc1e0`, nicht gemergt).
 
 ## Ablauf
 

@@ -251,7 +251,7 @@ struct AgentController: RouteCollection {
 
     @Sendable func pair(_ req: Request) async throws -> DeviceTokenResponse {
         let body = try req.content.decode(CompletePairingRequest.self)
-        // A code made for a compute device yields a device of /v1/node only, never a runner of an account (ADR 0056).
+        // A code made for a compute device yields a device of /v1/node only, never a runner of an account (ADR 0057).
         if let device = try await ComputeController.pair(code: body.code, on: req.db) { return device }
         guard let pairing = try await RunnerPairing.query(on: req.db).filter(\.$codeHash == AuthSupport.hash(body.code)).first() else {
             throw Abort(.unauthorized)

@@ -1,8 +1,8 @@
 # Arbeitsplan
 
-## Checkpoint 28.12.2026 – Geräte-Härtung (Karte `6C6FC1E0`, PR #419)
+## Checkpoint 29.12.2026 – Geräte-Härtung (Karte `6C6FC1E0`, PR #419)
 
-- Gerätevertrag und MCP-Rechte sind integriert und auf SQLite geprüft. Nächster Schritt: MariaDB, CI und den vollständigen Ablauf vom Einbinden bis zum Entfernen mit dem echten Geräteprogramm prüfen. Danach folgt die Nachprüfung vor dem Zusammenführen. Kein Deploy. Stand in [STATUS](STATUS.md).
+- Gerätevertrag, MCP-Rechte und Geräteablauf sind auf `8599b9a3b` belegt. Acht Bilder hängen an Karte `6C6FC1E0`. Nach dem Abgleich mit `main` (`ff7b4f594`) folgen CI, MariaDB und der vollständige Ablauf mit dem echten Linux-Gerät auf dem neuen PR-Kopf. Danach steht die unabhängige Nachprüfung an. Stand in [STATUS](STATUS.md).
 
 ## Checkpoint 26.12.2026 – Entscheidungsstapel (`8D7100AF`, f-58d62e49)
 
@@ -149,6 +149,7 @@ Beim Aufteilen von `STATUS.md` (Karte 94D54719) aus den Einträgen bis 08.12. ge
 ### Server und PWA
 - `settings rotate-key` verschlüsselt Deploy- und Webhook-Geheimnisse nicht neu (`KONFIGURATION.md`, am Code bestätigt).
 - „Jetzt“, Warteliste: Tooltip zeigt die rohe ISO-Zeit (`NowWaitingList.svelte`, am Code bestätigt).
+- Unterprojekte in Verbindungen (`BBD9F607`, ADR 0056): fertig und lokal grün, auch auf MariaDB und im Browser (Nachweise in `docs/STATUS.md`, 25.12.2026); offen sind Zusammenführen, Release und Deploy (Lino); die Apple-App zeigt den Haken noch nicht und rechnet ihre Vorschau ohne ihn. PR 348 prüft, ob eine Auswahl wachsen kann: `SelectionRule.canGrow` nutzen, der Haken zählt dazu.
 - `scripts/swarm-smoke.sh` läuft nirgends; kein Lauf auf Test-Swarm, `PINNED_NODE` ungedeckt.
 - Grenzen/Schutz: keine Ratenbegrenzung für Deploy-Test/Abgleich und GitHub-Leseanfragen, keine je Projekt; FTPS-Rebinding zwischen Prüfung und Verbindung; Passwortwechsel und Passkey-Widerruf beenden keine Sitzungen; Rate-Limit hinter Reverse Proxy zählt dessen IP; kein Passkey-Step-up beim Erteilen der Brain-Vollmacht; Einwilligung (Datenschutz) wird nur in Clients durchgesetzt.
 - Daten: Listen (Planung, Teams) nicht seitenweise; Suche ohne Index; Kanban-/Aufgabenantworten groß; SyncRecorder vergleicht ganzen Baum; Sync ohne Tombstones bei Kontolöschung; Parser schneidet bei NUL ab, `%`-Zonen und führende Nullen ungeprüft; keine Malware-/Bild-/PDF-Prüfung bei Anhängen.

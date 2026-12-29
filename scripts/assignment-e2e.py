@@ -75,7 +75,7 @@ err, text, _ = tool(agent, "set_assignee", {"taskID": design_card, "assigneeID":
 check("MCP refuses an unknown account the same way", err and text == "invalid_assignee", text)
 st, outside_task = http("POST", "/v1/tasks", {"projectID": outside, "title": "Hidden"}, owner_s)
 err, text, _ = tool(agent, "set_assignee", {"taskID": outside_task["id"], "assigneeID": owner})
-check("MCP outside the grant is not_found", err and text == "not_found", text)
+check("MCP outside the grant is not released", err and "project_not_released" in text, text)
 
 
 def for_me(session):

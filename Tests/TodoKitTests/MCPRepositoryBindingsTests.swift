@@ -95,7 +95,7 @@ final class MCPRepositoryBindingsTests: XCTestCase {
             XCTAssertEqual(over.text, "too_many_bindings")
             let other = try f.other.requireID().uuidString
             let taken = try await call(f, "bind_repository", ["projectID": other, "repository": "local/repo-3"], access: access)
-            XCTAssertEqual(taken.text, "not_found", "other project is outside the grant")
+            XCTAssertEqual(taken.text, notReleased, "the other project is outside the grant")
         }
     }
 
@@ -107,7 +107,7 @@ final class MCPRepositoryBindingsTests: XCTestCase {
                                  ("get_sync_status", ["projectID": other, "repository": "local/x"]),
                                  ("record_sync", ["projectID": other, "summary": "x", "repository": "local/x"])] as [(String, [String: Any])] {
                 let r = try await call(f, name, args, access: access)
-                XCTAssertEqual(r.text, "not_found", name)
+                XCTAssertEqual(r.text, notReleased, name)
             }
         }
     }

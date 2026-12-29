@@ -30,6 +30,7 @@ export const deBrainMandate = {
 	'brainMandate.audit.number': 'Nr. {n} von {count}',
 	'brainMandate.undo.until': 'möglich bis {when}',
 	'brainMandate.audit.connection': 'Verbindung „{name}“',
+	'brainMandate.audit.withSubprojects': 'mit Unterprojekten, auch künftigen',
 	'brainMandate.audit.addedScopes': 'Neue Rechte: {scopes}',
 	'brainMandate.audit.undoneAt': 'Rückgängig gemacht am {when}',
 	'brainMandate.undo': 'Rückgängig',

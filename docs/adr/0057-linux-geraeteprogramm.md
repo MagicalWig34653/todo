@@ -1,4 +1,4 @@
-# ADR 0056 – Programm für Linux-Geräte
+# ADR 0057 – Programm für Linux-Geräte
 
 Stand: 26.12.2026. Geräteseite umgesetzt und auf zwei Debian-13-VMs sowie in GitHub Actions geprüft; Server und Oberfläche folgen (Teil 2). Vor dem Zusammenführen steht eine eigene Sicherheitsprüfung aus.
 

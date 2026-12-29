@@ -1,7 +1,7 @@
 import Fluent
 import Vapor
 
-// Compute devices (card 6C6FC1E0, ADR 0056, docs/LINUX-GERAETE.md): machines of the whole instance that run fixed test and
+// Compute devices (card 6C6FC1E0, ADR 0057, docs/LINUX-GERAETE.md): machines of the whole instance that run fixed test and
 // build jobs. Own tables on purpose: a device token from here never reaches the Mac runner routes, and no account owns a device.
 
 final class ComputeDevice: Model, @unchecked Sendable {

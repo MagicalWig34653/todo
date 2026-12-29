@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: |
     Interface between the device program in linux-node/ and the Todolino server. Explanation in German:
-    docs/LINUX-GERAETE.md, decision: docs/adr/0056-linux-geraeteprogramm.md.
+    docs/LINUX-GERAETE.md, decision: docs/adr/0057-linux-geraeteprogramm.md.
 
     Pairing reuses POST /v1/runner/pair (contracts/agents.yaml). What people and agents do with devices is in
     contracts/devices.yaml.

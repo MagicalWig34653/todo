@@ -7,6 +7,31 @@ import Vapor
 enum BrainConnectionUndo {
     /// How long a change stays undoable.
     static let window: TimeInterval = 30 * 86_400
+    /// `detail` of the project rows of `set_connection_projects`, as JSON (ADR 0056); `connection.renewed` and `created` name scopes there.
+    struct RowDetail: Codable {
+        /// The change set or removed this project's tick for sub-projects.
+        var ticked: Bool?
+        /// The connection reached the project before; only the tick is new.
+        var tickOnly: Bool?
+        /// On one row of the change: everything it changed in the stored selection, so that undoing is exact.
+        var delta: SelectionDelta?
+
+        init(ticked: Bool, tickOnly: Bool, delta: SelectionDelta?) {
+            self.ticked = ticked ? true : nil; self.tickOnly = tickOnly ? true : nil; self.delta = delta
+        }
+        init?(of row: BrainConnectionAudit) {
+            guard row.kind == "connection.project_added" || row.kind == "connection.project_removed", let detail = row.detail,
+                  let value = try? JSONDecoder().decode(Self.self, from: Data(detail.utf8)) else { return nil }
+            self = value
+        }
+        func encoded() throws -> String? {
+            guard ticked != nil || tickOnly != nil || delta != nil else { return nil }
+            return String(decoding: try JSONEncoder().encode(self), as: UTF8.self)
+        }
+    }
+    static func scopes(of rows: [BrainConnectionAudit]) -> Set<String> {
+        Set(rows.filter { RowDetail(of: $0) == nil }.compactMap(\.detail).flatMap { $0.split(separator: " ").map(String.init) })
+    }
 
     static func undoable(_ row: BrainConnectionAudit, target: OAuthGrant?, now: Date = Date()) -> Bool {
         guard row.undoneAt == nil, row.createdAt > now.addingTimeInterval(-window), let target else { return false }
@@ -70,15 +95,27 @@ enum BrainConnectionUndo {
                 try await target.save(on: tx)
             case "connection.created":
                 target.revoke(.person); try await target.save(on: tx)
-            case "connection.project_added":
-                for r in rows { _ = try await target.exclude(r.projectID, on: tx) }
-            case "connection.project_removed":
-                for r in rows {
-                    _ = try await access.project(r.projectID)
-                    _ = try await target.include(r.projectID, on: tx)
+            case "connection.project_added", "connection.project_removed":
+                let removal = row.kind == "connection.project_removed"
+                if removal { for r in rows { _ = try await access.project(r.projectID) } }
+                let deltas = rows.sorted { $0.createdAt > $1.createdAt }.compactMap { RowDetail(of: $0)?.delta }
+                let reached = Set(try await target.resolveProjects(on: tx, locking: true))
+                for delta in deltas { try await target.revert(delta, on: tx) }
+                // Undoing an addition never adds: an exclusion it takes back may have become needed by a later tick further up.
+                // One the person cannot read right now stays excluded, a later share must not bring it in.
+                if !removal {
+                    var stay = Set(target.effectiveProjects).subtracting(reached)
+                    for id in deltas.reduce(into: Set<UUID>(), { $0.formUnion($1.gained.excluded) }) where (try? await access.project(id)) == nil { stay.insert(id) }
+                    try await target.leaveOut(stay, limit: .max, on: tx)
+                }
+                // Rows from before ADR 0056 carry no delta: project by project, as before.
+                if deltas.isEmpty {
+                    for r in rows {
+                        if removal { _ = try await target.include(r.projectID, on: tx) } else { _ = try await target.exclude(r.projectID, on: tx) }
+                    }
                 }
             case "connection.renewed":
-                let scopes = Set(rows.compactMap(\.detail).flatMap { $0.split(separator: " ").map(String.init) })
+                let scopes = Self.scopes(of: rows)
                 if !scopes.isEmpty { target.scopes = target.scopes.filter { !scopes.contains($0) }; try await target.save(on: tx) }
                 for r in rows where r.projectID != r.targetGrantID { _ = try await target.exclude(r.projectID, on: tx) }
             default: throw Abort(.notFound)

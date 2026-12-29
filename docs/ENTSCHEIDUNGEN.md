@@ -41,6 +41,7 @@
 - [Anhänge in der App ansehen: eine Ansicht, PDF mit pdf.js (05.12.2026, Karte 4667F414) — für Review-Varianten überholt am 15.12. (siehe unten)](#anhänge-in-der-app-ansehen-eine-ansicht-pdf-mit-pdfjs-05122026-karte-4667f414--für-review-varianten-überholt-am-1512-siehe-unten)
 - [Runner-Lauf bekommt ein kurzlebiges MCP-Token, Weg A (05.12.2026, Karte C68A66E3)](#runner-lauf-bekommt-ein-kurzlebiges-mcp-token-weg-a-05122026-karte-c68a66e3)
 - [Eingangsbestätigung ist eine Reaktion, keine Antwort (05.12.2026, Karte 8727B0D2)](#eingangsbestätigung-ist-eine-reaktion-keine-antwort-05122026-karte-8727b0d2)
+- [Verbindungen schließen Unterprojekte per Haken ein (25.12.2026, Karte BBD9F607)](#verbindungen-schließen-unterprojekte-per-haken-ein-25122026-karte-bbd9f607)
 - [Einzelne Runner-Bindung widerrufen (05.12.2026, Karte 54374037)](#einzelne-runner-bindung-widerrufen-05122026-karte-54374037)
 - [ChatGPT als MCP-Client: Origin und Basic-Auth (05.12.2026, Karte D59716DA)](#chatgpt-als-mcp-client-origin-und-basic-auth-05122026-karte-d59716da)
 - [Bildansicht mit einem gemeinsamen Zoom-Bauteil; Review-Dateien eindeutig (05.12.2026, Karten 992DDF0D und BE8064D1)](#bildansicht-mit-einem-gemeinsamen-zoom-bauteil-review-dateien-eindeutig-05122026-karten-992ddf0d-und-be8064d1)
@@ -158,9 +159,9 @@
   Grund: vorher sah derselbe Fehler je nach Seite anders aus und stand doppelt. Konflikte und Meldungen in Dialogen bleiben.
 - Ohne geladene Daten keine Aussage („Keine verbunden“, „nichts geteilt“), sondern Platzhalter oder Fehler.
 
-## 26.12.2026: Linux-Geräteprogramm ohne Docker, nur feste Auftragsarten (Karte `6C6FC1E0`, ADR 0056)
+## 26.12.2026: Linux-Geräteprogramm ohne Docker, nur feste Auftragsarten (Karte `6C6FC1E0`, ADR 0057)
 
-- Entscheidung: Eine Python-Datei ohne Fremdpakete als systemd-Dienst; Grenzen und abgeschlossener Bereich über systemd, Platz über ein eigenes Laufwerk; nur ausgehende HTTPS-Abfragen; Kopplung mit dem vorhandenen Einmalcode (ADR 0008). Einzelheiten: [ADR 0056](adr/0056-linux-geraeteprogramm.md), [LINUX-GERAETE.md](LINUX-GERAETE.md).
+- Entscheidung: Eine Python-Datei ohne Fremdpakete als systemd-Dienst; Grenzen und abgeschlossener Bereich über systemd, Platz über ein eigenes Laufwerk; nur ausgehende HTTPS-Abfragen; Kopplung mit dem vorhandenen Einmalcode (ADR 0008). Einzelheiten: [ADR 0057](adr/0057-linux-geraeteprogramm.md), [LINUX-GERAETE.md](LINUX-GERAETE.md).
 - Grund: Der Entwurf ist freigegeben (26.12.). Docker-Zugriff entspräche Root, systemd ist auf den Zielgeräten vorhanden.
 
 ## 27.12.2026: Geräte im Server (Karte `6C6FC1E0`, Teil 2)
@@ -598,6 +599,18 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Reaktionen lösen weder Aktivitätsereignis noch Webhook noch Wächter-Weckruf aus (sie sind keine Nachricht); die Live-Aktualisierung läuft über die Aufgabe.
 - Grund: Lino (5.12. 11:05, HITL): eine reine „weitergegeben“-Nachricht soll ein kleines Icon an seiner Nachricht sein, wie Reaktionen bei WhatsApp. Eine eigene Tabelle statt Spalte am Kommentar, weil mehrere Handelnde mehrere Marken setzen und der Brain-Kanal (andere Tabelle) dieselbe Darstellung braucht.
 - Offen: Die Quittung des Mac-Wächters (`tools/chat_waechter.py` im Orchestrator, schreibt „Ein Agent hat die Nachricht übernommen“ per `add_comment`) liegt außerhalb dieses Repos und sollte auf `react_to_comment` (`working`) umgestellt werden.
+
+## Verbindungen schließen Unterprojekte per Haken ein (25.12.2026, Karte BBD9F607)
+
+Ausführlich in [ADR 0056](adr/0056-verbindungen-mit-unterprojekten.md). Selbst entschieden, mit Grund:
+
+- **Vorgeschlagen, nicht gesetzt:** Bestehende Verbindungen bekommen den Haken erst mit dem Speichern, sonst würden Rechte still wachsen.
+- **Ein abgewähltes Projekt beendet den Zweig:** Wer „Buchhaltung“ abwählt, meint auch, was darunter liegt.
+- **Abwählen gewinnt auch in älteren Apps (26.12.2026):** Streicht eine App, die den Haken nicht kennt, ein Projekt darunter, wird es ausgeschlossen, auch neben einer Gruppe oder „alle außer“. Sonst käme es über den Haken zurück. Wieder anwählen hebt das auf.
+- **Vollmachten ohne Haken:** Sie erlauben Entscheidungen im Namen der Person und nennen jedes Projekt einzeln.
+- **`project_not_released` nur bei lesbaren Projekten:** Sonst verriete die Antwort, dass es ein fremdes Projekt gibt.
+- **Zusammenführen und Projektseite veröffentlichen (28.12.2026):** Lino hat beides freigegeben (Rückfrage 9842C5FC). Kein Server-Deploy, kein Release.
+- **Handbuch 1.118.0, `oauth-mcp.yaml` 1.54.0 (28.12.2026):** `main` hat 1.117.0 und 1.53.0 inzwischen für den Entscheidungsstapel vergeben.
 
 ## Einzelne Runner-Bindung widerrufen (05.12.2026, Karte 54374037)
 
