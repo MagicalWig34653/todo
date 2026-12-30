@@ -31,6 +31,7 @@ public func routes(_ app: Application) throws {
     try app.register(collection: AvatarController())
     try registerPreferences(app)
     try app.register(collection: PlanningController())
+    try app.register(collection: TaskModeController())
     try app.register(collection: CollaborationController())
     try app.register(collection: AssistantController())
 

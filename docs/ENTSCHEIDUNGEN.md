@@ -2047,6 +2047,15 @@ Entscheidungen bei der Umsetzung (Begründung):
 
 - **Eigene wartende Pläne (27.12., f-fba2d0ec):** Die Kürzung auf 10 nimmt „Meine“ keinen Plan weg; der Feed liefert die abgeschnittenen Pläne, die das Konto betreffen, zusätzlich als `cutPlans` (Feed 1.6.0, additiv). Grund: „Meine“ liest Pläne aus dem Feed; „Alle“ bleibt unverändert bei 10. Befund B4 der Abnahme f-48fa4710.
 
+## 30.12.2026: Kartenmodi Normal, Schnellspur, Zerg (Karte E0F78191, Teil 1)
+
+- Auftrag: Modi wie im freigegebenen Entwurf (Lino 29.12.); Zerg starten darf vorerst nur Lino. Schnittstelle: `docs/TASK-MODES.md`.
+- **Kontingent-Besitzer = ältestes Administratorkonto** (wie beim Start des API-Zugangs). Grund: keine zweite Rechteverwaltung für ein Konto; ein Schalter folgt erst, wenn mehrere Konten ein Kontingent haben.
+- **Zerg startet nie über MCP**, auch nicht mit Linos Verbindung. Grund: Agents handeln mit seiner Verbindung; der Server kann „von sich aus“ sonst nicht erkennen.
+- **Beenden und Ändern einer Zerg-Karte nur durch den Besitzer.** Grund: sein Kontingent, seine Entscheidung.
+- **Modus ist ein Feld der Karte ohne neue Version.** Grund: Ein Moduswechsel soll keinem Agenten mit `update_task` einen Konflikt bescheren.
+- **Board-Reihenfolge bleibt** (Spalten und Ziehen unverändert); die Zerg-Karte fällt durch ihr Aussehen auf. Die Vergabereihenfolge liefert `get_task_modes`.
+
 ## 26.12.2026: Knöpfe wirken sofort (Karte AC2D6402, Teil A, f-a1c8ed67)
 
 - **Entscheidung:** Ein Tipp zeigt sein Ergebnis sofort, der Server erfährt es im Hintergrund. Grund: Lino 26.12. („es sind nur maximal 3s aber es hängt halt noch“).

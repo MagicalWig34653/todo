@@ -121,6 +121,9 @@ struct TaskDTO: Content {
     let createdVia: String?
     let createdViaConnectionID: UUID?
     let createdViaName: String?
+    /// Card mode (`fast` | `zerg`, omitted when normal) and the reported numbers of a Zerg card.
+    let mode: String?
+    let zerg: ZergReport?
     /// Creation and last change of the task (the PWA and the app show them as "erstellt" / "zuletzt geändert").
     let createdAt: Date?
     let updatedAt: Date?
@@ -144,6 +147,8 @@ struct TaskDTO: Content {
         createdVia = t.createdVia; createdViaConnectionID = t.createdViaConnectionID; createdViaName = t.createdViaName
         columnID = t.columnID
         boardPosition = t.boardPosition
+        mode = t.mode
+        zerg = ZergReport(t)
         assigneeID = t.assigneeID
         assigneeConnectionID = t.assigneeConnectionID
         assigneeConnectionName = t.assigneeConnectionID == nil ? nil : t.assigneeConnectionName

@@ -158,6 +158,11 @@ final class TodoTask: Model, @unchecked Sendable {
     @OptionalField(key: "created_via") var createdVia: String?
     @OptionalField(key: "created_via_connection_id") var createdViaConnectionID: UUID?
     @OptionalField(key: "created_via_name") var createdViaName: String?
+    /// Card mode (card E0F78191): `fast` | `zerg`; nil = normal. The numbers belong to a Zerg card (`TaskModes/`).
+    @OptionalField(key: "mode") var mode: String?
+    @OptionalField(key: "zerg_agents") var zergAgents: Int?
+    @OptionalField(key: "zerg_quota_percent") var zergQuotaPercent: Int?
+    @OptionalField(key: "zerg_reported_at") var zergReportedAt: Date?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @Timestamp(key: "updated_at", on: .update) var updatedAt: Date?
     /// Set while the card lies in the trash (ADR 0054). Fluent leaves such rows out of every query unless it asks
@@ -168,7 +173,7 @@ final class TodoTask: Model, @unchecked Sendable {
         [
             _id, _ownerID, _projectID, _title, _details, _status, _version, _columnID, _boardPosition,
             _assigneeID, _assigneeConnectionID, _assigneeConnectionName, _createdVia, _createdViaConnectionID,
-            _createdViaName, _createdAt, _updatedAt, _deletedAt
+            _createdViaName, _mode, _zergAgents, _zergQuotaPercent, _zergReportedAt, _createdAt, _updatedAt, _deletedAt
         ]
     }
     func output(from output: any DatabaseOutput) throws {
@@ -179,7 +184,8 @@ final class TodoTask: Model, @unchecked Sendable {
         try _assigneeConnectionName.output(from: output); try _createdVia.output(from: output);
         try _createdViaConnectionID.output(from: output); try _createdViaName.output(from: output);
         try _createdAt.output(from: output); try _updatedAt.output(from: output);
-        try _deletedAt.output(from: output);
+        try _deletedAt.output(from: output); try _mode.output(from: output); try _zergAgents.output(from: output);
+        try _zergQuotaPercent.output(from: output); try _zergReportedAt.output(from: output);
     }
     init(ownerID: UUID, projectID: UUID, title: String, details: String = "", status: String = "open") {
         self.ownerID = ownerID

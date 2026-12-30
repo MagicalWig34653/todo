@@ -416,3 +416,7 @@ Bewusst ohne MCP: Zusammenfassung lesen (`GET /v1/usage/summary`) sowie Preise u
 | `list_for_me` | tasks:read | A | `GET /v1/for-me` |
 
 `ask_question` und `request_review` nehmen `assigneeID` wie REST. Gleiche Fachregeln; zusätzlich gilt die Projektliste der Verbindung.
+
+## Kartenmodi (30.12.2026, Handbuch 1.121.0, Karte E0F78191)
+
+`get_task_modes`, `set_task_mode`, `report_zerg`. Absicht ohne Parität: Zerg starten geht nur in PWA/App (`zerg_needs_person` über MCP), siehe `docs/TASK-MODES.md`.

@@ -102,7 +102,8 @@ final class RunMCPTokenTests: XCTestCase {
         let (_, _, token) = try await claimWithToken(f)
         let accountTools = ["list_channel_messages", "post_channel_message", "start_call", "list_calls", "report_seats",
                             "get_seats", "report_machines", "get_machines", "report_usage", "list_labels", "create_label", "update_label", "delete_label",
-                            "list_filters", "run_filter", "list_project_groups", "list_runner_devices", "revoke_runner_binding"]
+                            "list_filters", "run_filter", "list_project_groups", "list_runner_devices", "revoke_runner_binding",
+                            "get_task_modes", "set_task_mode", "report_zerg"]
         for tool in accountTools {
             let r = try await call(f, token, tool, ["text": "hello", "seats": [Any]()])
             XCTAssertEqual(r.text, "insufficient_scope", tool)
