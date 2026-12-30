@@ -18,7 +18,7 @@ test('the catalog shows every building block', async ({ page }) => {
 });
 
 // The blocks of the Toddler element catalog. With SHOTS each one is also written as a picture, light and dark.
-const PICTURED = ['stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'dot-glyph'];
+const PICTURED = ['stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'dot-glyph', 'task-mode'];
 for (const mode of ['light', 'dark'] as const) {
 	test(`a picture of each block (${mode})`, async ({ page }) => {
 		test.skip(!process.env.SHOTS, 'pictures are written for CI and for people, not compared');
