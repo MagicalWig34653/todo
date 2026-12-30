@@ -173,7 +173,9 @@ test('the Deploy tab counts the differing files on the dot screen, on a phone wi
 	await noOverflow('deploy tab 390');
 	await expect(view().getByTestId('deploy-transfer')).toBeInViewport({ ratio: 1 });
 	await expect(view().getByTestId('deploy-sync-file').first()).toBeInViewport();
-	// Really visible: the fixed bottom bar must not lie over the first file name.
+	// Really visible: the fixed bottom bar must not lie over the first file name. Checked 44 px short of the phone height,
+	// as reserve for wider fonts.
+	await page.setViewportSize({ width: 390, height: 800 });
 	await expect.poll(() => view().getByTestId('deploy-sync-open').first().evaluate((name) => {
 		const box = name.getBoundingClientRect();
 		const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
