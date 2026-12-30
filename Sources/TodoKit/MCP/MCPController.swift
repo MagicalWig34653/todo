@@ -166,7 +166,7 @@ struct MCPController: RouteCollection {
             "inputSchema": .object(["type": .string("object"), "properties": .object(properties), "required": .strings(required), "additionalProperties": .bool(false)])]) }
     }
     /// All tools: the planning core (below) plus the command-center/workflow tools (`MCPWorkflowTools.swift`).
-    static let tools: [Tool] = coreTools + workflowTools + syncTools + eventTools + actionTools + projectTools + planningTools + discoveryTools + sharingTools + activityTools + boardTools + accountTools + runTools + channelTools + liveSessionTools + connectionTools + deletionTools + pipelineTools + usageTools + deployTools + assignmentTools + seatsTools + machineTools + runningTools + callTools + voiceTools + avatarTools
+    static let tools: [Tool] = coreTools + workflowTools + syncTools + eventTools + actionTools + projectTools + planningTools + discoveryTools + sharingTools + activityTools + boardTools + accountTools + runTools + channelTools + liveSessionTools + connectionTools + deletionTools + pipelineTools + usageTools + deployTools + assignmentTools + seatsTools + machineTools + runningTools + callTools + voiceTools + avatarTools + taskModeTools
     /// Task access = the grant lists the task's project AND the user's current role suffices (REST rules).
     func task(_ id: UUID, user: User, grant: OAuthGrant, db: any Database, role: ProjectRole = .read) async throws -> TodoTask {
         let task = try await ProjectAccess(user: user, db: db).task(id, role: role)
@@ -275,6 +275,8 @@ struct MCPController: RouteCollection {
             return try .encoded(TaskDTO(task))
         case "create_task": return try await callCreateTask(a, user: user, grant: grant, db: db)
         case "update_task": return try await callUpdateTask(a, user: user, grant: grant, db: db)
+        case "get_task_modes", "set_task_mode", "report_zerg":
+            return try await callTaskMode(name, a, user: user, grant: grant, db: db)
         case "list_comments":
             let task = try await task(uuid(a["taskID"]), user: user, grant: grant, db: db)
             var query = try TaskComment.query(on: db).filter(\.$taskID == task.requireID())

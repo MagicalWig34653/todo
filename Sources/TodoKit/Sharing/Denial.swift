@@ -11,6 +11,8 @@ struct Denial: AbortError {
     /// Sentences for the reason codes thrown with `.forbidden`; a test fails when a new code has none.
     static let reasonSentences: [String: String] = [
         "assistant_not_available": "Der Assistent ist für dein Konto nicht freigeschaltet. Ändern kann das die Server-Verwaltung.",
+        "zerg_holder_only": "Zerg startet, ändert und beendet nur, wer das Kontingent dafür bereitstellt.",
+        "zerg_needs_person": "Zerg startet nur der Mensch selbst in Todolino, nie ein Agent.",
         "cannot_answer_own_question": "Wer eine Rückfrage gestellt hat, beantwortet sie nicht selbst. Das macht eine andere Person im Projekt.",
         "cannot_decide_own_plan": "Wer einen Plan vorgelegt hat, entscheidet ihn nicht selbst. Das macht eine andere Person mit Bearbeiten im Projekt.",
         "cannot_decide_own_review": "Wer ein Review angefragt hat, entscheidet es nicht selbst. Das macht eine andere Person mit Bearbeiten im Projekt.",

@@ -1,4 +1,4 @@
-<!-- manual-version: 1.121.0 -->
+<!-- manual-version: 1.122.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -215,6 +215,15 @@ The card shows people, while you work, what you are doing: your current step and
 - Limits: 60 events per minute per session and 120 per minute per card (`429 rate_limited`), the newest 500 events per card are kept. Sessions and events are deleted automatically 3 days after the card is done; reopening the card keeps them.
 - Report sparingly: a step when it changes, an event for something a person following along would want to see. Not every shell command.
 
+## Card modes (since 1.122.0)
+
+Every card has a mode: `normal` (waits its turn), `fast` (before all normal cards) or `zerg` (the next free seat before everything, also before priority 1; running work is never stopped). Task answers carry `mode` (omitted when normal) and, for a Zerg card, the reported `zerg` numbers. Orchestrators read the queue with `get_task_modes {}`.
+
+- **Never start Zerg yourself.** The server refuses `zerg` over MCP (`zerg_needs_person`): only the person who holds the agent quota starts it, in the app or the PWA. Never ask an agent path around this.
+- `set_task_mode {id, mode: normal|fast}` sets the other modes. `normal` also ends a Zerg card (holder's connection only): bring running work to a clean end, start nothing new for Zerg.
+- Zerg: up to 10 agents only for really independent parts, otherwise one with priority; at most 50 % of the 5-hour quota per card, then one agent continues and the person is told; tests, checks and approvals stay, run them in parallel where possible; one Zerg card at most (a second start moves the first to `fast`, the server does that).
+- The orchestrator reports real numbers with `report_zerg {id, agents?, quotaPercent?}`; omit what you did not measure, the card shows nothing for it.
+
 ## Usage reports (cost efficiency)
 
 - `report_usage {rows: [...]}` (scope `tasks:write`, REST `POST /v1/usage`, contract `contracts/usage.yaml`): report aggregated token counters for the account's cost efficiency page. Meant for a collector, not for normal card work. **Counters and ids only:** never prompts, titles, file paths, account names or e-mail addresses; unknown fields are rejected (`unknown_field`; an unknown top-level argument over MCP is `invalid_arguments`).
@@ -345,6 +354,9 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `report_machines` | machines:write | Report measurements of this account's machines; unreported values stay unknown. |
 | `get_machines` | tasks:read | Read the machines as the person sees them on the page "Rechner". |
 | `get_running_work` | tasks:read | What runs in the projects you may read, as on the page "Läuft gerade": step per card, no machine or account names. |
+| `get_task_modes` | tasks:read | Unfinished cards in Zerg or fast lane, in hand-out order. |
+| `set_task_mode` | tasks:write | Set normal or fast (also ends a Zerg card); Zerg itself starts only in the app or PWA. |
+| `report_zerg` | tasks:write | Orchestrator: real agent and quota numbers of the Zerg card. |
 | `start_call` | tasks:write | Ring the person of this account on the iPhone (VoIP push, CallKit); `missed` at once when no phone is reachable. |
 | `list_calls` | tasks:read | The call log of this account: answered, declined, missed, newest first. |
 | `get_daily_brief` | tasks:read | Daily brief: what waits for the person, orphaned claims, stale projects, running, done since a date; `format=line` gives one short line. |
@@ -506,6 +518,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboarding and keeping Todolino current").
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
+
+**Changed in 1.122.0:** card modes Normal, fast lane and Zerg (card E0F78191, `contracts/task-modes.yaml` 1.0.0, `oauth-mcp.yaml` 1.57.0), additive. New tools `get_task_modes`, `set_task_mode`, `report_zerg` (scopes `tasks:read`/`tasks:write`, no new scope). Task answers carry `mode` and `zerg`.
 
 **Changed in 1.121.0:** `get_running_work` (card 9584F344, `contracts/running-work.yaml` 1.0.0), the page "Läuft gerade" for accounts without a machine of their own. Existing scope `tasks:read`.
 

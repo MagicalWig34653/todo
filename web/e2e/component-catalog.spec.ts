@@ -13,12 +13,12 @@ const shift = (page: Page, testid: string) =>
 
 test('the catalog shows every building block', async ({ page }) => {
 	await open(page);
-	for (const id of ['lock-note', 'button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'radio', 'stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'dot-glyph', 'resize-handle'])
+	for (const id of ['lock-note', 'button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'radio', 'stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'task-mode', 'dot-glyph', 'resize-handle'])
 		await expect(page.getByTestId(`block-${id}`)).toBeVisible();
 });
 
 // The blocks of the Toddler element catalog. With SHOTS each one is also written as a picture, light and dark.
-const PICTURED = ['stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'dot-glyph'];
+const PICTURED = ['stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'dot-glyph', 'task-mode'];
 for (const mode of ['light', 'dark'] as const) {
 	test(`a picture of each block (${mode})`, async ({ page }) => {
 		test.skip(!process.env.SHOTS, 'pictures are written for CI and for people, not compared');

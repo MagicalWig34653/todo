@@ -61,6 +61,7 @@
 	import CardConversation from './CardConversation.svelte';
 	import { Answer } from '#lib/components/ui/question/index.js';
 	import CardHeader from './CardHeader.svelte';
+	import CardMode from './CardMode.svelte';
 	import CardPipeline from './CardPipeline.svelte';
 	import CardRuns from './CardRuns.svelte';
 	import CardReport from './CardReport.svelte';
@@ -582,6 +583,9 @@ async function deleteTask() {
 							<Ticks class="min-w-0 flex-1" count={10} {percent} aria-label={t('cc.card.progress', { percent })} />
 							<span class="text-xs font-medium" data-tabular>{percent} %</span>
 						</div>
+					{/if}
+					{#if task && isTask && ctx}
+						{#key task.id}<CardMode {task} onchanged={changed} />{/key}
 					{/if}
 				{/if}
 

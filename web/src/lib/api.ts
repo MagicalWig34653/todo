@@ -80,6 +80,18 @@ export interface TaskPlanningSummary {
 }
 /** ADR 0046: the channel of a write. `mcp` = an agent connection; absent on older data. */
 export type Channel = 'app' | 'web' | 'mcp';
+export type TaskMode = 'normal' | 'fast' | 'zerg';
+export interface ZergReport {
+	agents?: number | null;
+	quotaPercent?: number | null;
+	reportedAt: string;
+}
+export interface TaskModeState {
+	mode: TaskMode;
+	zerg?: ZergReport | null;
+	canChange: boolean;
+	canZerg: boolean;
+}
 export interface Task {
 	createdVia?: Channel | null;
 	/** Connection name and id, only for `mcp`. */
@@ -103,6 +115,10 @@ export interface Task {
 	/** Agent connection the card is handed to (card D784060E) and its name; absent when none. */
 	assigneeConnectionID?: string | null;
 	assigneeConnectionName?: string | null;
+	/** Card mode (contracts/task-modes.yaml); absent = normal. */
+	mode?: 'fast' | 'zerg';
+	/** Only for a Zerg card with a report: the orchestrator's real numbers. */
+	zerg?: ZergReport | null;
 	/** Only present in task lists. */
 	planning?: TaskPlanningSummary;
 	/** Only with `listTasks(projectID, true)`: names of the caller's own labels. */
@@ -1918,6 +1934,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			});
 		},
 		deleteTask: (id: string) => request<void>('DELETE', `/tasks/${id}`),
+		taskMode: (id: string) => request<TaskModeState>('GET', `/tasks/${id}/mode`),
+		setTaskMode: (id: string, mode: TaskMode) => request<TaskModeState>('PUT', `/tasks/${id}/mode`, { mode }),
 		/** Deleted cards of projects the person may edit (contracts/openapi.yaml, ADR 0054). */
 		listTrash: () => request<TrashEntry[]>('GET', '/trash'),
 		restoreTask: (id: string) => request<Task>('POST', `/tasks/${id}/restore`),

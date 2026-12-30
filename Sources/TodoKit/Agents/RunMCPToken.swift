@@ -16,7 +16,8 @@ enum RunMCPToken {
     }
 
     /// Tools that act on the account instead of one project; their scopes overlap with board work, so they are named.
-    static let accountTools = Set((MCPController.channelTools + MCPController.callTools + MCPController.seatsTools + MCPController.machineTools + MCPController.runningTools).map(\.name))
+    static let accountTools = Set((MCPController.channelTools + MCPController.callTools + MCPController.seatsTools + MCPController.machineTools
+        + MCPController.runningTools + MCPController.taskModeTools).map(\.name))
         .union(["report_usage", "list_labels", "create_label", "update_label", "delete_label", "list_filters", "run_filter",
                 "list_project_groups", "list_runner_devices", "revoke_runner_binding"])
 

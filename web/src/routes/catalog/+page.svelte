@@ -5,6 +5,7 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Dial } from '#lib/components/ui/dial/index.js';
+	import { ModeTag, ZergButton, ZergFacts, ZergSurface } from '#lib/components/ui/task-mode/index.js';
 	import { Legend } from '#lib/components/ui/legend/index.js';
 	import { DotText } from '#lib/components/ui/dot-text/index.js';
 	import { Radio } from '#lib/components/ui/radio/index.js';
@@ -110,6 +111,19 @@
 		<SwipeDeck labels={{ later: 'Später' }} onswipe={() => undefined}>
 			<Card><div data-swipe-handle><span class="font-semibold">Letzte Karte, nur „Später“</span></div></Card>
 		</SwipeDeck>
+	</div>
+{/snippet}
+
+{#snippet taskModes()}
+	<div class="flex flex-wrap items-center gap-3">
+		<ModeTag mode="fast" />
+		<ModeTag mode="zerg" />
+		<ZergButton label="Zerg it" />
+	</div>
+	<div class="relative isolate flex flex-col gap-3 rounded-2xl p-4" data-zerg>
+		<ZergSurface />
+		<ZergSurface strip />
+		<ZergFacts agents={7} quotaPercent={12} />
 	</div>
 {/snippet}
 
@@ -443,6 +457,7 @@
 		</div>
 	{/snippet}
 	{@render block('task-card', 'Karte mit Zustand', 'Gelber Rand: wartet auf dich. Roter Rand: zu spät. Schraffiert: in Prüfung. Erledigt: leise Schrift.', '<Card lifts signal hatched>…</Card>  <CheckToggle checked priority={2} />', stateCards)}
+	{@render block('task-mode', 'Kartenmodus', 'Schnellspur als Marke; Zerg als laute Taste, bewegter violetter Grund und nur gemeldete Zahlen. Bei „Bewegung reduzieren“ steht alles still.', '<ModeTag mode="fast" /> <ZergButton label="Zerg it" />', taskModes)}
 
 	{#snippet steppers()}
 		<div class="flex flex-wrap items-start gap-x-8 gap-y-4">

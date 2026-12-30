@@ -80,6 +80,7 @@ public func configureDatabase(_ app: Application, settings: DatabaseSettings) th
     app.databases.middleware.use(ChannelStampMiddleware<TodoTask>())
     app.databases.middleware.use(ChannelStampMiddleware<ActivityEvent>())
     app.databases.middleware.use(ChannelStampMiddleware<ProjectActivityEvent>())
+    app.databases.middleware.use(DoneTaskModeMiddleware())
     app.databases.middleware.use(SyncProjectMiddleware())
     app.databases.middleware.use(SyncTaskMiddleware())
     app.databases.middleware.use(SyncColumnMiddleware())
@@ -95,6 +96,8 @@ public func configureMigrations(_ app: Application) {
     app.migrations.add(CreateInitialSchema())
     // Right after the tasks table: every later backfill that reads tasks through the model filters on deleted_at.
     app.migrations.add(AddTaskTrash())
+    // Early like the trash column: later migrations read cards through the model.
+    app.migrations.add(AddTaskMode())
     app.migrations.add(CreateCollaborationSchema())
 
     app.migrations.add(CreateOAuthSchema())

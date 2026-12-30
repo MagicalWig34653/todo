@@ -2,6 +2,7 @@
 import { deNotify } from './de-notify.js';
 import { deNotifyProject } from './de-notify-projekt.js';
 import { deAssign } from './de-assign.js';
+import { deTaskMode } from './de-task-mode.js';
 import { deOverviewFilter } from './de-overview-filter.js';
 import { deChat } from './de-chat.js';
 import { deSettings } from './de-settings.js';
@@ -40,6 +41,7 @@ export const de = {
 	...deNotify,
 	...deNotifyProject,
 	...deAssign,
+	...deTaskMode,
 	...deOverviewFilter,
 	...deSettings,
 	...deAdminSettings,

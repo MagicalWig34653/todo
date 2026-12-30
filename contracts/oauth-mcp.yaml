@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.56.0
+  version: 1.57.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.57.0 (Karte E0F78191, additiv, Handbuch 1.122.0, contracts/task-modes.yaml 1.0.0): neue Werkzeuge get_task_modes (tasks:read), set_task_mode und
+      report_zerg (tasks:write); Karten liefern mode und zerg. Zerg startet nie über MCP.
     1.56.0 (Karte CD765F30, additiv, Handbuch 1.120.0, contracts/deploy.yaml 1.31.0): neues Werkzeug
     set_deploy_target_connections (projects:write, Verwalten); list_deploy_targets nennt maxConnections.
     1.55.0 (Karte 2D66CC0A, additiv, Handbuch 1.119.0, contracts/identity.yaml): get_settings liefert forYou.decisionStack, update_settings nimmt
