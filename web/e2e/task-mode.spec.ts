@@ -87,7 +87,7 @@ test('fast lane is chosen on the card and shown on the board', async () => {
 	await owner.getByTestId('card-mode').evaluate((e) => e.scrollIntoView({ block: 'center' }));
 	if (SHOTS) await owner.screenshot({ path: `${SHOTS}/card-fast-phone-text200.png`, animations: 'disabled' });
 	const cut = await owner.getByTestId('card-mode').evaluate((box) =>
-		[...box.querySelectorAll('[data-label], p')]
+		[...box.querySelectorAll('[data-label], p')].filter((e) => e.checkVisibility())
 			.filter((e) => {
 				const own = e.getBoundingClientRect();
 				const holder = (e.closest('button') ?? box).getBoundingClientRect();
