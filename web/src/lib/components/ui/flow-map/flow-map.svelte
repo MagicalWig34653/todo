@@ -165,6 +165,8 @@
 	.node-sub { color: var(--screen-ink-2); }
 	.node-warn { color: var(--signal); }
 	.node-pressed .node-sub { color: var(--screen-bottom); }
+	/* Signal yellow is unreadable on the light chosen node (1.4 : 1): dark ink there, the weight keeps the emphasis. */
+	.node-pressed .node-warn { color: var(--screen-bottom); font-weight: 600; }
 	.node-dim { opacity: 0.35; }
 	.line { fill: none; stroke: var(--screen-ink); stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 0 9; animation: travel 1.1s linear infinite; transition: opacity 0.25s; }
 	.line-waiting { stroke: var(--signal); animation: none; }

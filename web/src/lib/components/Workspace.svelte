@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ownMachines } from '#lib/ownMachines.svelte.js';
+	import { ownsMachines } from '#lib/ownMachines.svelte.js';
 	import { Message } from '#lib/components/ui/message/index.js';
 	import { PRELOAD_PAUSE_MS, preloadPages } from '#lib/pagePreload.js';
 	import { onDestroy, onMount } from 'svelte';
@@ -109,7 +109,7 @@
 		syncUrl(false);
 	}
 	$effect(() => {
-		const name = view === 'project' ? (selected?.name ?? ROUTE_TITLES.project) : view === 'machines' && ownMachines.none ? t('running.title') : ROUTE_TITLES[view];
+		const name = view === 'project' ? (selected?.name ?? ROUTE_TITLES.project) : view === 'machines' && ownsMachines() !== true ? t('running.title') : ROUTE_TITLES[view];
 		document.title = `${name} · Todolino`;
 	});
 	// "Zuletzt" in the area "Projekte": every project shown counts, also one reached by link or history.

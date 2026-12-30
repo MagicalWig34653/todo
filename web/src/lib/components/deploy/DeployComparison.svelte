@@ -846,10 +846,10 @@
 		pulled={inPr} onfetch={canEdit ? (chosen, from) => void fetchFromPlan(chosen, from) : undefined}
 		onrepropose={canEdit ? (plan) => void repropose(plan) : undefined} />
 {:else}
-	<div class="flex min-w-0 flex-col gap-3">
-		<Card class="flex flex-wrap items-center gap-3 px-3 py-3 sm:px-4">
+	<div class="flex min-w-0 flex-col gap-3 max-sm:gap-2">
+		<Card class="flex flex-wrap items-center gap-3 px-3 py-3 max-sm:gap-x-2 max-sm:gap-y-1 max-sm:py-2 sm:px-4">
 			{@render targetPicker(busy)}
-			<div class="min-w-0 flex-1 text-sm [overflow-wrap:anywhere] max-sm:basis-full">
+			<div class="min-w-0 flex-[1_1_14rem] text-sm [overflow-wrap:anywhere] max-sm:basis-full">
 				{#if comparison}
 					<p class="flex items-center gap-2 font-semibold"><span class="bg-success-fill size-2 shrink-0 rounded-full" aria-hidden="true"></span>
 						{t('deploy.variant.connection', { host: target.host + (target.basePath ? `/${target.basePath.replace(/^\//, '')}` : '') })}
@@ -994,11 +994,11 @@
 			</Card>
 			{#if !approval}{@render runProgress()}{/if}
 			{#if approval && inline}{@render approvalCard(approval)}{/if}
-			<DotDisplay class="max-sm:[&_canvas]:hidden max-sm:[&_figcaption>span:first-child]:text-4xl" data-testid="deploy-screen" name="deploy" series={screen.series} labels={screen.labels}
+			<DotDisplay class="max-sm:gap-1 max-sm:py-2 max-sm:[&_canvas]:hidden max-sm:[&_figcaption]:flex max-sm:[&_figcaption]:items-baseline max-sm:[&_figcaption]:gap-3 max-sm:[&_figcaption>span:first-child]:text-4xl" data-testid="deploy-screen" name="deploy" series={screen.series} labels={screen.labels}
 				highlight={screen.highlight} value={screen.total} empty={t('deploy.variant.none')}
 				label={t(screen.total === 1 ? 'deploy.variant.screenOne' : 'deploy.variant.screenMany')} />
 			{#if fetchDefaultOnly}<p class="text-muted-foreground text-sm" data-testid="deploy-fetch-default-only">{t('deploy.variant.prUnavailable', { branch: source?.defaultBranch ?? 'main' })}</p>{/if}
-			{#if fetchHint}<p class="text-muted-foreground text-sm" data-testid="deploy-fetch-hint">{t('deploy.variant.fetchHint')}</p>{/if}
+			{#if fetchHint}<p class="text-muted-foreground text-sm max-sm:order-last" data-testid="deploy-fetch-hint">{t('deploy.variant.fetchHint')}</p>{/if}
 			{#if missingPath}<p class="text-destructive text-sm [overflow-wrap:anywhere]" role="alert">{t('deploy.variant.missingDependency', { path: missingPath })}</p>{/if}
 			{#if writeEnabled && healthURLs.length === 0}
 				<p class="text-muted-foreground text-sm">{t('deploy.variant.missingHealth')}</p>
@@ -1008,9 +1008,10 @@
 				<p class="text-muted-foreground text-sm">{t('deploy.prod.plain')}</p>
 			{/if}
 			<div class="flex min-w-0 flex-wrap items-center gap-2">
-				<div class="surface-well flex flex-wrap gap-1.5 rounded-2xl p-1.5 pb-2" role="group" aria-label={t('deploy.sync.filter')}>
+				<!-- On a phone one row to swipe: the first file has to stay above the bottom bar. -->
+				<div class="surface-well flex max-w-full flex-wrap gap-1.5 rounded-2xl p-1.5 pb-2 max-sm:flex-nowrap max-sm:overflow-x-auto" role="group" aria-label={t('deploy.sync.filter')}>
 					{#each filters as option (option)}
-						<Button size="sm" variant={filter === option ? 'secondary' : 'ghost'} class="min-h-9 px-2.5 text-xs"
+						<Button size="sm" variant={filter === option ? 'secondary' : 'ghost'} class="min-h-9 shrink-0 px-2.5 text-xs"
 								data-testid={`deploy-filter-${option}`} aria-pressed={filter === option} onclick={() => { filter = option; limit = 60; }}>
 							{#if filter === option}<Check class="size-3" aria-hidden="true" />{/if}
 							{t(`deploy.variant.${option}`)} <span class="text-muted-foreground tabular-nums">{files.filter((file) => belongs(file, option)).length}</span>

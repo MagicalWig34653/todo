@@ -4,6 +4,8 @@ export const deRunning = {
 	'running.error': 'Nicht geladen, was gerade läuft.',
 	'running.refreshError': 'Nicht aktualisiert. Du siehst den letzten Stand.',
 	'running.empty': 'Gerade läuft nichts.',
+	'running.stepEmpty': 'In diesem Schritt ist gerade keine Aufgabe.',
+	'running.connect': 'Claude Code verbinden',
 	'running.emptyHint': 'Sobald in deinen Projekten gearbeitet wird, steht es hier.',
 	'running.projects': 'Projekte',
 	'running.steps': 'Schritte',

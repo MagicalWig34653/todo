@@ -1582,6 +1582,8 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
   - Die Taste zum Schreiben auf Produktiv bleibt gefüllt rot (aus den gemeinsamen Farbwerten).
   - `WaitingDeploys` liegt zwar in `components/deploy/`, gehört aber zu „Für dich“, Übersicht und Zentrale und wird mit diesen Seiten umgebaut.
   - Nachtrag (f-48e16229): Kein Orange auf der Deploy-Seite. Verweise stehen in der Textfarbe, „Nur Server“, „Wiederherstellen“ und „Test“ als umrandete Marke, Auswahl und Fokus neutral. Grund: Maßstab der Board-Politur (3B035C44, „Orange nur für die Sprechtaste“).
+  - Nachtrag 30.12. (f-06b4bd04): Die Verbindungszeilen im Kopf haben mindestens 14rem und rutschen sonst in eine eigene Zeile. Grund: Am Tablet neben der Seitenleiste blieben 12 px, der Text brach Buchstabe für Buchstabe um; der Browsertest misst die Breite jetzt auch bei 820 und 1024 px.
+  - Nachtrag 30.12. (f-06b4bd04): Am Handy stehen Zahl und Beschriftung des Punkte-Displays in einer Zeile, und der Hinweis zum Holen steht unter der Dateiliste. Die Filter sind dort eine Zeile zum Wischen, Abstände und Punkte-Display flacher. Grund: Die erste Datei lag bei 390 × 844 hinter der unteren Leiste (Abnahme f-3520eeff, B6).
 - Grund: Vorlage v2 (Punkte und Gerät) bei unveränderten Funktionen.
 
 ## 29.12.2026: Zurückgehaltene Dateien stehen schon im Vergleich (Karte FCA347CA)
@@ -1945,7 +1947,8 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - „Braucht dich“ folgt derselben Regel wie die Zuständigkeit sonst (wer darf und ist gemeint). Wer nur lesen darf, sieht eine Karte mit offener Prüfung als „Wird geprüft“; eine wartende Karte ohne laufende Arbeit erscheint für ihn nicht.
 - „Wird gebaut“ braucht ein Lebenszeichen in den letzten 30 Minuten, wie „Läuft gerade“ auf „Jetzt“.
 - Zugänge eines Runner-Laufs (`RunMCPToken`) bekommen `get_running_work` nicht: ein Lauf braucht die Übersicht nicht.
-- Der Weg „Verbindung einrichten“ steht nur im leeren Zustand (im Entwurf nicht vorgesehen; ohne ihn gäbe es für neue Konten keinen Hinweis mehr).
+- Der Weg „Claude Code verbinden“ steht nur im leeren Zustand (im Entwurf nicht vorgesehen; ohne ihn gäbe es für neue Konten keinen Hinweis mehr).
+- Nach der Abnahme: „Rechner“ erscheint erst, wenn der Server einen Rechner gemeldet hat; die letzte Antwort wird je Konto im Browser gemerkt. Grund: Wer keinen hat, soll den Namen auch beim Laden und bei einem Fehler nie sehen. Preis: Beim ersten Besuch auf einem Gerät heißt die Seite eines Rechner-Besitzers kurz „Läuft gerade“.
 
 ## Projekt löschen räumt die Rechner-Vorgeschichte mit ab (26.12.2026, Karte E4213909, f-4de87dd3)
 
