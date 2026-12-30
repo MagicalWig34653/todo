@@ -183,9 +183,9 @@ final class TodoTask: Model, @unchecked Sendable {
         try _assigneeID.output(from: output); try _assigneeConnectionID.output(from: output);
         try _assigneeConnectionName.output(from: output); try _createdVia.output(from: output);
         try _createdViaConnectionID.output(from: output); try _createdViaName.output(from: output);
-        try _createdAt.output(from: output); try _updatedAt.output(from: output);
-        try _deletedAt.output(from: output); try _mode.output(from: output); try _zergAgents.output(from: output);
+        try _mode.output(from: output); try _zergAgents.output(from: output);
         try _zergQuotaPercent.output(from: output); try _zergReportedAt.output(from: output);
+        try _createdAt.output(from: output); try _updatedAt.output(from: output); try _deletedAt.output(from: output);
     }
     init(ownerID: UUID, projectID: UUID, title: String, details: String = "", status: String = "open") {
         self.ownerID = ownerID
