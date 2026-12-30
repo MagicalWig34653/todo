@@ -9,7 +9,7 @@
 ## 30.12.2026: Kartenmodi Normal, Schnellspur, Zerg, Teil 1 (Karte `E0F78191`, f-b30de762; Branch `brain/card-mode-e0f78191`; Server, MCP, PWA; kein Deploy)
 
 - Stand: Modus an der Karte (Kartenfenster), Zerg-Aussehen auf dem Board mit Animation, Marke in Listen; REST `GET/PUT /v1/tasks/{id}/mode`, MCP `get_task_modes`, `set_task_mode`, `report_zerg` (Handbuch 1.122.0). Migration `AddTaskMode`.
-- Schnittstelle für den Orchestrator (Teil 2, eigener Auftrag): `docs/TASK-MODES.md`.
+- Schnittstelle für den Orchestrator (Teil 2, eigener Auftrag, card E0F78191): `docs/TASK-MODES.md`.
 - Geprüft: `TaskModeTests` (erst rot), Nachbartests Swift, `web/e2e/task-mode.spec.ts`, vitest.
 - Offen: Apple-App zeigt und setzt den Modus noch nicht; Orchestrator hält Reihenfolge, Agentenzahl und 50 % noch nicht ein.
 
