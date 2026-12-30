@@ -21,7 +21,7 @@
 		type OverviewSection
 	} from '#lib/commandCenter.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { attempt } from '#lib/notice.svelte.js';
+	import { attempt, notice } from '#lib/notice.svelte.js';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -30,6 +30,7 @@
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import EmptyState from './app/EmptyState.svelte';
+	import LoadFailed from './app/LoadFailed.svelte';
 	import AgentBriefPanel from './overview/AgentBriefPanel.svelte';
 	import OverviewCard from './overview/OverviewCard.svelte';
 	import OverviewFilterBar from './overview/OverviewFilterBar.svelte';
@@ -182,6 +183,12 @@
 		reviewsLoaded = true;
 		rememberView(listKey('reviews'), rs, stamp);
 	}
+	/** A list that never arrived says so with a retry instead of placeholders that never end. */
+	let listFailed = $state<{ section: OverviewSection; reason: string } | null>(null);
+	async function openList(list: 'questions' | 'reviews') {
+		listFailed = null;
+		if (!(await attempt(list === 'questions' ? fetchQuestions : fetchReviews))) listFailed = { section: list, reason: notice.text ?? t('common.loadFailed') };
+	}
 	/** Everything the open tab shows, in parallel. */
 	function fetchAll() {
 		return Promise.all([fetchCC(), section === 'questions' ? fetchQuestions() : undefined, section === 'reviews' ? fetchReviews() : undefined, section === 'updates' ? fetchUpdates() : undefined]);
@@ -238,11 +245,11 @@
 	});
 	$effect(() => {
 		void projectID;
-		if (section === 'questions') void attempt(fetchQuestions);
+		if (section === 'questions') void openList('questions');
 	});
 	$effect(() => {
 		void projectID;
-		if (section === 'reviews') void attempt(fetchReviews);
+		if (section === 'reviews') void openList('reviews');
 	});
 	$effect(() => {
 		void projectID;
@@ -424,10 +431,12 @@
 				</section>
 			{/each}
 		</div>
-	{:else if section === 'questions' && !questionsLoaded}
-		{@render skeleton(false)}
-	{:else if section === 'reviews' && !reviewsLoaded}
-		{@render skeleton(false)}
+	{:else if (section === 'questions' && !questionsLoaded) || (section === 'reviews' && !reviewsLoaded)}
+		{#if listFailed?.section === section}
+			<LoadFailed text={listFailed.reason} onretry={() => openList(section === 'questions' ? 'questions' : 'reviews')} testid="cc-list-failed" class="max-w-3xl" />
+		{:else}
+			{@render skeleton(false)}
+		{/if}
 	{:else if section === 'questions'}
 		{#if questions.length === 0}
 			<EmptyState title={t('cc.question.empty')} icon={Gauge}><p>{t('cc.question.emptyHint')}</p></EmptyState>
