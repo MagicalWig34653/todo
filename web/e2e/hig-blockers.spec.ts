@@ -113,8 +113,9 @@ test('teams show no empty text while loading or after a failure', async () => {
 
 test('pipeline shows no empty text while loading or after a failure', async () => {
 	await page.setViewportSize(DESKTOP);
-	// Without a machine of its own an account gets "Läuft gerade" instead (card 9584F344); the pipeline states need one.
-	await page.route((url) => url.pathname === '/v1/machines', (route) => route.fulfill({ json: { serverTime: new Date().toISOString(), doneToday: 0, machines: [{ key: 'mac', name: 'Mac', kind: 'laptop', stale: false, capabilities: [] }] } }));
+	// An account without a machine of its own gets "Läuft gerade" instead (card 9584F344). While the machines cannot be read, the
+	// pipeline view stays, so its own states can be looked at.
+	await page.route((url) => url.pathname === '/v1/machines', (route) => route.fulfill({ status: 500, json: {} }));
 	await page.goto('/machines');
 	await expect(page.getByTestId('machines-empty')).toBeVisible();
 	const seats = (url: URL) => url.pathname === '/v1/seats';
