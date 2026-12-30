@@ -1584,6 +1584,7 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
   - Nachtrag (f-48e16229): Kein Orange auf der Deploy-Seite. Verweise stehen in der Textfarbe, „Nur Server“, „Wiederherstellen“ und „Test“ als umrandete Marke, Auswahl und Fokus neutral. Grund: Maßstab der Board-Politur (3B035C44, „Orange nur für die Sprechtaste“).
   - Nachtrag 30.12. (f-06b4bd04): Die Verbindungszeilen im Kopf haben mindestens 14rem und rutschen sonst in eine eigene Zeile. Grund: Am Tablet neben der Seitenleiste blieben 12 px, der Text brach Buchstabe für Buchstabe um; der Browsertest misst die Breite jetzt auch bei 820 und 1024 px.
   - Nachtrag 30.12. (f-06b4bd04): Am Handy stehen Zahl und Beschriftung des Punkte-Displays in einer Zeile, und der Hinweis zum Holen steht unter der Dateiliste. Die Filter sind dort eine Zeile zum Wischen, Abstände und Punkte-Display flacher. Grund: Die erste Datei lag bei 390 × 844 hinter der unteren Leiste (Abnahme f-3520eeff, B6).
+  - Nachtrag 31.12. (Abnahme f-06b4bd04): Ein offener Konflikt zählt in der Aktionsleiste nicht zusätzlich als „übersprungen“, und die Filter zählen wie das Punkte-Display und die Zeilen („Geändert“ ohne Konflikte und gesperrte Dateien; diese stehen unter „Unterschiede“). Der Platzhalter im Zielformular nennt keinen Kunden.
 - Grund: Vorlage v2 (Punkte und Gerät) bei unveränderten Funktionen.
 
 ## 29.12.2026: Zurückgehaltene Dateien stehen schon im Vergleich (Karte FCA347CA)
