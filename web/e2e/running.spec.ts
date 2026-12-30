@@ -58,6 +58,8 @@ test.beforeAll(async ({ browser, playwright, baseURL }) => {
 		const response = await route.fetch();
 		const body = (await response.json()) as { serverTime: string; tasks: { title: string; since: string }[] };
 		for (const task of body.tasks) task.since = new Date(Date.parse(body.serverTime) - (AGES[task.title] ?? 0) * 60_000).toISOString();
+		// The server sends the longest first (RunningWorkTests); keep that true for the invented ages.
+		body.tasks.sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
 		await route.fulfill({ response, json: body });
 	});
 	await viewer.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
@@ -115,6 +117,8 @@ test('the work of the readable projects with its step, without machine names, fo
 	for (const step of ['Wird gebaut', 'Wird geprüft', 'Braucht dich']) await expect(view.getByTestId('flow-target').filter({ hasText: step })).toBeVisible();
 	await expect(view.getByTestId('flow-source')).toHaveCount(2);
 	for (const secret of ['Privates Budget', 'Kontoauszüge', 'Werkstatt', 'Mara']) await expect(view).not.toContainText(secret);
+	await expect(view.getByTestId('running-task').first()).toContainText('Startbild aussuchen');
+	await expect(view.getByTestId('running-task').last()).toContainText('Bilder laden schneller');
 	await shots('2-voll');
 });
 
@@ -128,9 +132,92 @@ test('on the phone with 200 % text nothing is cut off or runs sideways', async (
 	expect(await largeTextProblems(viewer)).toEqual({ cut: [], loose: [], tabs: [], broken: [], overflowX: 0, wide: [], fixed: [], nav: [] });
 	await expect.poll(() => viewer.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 	await waitForStableVisuals(viewer);
-	if (SHOTS) await viewer.screenshot({ path: `${SHOTS}/4-gross-390-hell-ganz.png`, fullPage: true, animations: 'disabled' });
+	// The window as tall as the page, so the navigation sits at its end and not across the content.
+	if (SHOTS) {
+		await viewer.setViewportSize({ width: 390, height: await viewer.evaluate(() => document.documentElement.scrollHeight) });
+		await waitForStableVisuals(viewer);
+		await viewer.screenshot({ path: `${SHOTS}/4-gross-390-hell-ganz.png`, animations: 'disabled' });
+	}
 	await largeText(viewer, false);
 	await viewer.setViewportSize({ width: 1280, height: 900 });
+});
+
+// Contrast of the yellow "braucht dich" words on the chosen node (WCAG 1.4.3).
+async function warnContrast(page: Page) {
+	return page.getByTestId('flow-source').filter({ hasText: 'Sommerfest' }).evaluate((node) => {
+		const light = (color: string) => {
+			const [r, g, b] = color.match(/[\d.]+/g)!.slice(0, 3).map((part) => {
+				const value = Number(part) / (color.startsWith('rgb') ? 255 : 1);
+				return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+			});
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+		};
+		const [a, b] = [light(getComputedStyle(node.querySelector('.node-warn')!).color), light(getComputedStyle(node).backgroundColor)];
+		return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+	});
+}
+
+test('a chosen project keeps "braucht dich" readable', async () => {
+	await viewer.goto('/machines');
+	const node = viewer.getByTestId('flow-source').filter({ hasText: 'Sommerfest' });
+	await node.click();
+	await expect.poll(() => warnContrast(viewer)).toBeGreaterThanOrEqual(4.5);
+	await viewer.mouse.move(0, 0);
+	await expect.poll(() => warnContrast(viewer)).toBeGreaterThanOrEqual(4.5);
+	await shots('6-projekt-gewaehlt');
+});
+
+test('a step without tasks does not claim that nothing runs', async () => {
+	const running = (url: URL) => url.pathname === '/v1/running-work';
+	const noChecking = async (route: Route) => {
+		const response = await route.fetch();
+		const body = (await response.json()) as { tasks: { step: string }[] };
+		body.tasks = body.tasks.filter((task) => task.step !== 'checking');
+		await route.fulfill({ response, json: body });
+	};
+	await viewer.route(running, noChecking);
+	await viewer.goto('/machines');
+	await viewer.getByTestId('flow-target').filter({ hasText: 'Wird geprüft' }).click();
+	const view = viewer.getByTestId('running-view');
+	await expect(view).toContainText('In diesem Schritt ist gerade keine Aufgabe.');
+	await expect(view).not.toContainText('Gerade läuft nichts.');
+	await shots('7-leerer-schritt');
+	await viewer.unroute(running, noChecking);
+});
+
+test('without a machine of its own "Rechner" never shows, also while the machines load or fail', async () => {
+	const machines = (url: URL) => url.pathname === '/v1/machines';
+	const forget = () => viewer.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('todolino.ownMachines.')).forEach((key) => localStorage.removeItem(key)));
+	const held = () => new Promise<void>(() => {});
+	const failing = (route: Route) => route.fulfill({ status: 500, json: {} });
+	const noRechner = async () => {
+		await expect(viewer).toHaveTitle('Läuft gerade · Todolino');
+		await expect(viewer.getByTestId('view-heading')).toHaveText('Läuft gerade');
+		await expect(viewer.getByRole('heading', { name: 'Rechner' })).toHaveCount(0);
+		await expect(viewer.getByText('Die Rechner konnten nicht geladen werden.')).toHaveCount(0);
+	};
+	// First visit on this device: nothing is known yet.
+	await forget();
+	await viewer.route(machines, held);
+	await viewer.goto('/machines');
+	await expect(viewer.getByTestId('machines-unknown').getByRole('status')).toBeAttached();
+	await noRechner();
+	await shots('8-laden');
+	await viewer.unroute(machines, held);
+	await viewer.route(machines, failing);
+	await viewer.goto('/machines');
+	await expect(viewer.getByTestId('machines-unknown').getByRole('alert')).toContainText('Nicht geladen, was gerade läuft.');
+	await noRechner();
+	await shots('9-rechnerabfrage-fehler');
+	await viewer.unroute(machines, failing);
+	await viewer.getByRole('button', { name: 'Erneut versuchen' }).click();
+	await expect(viewer.getByTestId('running-task')).toHaveCount(6);
+	// Once the server said "none", the page stays right even when that question fails.
+	await viewer.route(machines, failing);
+	await viewer.goto('/machines');
+	await expect(viewer.getByTestId('running-task')).toHaveCount(6);
+	await noRechner();
+	await viewer.unroute(machines, failing);
 });
 
 test('a node narrows the list, a task opens its card', async () => {

@@ -1946,7 +1946,8 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - „Braucht dich“ folgt derselben Regel wie die Zuständigkeit sonst (wer darf und ist gemeint). Wer nur lesen darf, sieht eine Karte mit offener Prüfung als „Wird geprüft“; eine wartende Karte ohne laufende Arbeit erscheint für ihn nicht.
 - „Wird gebaut“ braucht ein Lebenszeichen in den letzten 30 Minuten, wie „Läuft gerade“ auf „Jetzt“.
 - Zugänge eines Runner-Laufs (`RunMCPToken`) bekommen `get_running_work` nicht: ein Lauf braucht die Übersicht nicht.
-- Der Weg „Verbindung einrichten“ steht nur im leeren Zustand (im Entwurf nicht vorgesehen; ohne ihn gäbe es für neue Konten keinen Hinweis mehr).
+- Der Weg „Claude Code verbinden“ steht nur im leeren Zustand (im Entwurf nicht vorgesehen; ohne ihn gäbe es für neue Konten keinen Hinweis mehr).
+- Nach der Abnahme: „Rechner“ erscheint erst, wenn der Server einen Rechner gemeldet hat; die letzte Antwort wird je Konto im Browser gemerkt. Grund: Wer keinen hat, soll den Namen auch beim Laden und bei einem Fehler nie sehen. Preis: Beim ersten Besuch auf einem Gerät heißt die Seite eines Rechner-Besitzers kurz „Läuft gerade“.
 
 ## Projekt löschen räumt die Rechner-Vorgeschichte mit ab (26.12.2026, Karte E4213909, f-4de87dd3)
 

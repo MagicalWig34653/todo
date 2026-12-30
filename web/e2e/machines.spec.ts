@@ -98,7 +98,7 @@ test('without any report there is no machine view: the page is "Läuft gerade" (
 	await expect(page.getByTestId('running-empty')).toBeVisible();
 	await expect(page.getByTestId('machine-card')).toHaveCount(0);
 	// The way to connect a machine of one's own stays.
-	await expect(page.getByTestId('running-empty').getByRole('link', { name: 'Verbindung einrichten' })).toHaveAttribute('href', '/settings/agent-access#mcp');
+	await expect(page.getByTestId('running-empty').getByRole('link', { name: 'Claude Code verbinden' })).toHaveAttribute('href', '/settings/agent-access#mcp');
 });
 
 test('a seats report names who runs where; machines without measurements read "unbekannt"', async () => {

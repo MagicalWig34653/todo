@@ -34,7 +34,7 @@
 	import PipelineVersions from '../pipeline/PipelineVersions.svelte';
 	import MachineCard from './MachineCard.svelte';
 	import RunningView from './RunningView.svelte';
-	import { noteMachines, ownMachines } from '#lib/ownMachines.svelte.js';
+	import { noteMachines, ownsMachines } from '#lib/ownMachines.svelte.js';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import CircleHelp from '@lucide/svelte/icons/circle-help';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -50,6 +50,7 @@
 	const orders = $derived(ordersView(snapshot?.orders, ref));
 
 	let machines = $state<Machine[] | null>(null);
+	const owns = $derived(ownsMachines());
 	let doneToday = $state(0);
 	let machinesFailed = $state(false);
 	let machinesAt: number | null = null;
@@ -281,8 +282,23 @@
 </script>
 
 <!-- Without a machine of one's own there is nothing to show here: the work in the readable projects instead (card 9584F344). -->
-{#if machines ? machines.length === 0 : ownMachines.none}
+{#if machines ? machines.length === 0 : owns === false}
 	<RunningView />
+{:else if !machines && owns === null && !hasContent}
+	<!-- Not known yet whether this account has a machine: the same name as the tab and the menu entry, never "Rechner". -->
+	<div data-testid="machines-unknown">
+		<header class="mb-4">
+			<h2 class="type-dot text-[2rem] leading-[1.1] sm:text-[2.625rem]" data-testid="view-heading"><DotText text={t('running.title')} /></h2>
+		</header>
+		{#if machinesFailed}
+			<LoadFailed text={t('running.error')} onretry={reload} />
+		{:else}
+			<div role="status">
+				<p class="sr-only">{t('running.loading')}</p>
+				<div class="surface-well h-72 rounded-[26px]" aria-hidden="true"></div>
+			</div>
+		{/if}
+	</div>
 {:else}
 <div class="@container/machines" data-testid="machines-view">
 	<header class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
