@@ -63,7 +63,7 @@
 </script>
 
 {#if task.status !== 'done'}
-	<section bind:this={root} class={['relative isolate flex shrink-0 flex-col gap-3 rounded-2xl p-4', mode !== 'zerg' && 'surface-module']} aria-label={t('mode.label')} data-testid="card-mode" data-mode={mode} data-zerg={mode === 'zerg' ? '' : undefined}>
+	<section bind:this={root} class={['relative isolate flex shrink-0 flex-col gap-3 rounded-2xl p-4', mode !== 'zerg' && 'surface-module max-md:gap-2 max-md:p-2']} aria-label={t('mode.label')} data-testid="card-mode" data-mode={mode} data-zerg={mode === 'zerg' ? '' : undefined}>
 		{#if mode === 'zerg'}
 			<ZergSurface {flood} />
 			<ZergPanel
@@ -76,7 +76,7 @@
 			/>
 		{:else}
 			<div class="flex flex-wrap items-center gap-3">
-				<div class="min-w-0 flex-[1_1_14rem]">
+				<div class="min-w-0 flex-[1_1_11rem] md:basis-56">
 					<Segmented
 						label={t('mode.label')}
 						class="w-full"
@@ -91,10 +91,11 @@
 					/>
 				</div>
 				{#if known?.canZerg}
-					<ZergButton class="flex-[1_1_12rem]" label={t('mode.zergButton')} {charging} disabled={busy || charging} data-testid="zerg-start" onclick={() => void start()} />
+					<ZergButton beside class="flex-[0_0_auto] md:flex-[1_1_12rem]" label={t('mode.zergButton')} {charging} disabled={busy || charging} data-testid="zerg-start" onclick={() => void start()} />
 				{/if}
 			</div>
-			<p class="text-muted-foreground text-sm">{t(mode === 'fast' ? 'mode.hint.fast' : 'mode.hint.normal')}</p>
+			<!-- Phone: one row only, so the description stays on the first screen (card-window-acceptance R2-B5). -->
+			<p class="text-muted-foreground text-sm max-md:hidden">{t(mode === 'fast' ? 'mode.hint.fast' : 'mode.hint.normal')}</p>
 			{#if known && !known.canChange}<LockNote sentence={t('mode.lock.edit')} testid="mode-lock" />{/if}
 		{/if}
 		{#if failed}

@@ -2,10 +2,10 @@
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
 	/** The one loud key of the catalog: "Zerg it". Wobbles under the pointer and charges while the swarm gathers. */
-	let { label, charging = false, class: className = '', ...rest }: HTMLButtonAttributes & { label: string; charging?: boolean } = $props();
+	let { label, charging = false, beside = false, class: className = '', ...rest }: HTMLButtonAttributes & { label: string; charging?: boolean; beside?: boolean } = $props();
 </script>
 
-<button type="button" class={['zerg-key', charging && 'charging', className]} {...rest}>{label}</button>
+<button type="button" class={['zerg-key', beside && 'beside', charging && 'charging', className]} {...rest}>{label}</button>
 
 <style>
 	.zerg-key {
@@ -21,6 +21,14 @@
 		background: var(--zerg-key);
 		box-shadow: var(--zerg-key-shadow);
 		transition: transform 0.1s;
+	}
+	/* `beside`: on a phone the key stands in one row beside Normal and fast lane. */
+	@media (max-width: 767px) {
+		.zerg-key.beside {
+			min-height: 3rem;
+			padding: 0 0.75rem;
+			font-size: 1.125rem;
+		}
 	}
 	.zerg-key:focus-visible {
 		outline: 2px solid var(--text);
