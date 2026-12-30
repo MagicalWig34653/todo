@@ -909,7 +909,12 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await scheme(mode);
 			async function shot(state: string) {
 				await noOverflow(state);
+				// A tall page is shot in a tall window, so the fixed bottom bar does not lie across the middle of the picture.
+				const full = await page.evaluate(() => document.documentElement.scrollHeight);
+				await page.setViewportSize({ width, height: Math.max(viewport.height, full) });
+				await waitForStableVisuals(page);
 				await page.screenshot({ path: join(directory!, `${state}-${width}-${mode}.png`), fullPage: true, animations: 'disabled' });
+				await page.setViewportSize(viewport);
 			}
 			await page.goto(`/project/${empty.id}/deploy`);
 			await expect(view().getByRole('heading', { name: /Mit welchem Server/ })).toBeVisible();
@@ -1108,6 +1113,7 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await reader.goto(`/project/${empty.id}/deploy`);
 			await expect(reader.getByTestId('deploy-tab')).toContainText('Bitte jemanden mit der Rolle „Verwalten“');
 			await expect(reader.getByRole('button', { name: 'Ziel einrichten' })).toHaveCount(0);
+			await waitForStableVisuals(reader);
 			await reader.screenshot({ path: join(directory!, `bearbeiterin-ohne-ziel-${width}-${mode}.png`), fullPage: true, animations: 'disabled' });
 
 			const long = Array.from({ length: 84 }, (_, i) => {
