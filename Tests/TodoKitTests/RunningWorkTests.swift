@@ -74,6 +74,17 @@ final class RunningWorkTests: XCTestCase {
         }
     }
 
+    func testTheLongestRunningComesFirst() async throws {
+        try await fixture { f in
+            try await card(f, "Ten minutes", claimedAgo: 600)
+            try await card(f, "One minute", claimedAgo: 60)
+            try await card(f, "Twenty minutes", claimedAgo: 1200)
+            let body = try await running(f, f.session)
+            let titles = ((body["tasks"] as? [[String: Any]]) ?? []).compactMap { $0["title"] as? String }
+            XCTAssertEqual(titles, ["Twenty minutes", "Ten minutes", "One minute"])
+        }
+    }
+
     func testStepsFollowTheRightsOfTheReader() async throws {
         try await fixture { f in
             let viewer = try await member(f, .read), commenter = try await member(f, .comment), editor = try await member(f, .edit)

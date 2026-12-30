@@ -116,6 +116,11 @@ test('pipeline shows no empty text while loading or after a failure', async () =
 	// An account without a machine of its own gets "Läuft gerade" instead (card 9584F344). While the machines cannot be read, the
 	// pipeline view stays, so its own states can be looked at.
 	await page.route((url) => url.pathname === '/v1/machines', (route) => route.fulfill({ status: 500, json: {} }));
+	// This device has heard of a machine before; without that the page stays unnamed until the server answers.
+	await page.evaluate(async () => {
+		const { id } = (await (await fetch('/v1/me')).json()) as { id: string };
+		localStorage.setItem(`todolino.ownMachines.${id}`, '1');
+	});
 	await page.goto('/machines');
 	await expect(page.getByTestId('machines-empty')).toBeVisible();
 	const seats = (url: URL) => url.pathname === '/v1/seats';

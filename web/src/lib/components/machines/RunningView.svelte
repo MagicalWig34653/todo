@@ -105,7 +105,7 @@
 		<div class="surface-module rounded-2xl p-4" data-testid="running-empty">
 			<p class="font-semibold">{t('running.empty')}</p>
 			<p class="text-muted-foreground text-sm">{t('running.emptyHint')}</p>
-			<Button href={settingsPath('mcp')} variant="link" class="mt-2 h-auto min-h-11 justify-start px-0 text-left whitespace-normal">{t('machines.connect')}</Button>
+			<Button href={settingsPath('mcp')} variant="link" class="mt-2 h-auto min-h-11 justify-start px-0 text-left whitespace-normal">{t('running.connect')}</Button>
 		</div>
 	{:else}
 		<FlowMap {figures} {sources} {targets} {links} selected={choice} onselect={select} sourceLabel={t('running.projects')} targetLabel={t('running.steps')}
@@ -131,7 +131,7 @@
 					{/each}
 				</ul>
 			{:else}
-				<p class="text-muted-foreground px-1 text-sm">{t('running.empty')}</p>
+				<p class="text-muted-foreground px-1 text-sm">{t('running.stepEmpty')}</p>
 			{/if}
 		</section>
 	{/if}
