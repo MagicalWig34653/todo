@@ -52,6 +52,8 @@ function reportWithoutCardProject(): Report {
 	return r;
 }
 
+// The seats here are doubles, so the server knows no machine of this account and would show "Läuft gerade" (card 9584F344).
+const MACHINES = { url: '/v1/machines', method: 'GET', json: { serverTime: new Date().toISOString(), doneToday: 0, machines: [{ key: 'mac', name: 'Mac', kind: 'laptop', stale: false, capabilities: [] }] } } as const;
 /** What the page should see: with the real route a PUT first, otherwise a double that answers GET /v1/seats from the same report. */
 let lastPut = 0;
 async function publish(r: Report | null, over: { stale?: boolean; ageMs?: number } = {}) {
@@ -68,11 +70,11 @@ async function publish(r: Report | null, over: { stale?: boolean; ageMs?: number
 		return;
 	}
 	const snapshot = r ? { updatedAt: at(-(over.ageMs ?? 20_000)), stale: over.stale ?? false, ...r } : null;
-	await setMocks(page, [{ url: '/v1/seats', method: 'GET', json: { serverTime: at(0), snapshot } }]);
+	await setMocks(page, [MACHINES, { url: '/v1/seats', method: 'GET', json: { serverTime: at(0), snapshot } }]);
 }
 /** Always a double (stale and errors cannot be produced with the real server in a test run). */
 async function simulate(rule: { status?: number; abort?: boolean; json?: unknown }) {
-	await setMocks(page, [{ url: '/v1/seats', method: 'GET', ...rule }]);
+	await setMocks(page, [MACHINES, { url: '/v1/seats', method: 'GET', ...rule }]);
 }
 
 /** The PWA paints from the device copy of the last view (card 2ECC9F8C). It is dropped on a page without the app, so no pending write brings it back. */

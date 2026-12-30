@@ -86,10 +86,10 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	}
 
 	await owner.goto('/for-you');
-	await owner.getByRole('link', { name: 'Rechner', exact: true }).click({ timeout: 7_000 });
+	// Without a machine of its own the entry and the page are "Läuft gerade" (card 9584F344).
+	await owner.getByRole('link', { name: 'Läuft gerade', exact: true }).click({ timeout: 7_000 });
 	await expect(owner).toHaveURL(/\/machines$/);
-	await expect(pipeline.getByText('Noch hat sich kein Rechner gemeldet.')).toBeVisible();
-	await stateShots(owner, 'leer');
+	await expect(owner.getByTestId('running-empty')).toContainText('Gerade läuft nichts.');
 
 	const me = (await api<{ id: string }>(owner, 'get', '/v1/me')).id;
 	const project = (await api<{ id: string }>(owner, 'post', '/v1/projects', { name: 'Todolino' })).id;
@@ -347,10 +347,11 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	expect(shared.snapshot).toBeNull();
 	expect(shared.shared.length).toBeGreaterThan(0);
 	await member.goto('/machines');
-	await expect(member.getByTestId('machines-view').getByText('Noch hat sich kein Rechner gemeldet.')).toBeVisible();
+	// A team member without a machine of their own: the work of readable projects, none here, and no machine names.
+	await expect(member.getByTestId('view-heading')).toHaveText('Läuft gerade');
+	await expect(member.getByTestId('running-empty')).toBeVisible();
 	await expect(member.getByText(titles.stuck)).toHaveCount(0);
 	await expect(member.getByRole('button', { name: /Sofort starten/ })).toHaveCount(0);
-	await stateShots(member, 'teammitglied');
 	await member.context().close();
 
 	const guestURL = new URL('/pipeline', owner.url());

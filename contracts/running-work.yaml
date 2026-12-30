@@ -1,0 +1,45 @@
+openapi: 3.0.3
+info:
+  title: Todolino Running Work (what runs in the projects the reader may read)
+  version: 1.0.0
+  description: 'Card 9584F344, docs/MACHINES.md. Read only: REST GET /v1/running-work (session/bearer) and MCP get_running_work (scope tasks:read, limited to the grant projects, since = UTC midnight). The answer has no field for a machine, an account or a claimant label.'
+paths:
+  /v1/running-work:
+    get:
+      parameters:
+        - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: 'Start of "today" for doneToday; default UTC midnight.'}
+      responses:
+        '200':
+          description: Work in readable projects
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RunningWork'}
+        '401': {description: Not signed in}
+components:
+  schemas:
+    RunningWork:
+      type: object
+      required: [serverTime, doneToday, projects, tasks]
+      properties:
+        serverTime: {type: string, format: date-time}
+        doneToday: {type: integer, description: 'Cards set to done since "since" in the readable projects.'}
+        projects:
+          type: array
+          description: Only projects that have a task in tasks.
+          items:
+            type: object
+            required: [id, name]
+            properties: {id: {type: string, format: uuid}, name: {type: string}}
+        tasks:
+          type: array
+          maxItems: 200
+          description: Longest running first.
+          items:
+            type: object
+            required: [taskID, projectID, title, step, since]
+            properties:
+              taskID: {type: string, format: uuid}
+              projectID: {type: string, format: uuid}
+              title: {type: string}
+              step: {type: string, enum: [building, checking, needs_you], description: 'needs_you: open question or pending review the reader may act on. checking: card in_review. building: in_progress with a sign of life in the last 30 minutes.'}
+              since: {type: string, format: date-time, description: 'Start of the claim, else the last change of the card.'}

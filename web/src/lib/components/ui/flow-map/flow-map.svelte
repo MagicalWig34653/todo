@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import CloudIcon from '@lucide/svelte/icons/cloud';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import UserRound from '@lucide/svelte/icons/user-round';
 	import CircleHelp from '@lucide/svelte/icons/circle-help';
 	import Laptop from '@lucide/svelte/icons/laptop';
 	import Server from '@lucide/svelte/icons/server';
@@ -24,7 +27,7 @@
 		targetLabel: string;
 	} = $props();
 
-	const ICONS = { laptop: Laptop, server: Server, cloud: CloudIcon, unknown: CircleHelp };
+	const ICONS = { laptop: Laptop, server: Server, cloud: CloudIcon, unknown: CircleHelp, building: Pencil, checking: CircleCheck, needs_you: UserRound };
 	const hit = (link: FlowLink) => !selected || (selected.side === 'left' ? link.from === selected.key : link.to === selected.key);
 	const lit = (side: FlowSide, key: string) =>
 		!selected || (selected.side === side && selected.key === key) || links.some((link) => hit(link) && (side === 'left' ? link.from : link.to) === key);

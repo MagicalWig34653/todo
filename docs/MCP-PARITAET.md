@@ -365,6 +365,7 @@ Gleicher Fachpfad für REST (Lesen) und MCP (Melden, Lesen): `LiveSessionService
 | `get_seats` | tasks:read | A | `{serverTime, snapshot|null}`, `stale` nach 15 min, `queue` mit Linos Wünschen (`wish`), `orders` (Linos Aufträge ans Brain); REST `GET /v1/seats`, Wunsch nur in der PWA (`POST /v1/seats/queue/{id}/wish`) |
 | `report_machines` | machines:write | B | `machines?, remove?` → wie `get_machines`; ein Schreibvorgang je Rechner und 5 s; `contracts/machines.yaml` |
 | `get_machines` | tasks:read | A | `{serverTime, doneToday, machines}`; REST `GET /v1/machines` (Seite „Rechner“) |
+| `get_running_work` | tasks:read | A | `{serverTime, doneToday, projects, tasks}`; REST `GET /v1/running-work` (Seite „Läuft gerade“, ohne Rechner- und Kontonamen) |
 
 - Bewusst kein REST-Schreibweg und kein Runner-Weg: gemeldet wird nur vom Agenten per MCP. Kein Transkript, keine Befehlsausgabe (Entscheidung Lino, Frage 5190C437).
 - Rechte wie `post_progress` (edit) beim Melden und `get_task_context` (read) beim Lesen; Fremde/ohne Recht/außerhalb des Grants: 404.
@@ -417,6 +418,6 @@ Bewusst ohne MCP: Zusammenfassung lesen (`GET /v1/usage/summary`) sowie Preise u
 
 `ask_question` und `request_review` nehmen `assigneeID` wie REST. Gleiche Fachregeln; zusätzlich gilt die Projektliste der Verbindung.
 
-## Kartenmodi (30.12.2026, Handbuch 1.121.0, Karte E0F78191)
+## Kartenmodi (30.12.2026, Handbuch 1.122.0, Karte E0F78191)
 
 `get_task_modes`, `set_task_mode`, `report_zerg`. Absicht ohne Parität: Zerg starten geht nur in PWA/App (`zerg_needs_person` über MCP), siehe `docs/TASK-MODES.md`.

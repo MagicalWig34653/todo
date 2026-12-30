@@ -11,6 +11,13 @@ Karte 4DB2D02B. Die Seite „Rechner“ (`/machines`) ersetzt die frühere Pipel
 
 Der Server misst selbst nichts. Ohne Meldung zeigt die Seite „unbekannt“; Werte, die älter als 15 Minuten sind, werden nicht mehr gezeigt.
 
+## Ohne eigenen Rechner: „Läuft gerade“ (Karte 9584F344)
+
+Meldet ein Konto keinen Rechner (`GET /v1/machines` liefert eine leere Liste), zeigt `/machines` statt „Rechner“ die Seite „Läuft gerade“; der Eintrag unter „Für dich“ heißt dann genauso. Daten: `GET /v1/running-work` und `get_running_work` (`contracts/running-work.yaml`).
+
+- Nur Projekte, die das Konto lesen darf; die Antwort hat kein Feld für Rechner, Konten oder Bearbeiter.
+- „Braucht dich“: offene Rückfrage oder Prüfung, die dieses Konto beantworten darf und die es betrifft. „Wird geprüft“: Karte in Prüfung. „Wird gebaut“: in Arbeit mit Lebenszeichen in den letzten 30 Minuten.
+
 ## Messwerte melden
 
 Nur über MCP, mit dem eigenen Scope `machines:write` (beim Verbinden unter „Rechner“ zu erlauben). Eine Verbindung, die nur Aufgaben bearbeiten darf, kann nichts über Rechner behaupten. Gelesen wird mit `get_machines` (Scope `tasks:read`) oder `GET /v1/machines`. Eine Verbindung ohne `tasks:read` bekommt nach dem Melden nur `{written, removed}` zurück, keine Angaben aus dem Konto.

@@ -8,7 +8,7 @@
 
 ## 30.12.2026: Kartenmodi Normal, Schnellspur, Zerg, Teil 1 (Karte `E0F78191`, f-b30de762; Branch `brain/card-mode-e0f78191`; Server, MCP, PWA; kein Deploy)
 
-- Stand: Modus an der Karte (Kartenfenster), Zerg-Aussehen auf dem Board mit Animation, Marke in Listen; REST `GET/PUT /v1/tasks/{id}/mode`, MCP `get_task_modes`, `set_task_mode`, `report_zerg` (Handbuch 1.121.0). Migration `AddTaskMode`.
+- Stand: Modus an der Karte (Kartenfenster), Zerg-Aussehen auf dem Board mit Animation, Marke in Listen; REST `GET/PUT /v1/tasks/{id}/mode`, MCP `get_task_modes`, `set_task_mode`, `report_zerg` (Handbuch 1.122.0). Migration `AddTaskMode`.
 - Schnittstelle für den Orchestrator (Teil 2, eigener Auftrag): `docs/TASK-MODES.md`.
 - Geprüft: `TaskModeTests` (erst rot), Nachbartests Swift, `web/e2e/task-mode.spec.ts`, vitest.
 - Offen: Apple-App zeigt und setzt den Modus noch nicht; Orchestrator hält Reihenfolge, Agentenzahl und 50 % noch nicht ein.
@@ -60,6 +60,11 @@
 - Nachforderung der Abnahme: Die Meldung nennt andere offene FTP-Programme und hat bei Limit 1 noch einen Schritt.
 - **CI prüft das Limit nicht:** Ohne FTP-Testserver überspringen sich die beiden Server-Tests und der Browsertest dort; belegt ist es nur lokal (`scripts/test-deploy-servers.sh`, `scripts/deploy-pwa-e2e.sh`).
 - Offen: Ursache des Neulade-Hängers nur eingegrenzt (Vite-Entwicklungsserver), nicht nachgestellt.
+
+## 30.12.2026: „Läuft gerade“ für Konten ohne eigenen Rechner (`9584F344`, f-6849e409)
+
+- Wer keinen eigenen Rechner hat, sieht unter `/machines` „Läuft gerade“ (nur lesbare Projekte, ohne Rechner- und Kontonamen); Server `GET /v1/running-work`, MCP `get_running_work` (Handbuch 1.121.0).
+- Geprüft: Rechte-Tests erst rot, dann grün (`RunningWorkTests`), `web/e2e/running.spec.ts` (voll, leer, Fehler, 200 % Text). Kein Server-Deploy; Details: `docs/MACHINES.md`, `docs/ENTSCHEIDUNGEN.md`.
 
 ## 27.12.2026: iPhone-Vorladesignal für Fragen und Reviews (`48E56CE8`, f-de4f7d27)
 
