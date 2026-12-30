@@ -321,7 +321,7 @@ export const deDeploy = {
 	'deploy.error.deploy_host_key_unconfirmed': 'Der Host-Schlüssel ist noch nicht bestätigt.',
 	'deploy.error.deploy_host_key_mismatch': 'Der Server meldet einen anderen Host-Schlüssel als bestätigt. Todolino hat sich nicht angemeldet.',
 	'deploy.error.deploy_tls_untrusted': 'Dem TLS-Zertifikat des Servers wird nicht vertraut.',
-	'deploy.error.deploy_too_many_connections': 'Der Server nimmt gerade keine weitere Verbindung an (zu viele gleichzeitig). Stelle beim Ziel unter „Verbindungen gleichzeitig“ eine kleinere Zahl ein, zum Beispiel 1, oder versuche es in ein paar Minuten noch einmal.',
+	'deploy.error.deploy_too_many_connections': 'Der Server nimmt gerade keine weitere Verbindung an (zu viele gleichzeitig). Schließe andere FTP-Programme (zum Beispiel FileZilla oder PhpStorm) und versuche es noch einmal. Hilft das nicht, trage beim Ziel unter „Verbindungen gleichzeitig“ 1 ein. Steht dort schon 1, warte ein paar Minuten.',
 	'deploy.error.deploy_auth_failed': 'Anmeldung abgelehnt: Benutzer, Passwort oder Schlüssel stimmen nicht.',
 	'deploy.error.deploy_write_denied':
 		'Dateien anlegen ist nicht erlaubt. Diese Anmeldung darf auf dem Server lesen, aber in diesem Ordner keine Datei anlegen. Rechte beim Hoster prüfen oder einen Benutzer mit Schreibrecht eintragen.',
