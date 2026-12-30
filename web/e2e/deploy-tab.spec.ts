@@ -772,7 +772,7 @@ test('production uses the dedicated approval view and never submits from the mai
 	}
 });
 
-for (const width of [320, 390, 1280]) {
+for (const width of [320, 390, 820, 1024, 1280]) {
 	for (const mode of ['light', 'dark'] as const) {
 		test(`${width} px, ${mode}: comparison, text actions and diff fit`, async () => {
 			await mockServer();
@@ -780,6 +780,9 @@ for (const width of [320, 390, 1280]) {
 			await page.goto(`/project/${project.id}/deploy`);
 			await expect(view().getByTestId('deploy-sync-file')).toHaveCount(3);
 			await scheme(mode);
+			// Next to the sidebar the head row is narrow: the connection lines must not be squeezed to a letter per line.
+			const source = (await view().getByTestId('deploy-sync-source').boundingBox())!;
+			expect(source.width, 'width of the connection lines').toBeGreaterThan(150);
 			await row('about.php').getByTestId('deploy-sync-open').click();
 			await expect(view().getByTestId('deploy-diff')).toContainText('Grün kommt auf den Server');
 			await noOverflow(`${width} px ${mode}`);
@@ -898,7 +901,7 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 	const planID = '896443cb-4d70-4c64-b527-ac2dcb554903';
 	const requestURL = `/v1/deploy-plans/${planID}/request`;
 	const held = { path: 'config.php', serverPath: 'config.php', status: 'changed', held: 'secret_name', repoSize: 1200, serverSize: 1100 };
-	for (const width of [390, 1280]) {
+	for (const width of [390, 820, 1280]) {
 		for (const mode of ['light', 'dark'] as const) {
 			const viewport = { width, height: width < 600 ? 1280 : 900 };
 			await page.setViewportSize(viewport);
@@ -919,6 +922,11 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await page.goto(route);
 			await expect(view().getByTestId('deploy-transfer')).toBeEnabled();
 			await shot('ohne-pruefadresse');
+
+			await mockServer([{ url: projectTargets, delayMs: 30000, json: { items: [original] } }]);
+			await page.goto(route);
+			await expect(view().locator('[data-slot="card"][aria-busy="true"]')).toBeVisible();
+			await shot('initial-loading');
 
 			await mockServer([{ url: `${base}/compare`, delayMs: 30000, json: compared() }]);
 			await page.goto(route);
@@ -1094,6 +1102,7 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await reader.goto(route);
 			await expect(reader.getByTestId('deploy-locked')).toContainText('Deploys starten und freigeben braucht „Bearbeiten“.');
 			await expect(reader.locator('html')).toHaveCSS('color-scheme', mode);
+			await waitForStableVisuals(reader);
 			await reader.screenshot({ path: join(directory!, `ohne-bearbeitungsrecht-${width}-${mode}.png`), fullPage: true, animations: 'disabled' });
 
 			await reader.goto(`/project/${empty.id}/deploy`);
@@ -1264,7 +1273,7 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			await view().getByTestId('deploy-transfer').click();
 			await expect(view().getByTestId('deploy-transfer')).toHaveText('Lege Branch an …');
 			await mark('deploy-action-bar');
-			await snap('laden');
+			await snap('creating-branch');
 			await expect(view().getByTestId('deploy-branch-result')).toBeVisible({ timeout: 15000 });
 
 			// 7c. Later or after a reload: the server still knows the pull request.

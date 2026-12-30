@@ -849,7 +849,7 @@
 	<div class="flex min-w-0 flex-col gap-3">
 		<Card class="flex flex-wrap items-center gap-3 px-3 py-3 sm:px-4">
 			{@render targetPicker(busy)}
-			<div class="min-w-0 flex-1 text-sm [overflow-wrap:anywhere] max-sm:basis-full">
+			<div class="min-w-0 flex-[1_1_14rem] text-sm [overflow-wrap:anywhere] max-sm:basis-full">
 				{#if comparison}
 					<p class="flex items-center gap-2 font-semibold"><span class="bg-success-fill size-2 shrink-0 rounded-full" aria-hidden="true"></span>
 						{t('deploy.variant.connection', { host: target.host + (target.basePath ? `/${target.basePath.replace(/^\//, '')}` : '') })}
