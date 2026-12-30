@@ -163,7 +163,8 @@
 	/** A delete a person just chose is asked above the list, where the choice was made. */
 	const inline = $derived(!!approval?.draft && approval.plan.summary.delete > 0 && !approval.plan.blocked && !historyOpen);
 	const busy = $derived(transferring || !!approval);
-	const skippedCount = $derived(files.filter((file) => stateOf(file) !== 'same' && action(file) === 'skip').length);
+	// An open conflict has its own number in the bar; counted twice, the numbers would not add up to the files.
+	const skippedCount = $derived(files.filter((file) => stateOf(file) !== 'same' && action(file) === 'skip').length - conflicts);
 	const siteLink = $derived(run?.failedHealthURL ?? healthURLs[0]);
 	const missingByFile = $derived.by(() => {
 		const missing = new Map<string, string[]>();
@@ -204,8 +205,10 @@
 	function belongs(file: CompareFile, which: Filter) {
 		const state = file.uploadState ?? file.status;
 		if (which === 'different') return state !== 'same';
-		if (which === 'changed') return ['changed', 'older', 'conflict', 'unverified'].includes(state);
-		return state === which;
+		if (which === 'same') return state === 'same';
+		// As the dot screen counts and the rows name them: a conflict or a locked file is neither new, changed nor server-only.
+		const kind = shownState(file, !!prOf(file));
+		return which === 'changed' ? ['changed', 'older', 'unverified'].includes(kind) : kind === which;
 	}
 	function changes(n: number) { return t(n === 1 ? 'deploy.variant.changesOne' : 'deploy.variant.changesMany', { n }); }
 	const stateOf = (file: CompareFile) => file.held ? 'held' : file.uploadState ?? file.status;

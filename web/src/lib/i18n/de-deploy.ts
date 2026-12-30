@@ -238,7 +238,7 @@ export const deDeploy = {
 	'deploy.form.new': 'Neues Ziel',
 	'deploy.form.edit': '„{name}“ bearbeiten',
 	'deploy.form.name': 'Name',
-	'deploy.form.namePlaceholder': 'z. B. Kubus Test',
+	'deploy.form.namePlaceholder': 'z. B. Website Test',
 	'deploy.form.stage': 'Stufe',
 	'deploy.form.protocol': 'Protokoll',
 	'deploy.form.protocol.sftp': 'SFTP (empfohlen)',

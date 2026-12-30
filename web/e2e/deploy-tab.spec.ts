@@ -168,6 +168,9 @@ test('the Deploy tab counts the differing files on the dot screen, on a phone wi
 	await expect(screen).toContainText('3');
 	await expect(screen).toContainText('Dateien unterschiedlich');
 	for (const bar of ['Neu 1', 'Nur Server 1', 'Konflikt 1']) await expect(screen.getByText(bar)).toBeVisible();
+	// The numbers add up: an open conflict is not also a skipped file, and a filter counts what the rows call it.
+	await expect(view().getByTestId('deploy-action-bar').getByText('1 übersprungen', { exact: true })).toBeVisible();
+	await expect(view().getByRole('group', { name: 'Dateien filtern' }).getByRole('button', { name: /Geändert/ })).toContainText('0');
 	const size = page.viewportSize()!;
 	await page.setViewportSize({ width: 390, height: 844 });
 	await noOverflow('deploy tab 390');
@@ -920,6 +923,18 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 				// A tall page is shot in a tall window, so the fixed bottom bar does not lie across the middle of the picture.
 				const full = await page.evaluate(() => document.documentElement.scrollHeight);
 				await page.setViewportSize({ width, height: Math.max(viewport.height, full) });
+				// The target form scrolls inside its dialog: grow the window until nothing of it is hidden.
+				for (let round = 0; round < 3; round++) {
+					const hidden = await page.evaluate(() => {
+						let most = 0;
+						for (let e = document.querySelector('[data-testid="deploy-form"]'); e && e !== document.body; e = e.parentElement) {
+							if (/auto|scroll/.test(getComputedStyle(e).overflowY)) most = Math.max(most, e.scrollHeight - e.clientHeight);
+						}
+						return most;
+					});
+					if (!hidden) break;
+					await page.setViewportSize({ width, height: page.viewportSize()!.height + Math.ceil(hidden * 1.2) });
+				}
 				await waitForStableVisuals(page);
 				await page.screenshot({ path: join(directory!, `${state}-${width}-${mode}.png`), fullPage: true, animations: 'disabled' });
 				await page.setViewportSize(viewport);
