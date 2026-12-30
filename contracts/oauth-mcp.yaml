@@ -491,6 +491,7 @@ x-mcp-tools:
   get_seats: {scope: 'tasks:read', notes: 'Siehe contracts/seats.yaml. Ergebnis {serverTime, snapshot|null}; stale nach 15 Minuten. REST GET /v1/seats.'}
   report_machines: {scope: 'machines:write', notes: 'Siehe contracts/machines.yaml und docs/MACHINES.md. Argumente machines?, remove?; höchstens ein Schreibvorgang je Rechner und 5 s.'}
   get_machines: {scope: 'tasks:read', notes: 'Siehe contracts/machines.yaml. Ergebnis {serverTime, doneToday, machines}. REST GET /v1/machines.'}
+  get_running_work: {scope: 'tasks:read', notes: 'Siehe contracts/running-work.yaml. Ohne Argumente; nur Projekte der Freigabe, ohne Rechner- und Kontonamen. REST GET /v1/running-work.'}
   start_call: {scope: 'tasks:write', notes: 'Siehe contracts/calls.yaml. Argumente reason?, callerName?; klingelt nur auf den VoIP-Geräten des eigenen Kontos; missed, wenn kein Gerät erreichbar; call_in_progress; quiet_hours; voice_unavailable. REST POST /v1/calls.'}
   list_calls: {scope: 'tasks:read', notes: 'Siehe contracts/calls.yaml. Argumente status?, limit?; Ergebnis {items: [Call]}, neueste zuerst. REST GET /v1/calls.'}
   report_session_event: {scope: 'tasks:write', required: [taskID, kind, text], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht. Arten tool, note, question, progress; Text bis 280 Zeichen; Idempotenz über clientUUID.'}

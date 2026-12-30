@@ -365,6 +365,7 @@ Gleicher Fachpfad für REST (Lesen) und MCP (Melden, Lesen): `LiveSessionService
 | `get_seats` | tasks:read | A | `{serverTime, snapshot|null}`, `stale` nach 15 min, `queue` mit Linos Wünschen (`wish`), `orders` (Linos Aufträge ans Brain); REST `GET /v1/seats`, Wunsch nur in der PWA (`POST /v1/seats/queue/{id}/wish`) |
 | `report_machines` | machines:write | B | `machines?, remove?` → wie `get_machines`; ein Schreibvorgang je Rechner und 5 s; `contracts/machines.yaml` |
 | `get_machines` | tasks:read | A | `{serverTime, doneToday, machines}`; REST `GET /v1/machines` (Seite „Rechner“) |
+| `get_running_work` | tasks:read | A | `{serverTime, doneToday, projects, tasks}`; REST `GET /v1/running-work` (Seite „Läuft gerade“, ohne Rechner- und Kontonamen) |
 
 - Bewusst kein REST-Schreibweg und kein Runner-Weg: gemeldet wird nur vom Agenten per MCP. Kein Transkript, keine Befehlsausgabe (Entscheidung Lino, Frage 5190C437).
 - Rechte wie `post_progress` (edit) beim Melden und `get_task_context` (read) beim Lesen; Fremde/ohne Recht/außerhalb des Grants: 404.
