@@ -50,6 +50,8 @@
 
 - Optional „Verbindungen gleichzeitig“ je FTP-/FTPS-Ziel (PWA, API, MCP `set_deploy_target_connections`), Code `deploy_too_many_connections`; Migration `AddDeployTargetMaxConnections`.
 - Geprüft lokal: FTP-Testserver mit einer Verbindung (Server- und Browsertest), Vertrag, Web-Tests. `deploy-folders` läuft gegen die gebaute PWA.
+- Nachforderung der Abnahme: Die Meldung nennt andere offene FTP-Programme und hat bei Limit 1 noch einen Schritt.
+- **CI prüft das Limit nicht:** Ohne FTP-Testserver überspringen sich die beiden Server-Tests und der Browsertest dort; belegt ist es nur lokal (`scripts/test-deploy-servers.sh`, `scripts/deploy-pwa-e2e.sh`).
 - Offen: Ursache des Neulade-Hängers nur eingegrenzt (Vite-Entwicklungsserver), nicht nachgestellt.
 
 ## 27.12.2026: iPhone-Vorladesignal für Fragen und Reviews (`48E56CE8`, f-de4f7d27)

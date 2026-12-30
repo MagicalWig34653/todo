@@ -99,6 +99,13 @@ describe('deploy form', () => {
 		expect(old).not.toBe(blocked);
 	});
 
+	it('names the other FTP programs for a full server and never ends at a limit of 1', () => {
+		const text = deployErrorText('deploy_too_many_connections');
+		expect(text).toContain('Schließe andere FTP-Programme');
+		expect(text).toContain('Steht dort schon 1');
+		expect(text).not.toContain('kleinere Zahl');
+	});
+
 	it('maps reason codes to fixed texts, unknown ones to a generic text', () => {
 		expect(deployErrorText(new ApiError(400, 'deploy_credentials_required'))).toContain('neu eingeben');
 		expect(deployErrorText('deploy_host_key_mismatch')).toContain('anderen Host-Schlüssel');
