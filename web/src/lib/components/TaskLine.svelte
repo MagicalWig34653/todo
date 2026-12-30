@@ -14,6 +14,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Status } from '#lib/components/ui/status/index.js';
+	import { ModeTag } from '#lib/components/ui/task-mode/index.js';
 	import AssigneeChip from './AssigneeChip.svelte';
 	import TaskChips from './TaskChips.svelte';
 	import TaskMenu from './TaskMenu.svelte';
@@ -121,6 +122,7 @@
 					<Status state={task.status === 'in_review' ? 'waiting' : 'progress'} plain class="self-start sm:self-auto" data-testid="task-status">{t(`status.${task.status}` as MessageKey)}</Status>
 				{/if}
 			</div>
+			<ModeTag mode={task.mode} />
 			<AssigneeChip {task} />
 			<ViaMark via={task.createdVia} name={task.createdViaName} />
 			{#if hasChips && chips && !chipsBelow}<TaskChips pt={chips} status={task.status} />{/if}

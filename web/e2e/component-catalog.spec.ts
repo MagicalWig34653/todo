@@ -13,7 +13,7 @@ const shift = (page: Page, testid: string) =>
 
 test('the catalog shows every building block', async ({ page }) => {
 	await open(page);
-	for (const id of ['lock-note', 'button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'radio', 'stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'dot-glyph', 'resize-handle'])
+	for (const id of ['lock-note', 'button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'radio', 'stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'task-mode', 'dot-glyph', 'resize-handle'])
 		await expect(page.getByTestId(`block-${id}`)).toBeVisible();
 });
 

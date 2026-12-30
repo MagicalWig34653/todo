@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ModeTag, ZergFacts, ZergSurface } from '#lib/components/ui/task-mode/index.js';
 	import { contextMenu } from '#lib/contextMenu.js';
 	import { LockNote } from '#lib/components/ui/lock-note/index.js';
 	import { needSentence } from '#lib/lockSentences.js';
@@ -388,8 +389,10 @@
 		{late}
 		{done}
 		dragging={drag?.id === task.id}
-		class="group/card relative flex cursor-pointer flex-col gap-[9px] px-3.5 py-[13px] menu:max-[85rem]:px-3"
+		class={['group/card relative flex cursor-pointer flex-col gap-[9px] px-3.5 py-[13px] menu:max-[85rem]:px-3', task.mode === 'zerg' && 'isolate']}
 		data-card
+		data-mode={task.mode}
+		data-zerg={task.mode === 'zerg' ? '' : undefined}
 		data-id={task.id}
 		data-review={inReview(task) ? '' : undefined}
 		data-late={late ? '' : undefined}
@@ -399,7 +402,13 @@
 		ondragstart={(e: DragEvent) => { pressEnd(); startDrag(e, 'task', task.id); }}
 		ondragend={endDrag}
 	>
-		<Button variant="ghost" data-title class={['block h-auto w-full rounded-md border-0 p-0 text-left text-[0.9375rem] leading-[1.35] font-semibold whitespace-normal [overflow-wrap:anywhere] hyphens-auto hover:bg-transparent']}>{task.title}</Button>
+		{#if task.mode === 'zerg'}<ZergSurface />{/if}
+		<Button variant="ghost" data-title class={['block h-auto w-full rounded-md border-0 p-0 text-left text-[0.9375rem] leading-[1.35] font-semibold whitespace-normal [overflow-wrap:anywhere] hyphens-auto hover:bg-transparent', task.mode === 'zerg' && 'text-base font-bold']}>{task.title}</Button>
+		{#if task.mode}<div class="flex"><ModeTag mode={task.mode} /></div>{/if}
+		{#if task.mode === 'zerg'}
+			<ZergSurface strip />
+			<ZergFacts agents={task.zerg?.agents} quotaPercent={task.zerg?.quotaPercent} />
+		{/if}
 		{#if pl?.dueAt || percent > 0 || task.assigneeID || pl?.hasRecurrence}
 			<div class="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5">
 				<span class="flex min-w-0 items-center gap-1.5 empty:hidden">
