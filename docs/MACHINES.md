@@ -13,7 +13,7 @@ Der Server misst selbst nichts. Ohne Meldung zeigt die Seite „unbekannt“; We
 
 ## Ohne eigenen Rechner: „Läuft gerade“ (Karte 9584F344)
 
-Meldet ein Konto keinen Rechner (`GET /v1/machines` liefert eine leere Liste), zeigt `/machines` statt „Rechner“ die Seite „Läuft gerade“; der Eintrag unter „Für dich“ heißt dann genauso. Daten: `GET /v1/running-work` und `get_running_work` (`contracts/running-work.yaml`).
+Meldet ein Konto keinen Rechner (`GET /v1/machines` liefert eine leere Liste), zeigt `/machines` statt „Rechner“ die Seite „Läuft gerade“; der Eintrag unter „Für dich“ heißt dann genauso. „Rechner“ steht nur da, wenn der Server einen Rechner gemeldet hat (je Konto im Browser gemerkt); solange das nicht bekannt ist, lädt die Seite als „Läuft gerade“ und bietet bei einem Fehler „Erneut versuchen“. Daten: `GET /v1/running-work` und `get_running_work` (`contracts/running-work.yaml`).
 
 - Nur Projekte, die das Konto lesen darf; die Antwort hat kein Feld für Rechner, Konten oder Bearbeiter.
 - „Braucht dich“: offene Rückfrage oder Prüfung, die dieses Konto beantworten darf und die es betrifft. „Wird geprüft“: Karte in Prüfung. „Wird gebaut“: in Arbeit mit Lebenszeichen in den letzten 30 Minuten.
