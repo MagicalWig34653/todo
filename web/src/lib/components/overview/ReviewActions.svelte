@@ -114,7 +114,7 @@
 			<div class="flex flex-col items-end max-sm:w-full max-sm:items-center">
 				<Button
 					type="button"
-					class={['min-w-40 max-sm:w-full', locked && LOCKED_BUTTON]}
+					class={['min-w-[min(10rem,100%)] max-sm:w-full', locked && LOCKED_BUTTON]}
 					size="lg"
 					disabled={busy || locked}
 					aria-describedby={locked ? `${uid}-lock` : undefined}

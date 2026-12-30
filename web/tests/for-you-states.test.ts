@@ -36,6 +36,12 @@ describe('For you: the decision stack or the list (cards 8D7100AF, 2D66CC0A)', (
 		for (const block of ['<QuestionAnswer', '<ReviewList']) expect(read('CommandCenter.svelte')).toContain(block);
 	});
 
+	it('says so with a retry when a list of the overview cannot be loaded, instead of placeholders that never end', () => {
+		const overview = read('CommandCenter.svelte');
+		expect(overview).toContain('testid="cc-list-failed"');
+		expect(overview).toContain('onretry={() => openList(');
+	});
+
 	it('offers no second place to decide on a board card of the overview', () => {
 		expect(read('overview/OverviewCard.svelte')).not.toMatch(/QuestionAnswer|ReviewDecision/);
 	});

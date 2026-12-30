@@ -152,7 +152,7 @@
 	</p>
 {/snippet}
 
-<div class="flex max-w-3xl flex-col gap-3">
+<div class="@container flex max-w-3xl flex-col gap-3">
 	{#if reviews.length > 0}
 		<div class="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="review-toolbar">
 			<label class="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
@@ -226,8 +226,8 @@
 
 	<ul class="flex flex-col gap-3" data-testid="cc-reviews">
 		{#each listed as r (r.id)}
-			<SettleSlot as="li" keys={[settleKey.review(r.taskID)]}><div class="flex items-start gap-2" data-testid="review-row" data-review-id={r.id}>
-				<label class="flex min-h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center">
+			<SettleSlot as="li" keys={[settleKey.review(r.taskID)]}><div class="flex flex-col gap-1 @[16rem]:flex-row @[16rem]:items-start @[16rem]:gap-2" data-testid="review-row" data-review-id={r.id}>
+				<label class="flex min-h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center self-start">
 					<Checkbox
 						checked={selected.has(r.id)}
 						disabled={busy || !decidable(r) || !bulkSelectable(r) || (!selected.has(r.id) && selected.size >= BATCH_MAX)}
@@ -237,7 +237,7 @@
 						data-testid="review-select"
 					/>
 				</label>
-				<div class="min-w-0 flex-1">
+				<div class="w-full min-w-0 @[16rem]:w-auto @[16rem]:flex-1">
 					<ReviewDecision
 						createdAt={r.createdAt}
 						decidedAt={r.decidedAt}

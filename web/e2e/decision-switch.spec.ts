@@ -118,6 +118,26 @@ test('the overview of a project has the tabs "Fragen" and "Reviews" with lists a
 	await expect(page.getByTestId('decision-stack')).toHaveCount(0);
 });
 
+test('a list of the overview that cannot be loaded says so and loads again on request', async ({ browser }) => {
+	await threeDecisions();
+	const context = await browser.newContext({ storageState: await page.context().storageState(), serviceWorkers: 'block' });
+	const p = await context.newPage();
+	await forgetPages(p); // a kept list would be painted instead
+	for (const [tab, list] of [['questions', 'cc-questions'], ['reviews', 'cc-reviews']] as const) {
+		const route = `**/v1/${tab}?**`;
+		await p.route(route, (r) => r.fulfill({ status: 500, json: { error: true, reason: 'boom' } }));
+		await p.goto(`/project/${projectID}/overview`);
+		await p.getByTestId(`cc-section-${tab}`).click();
+		await expect(p.getByTestId('cc-list-failed')).toBeVisible();
+		await expect(p.getByTestId('cc-loading')).toHaveCount(0);
+		await p.unroute(route);
+		await p.getByTestId('cc-list-failed').getByRole('button').click();
+		await expect(p.getByTestId(list).locator(':scope > li').first()).toBeVisible();
+		await expect(p.getByTestId('cc-list-failed')).toHaveCount(0);
+	}
+	await context.close();
+});
+
 test('200 % text on a phone: the switch stays reachable in both views', async ({ browser }) => {
 	await threeDecisions();
 	const context = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
@@ -129,10 +149,20 @@ test('200 % text on a phone: the switch stays reachable in both views', async ({
 		await expect(stack ? phone.getByTestId('decision-card') : entry(phone, HEADING).first()).toBeVisible();
 		const box = (await toggle(phone).boundingBox())!;
 		expect(box.x >= 0 && box.x + box.width <= 390, `switch in view: ${JSON.stringify(box)}`).toBe(true);
+		await fits(phone, `${stack ? 'stack' : 'list'} at 200 %`);
 		if (process.env.E2E_PICTURES) await phone.screenshot({ path: `${process.env.E2E_PICTURES}/text200-${stack ? 'stapel' : 'liste'}-handy.png`, animations: 'disabled' });
 		await toggle(phone).click();
 	}
 	await expect.poll(stored).toBe(true);
+	// The list of reviews in the overview: nothing runs out of the side, "Freigeben" stays whole.
+	await phone.goto(`/project/${projectID}/overview`);
+	await phone.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+	await phone.getByTestId('cc-section-reviews').click();
+	const accept = phone.getByTestId('review-accept').first();
+	await expect(accept).toBeVisible();
+	await fits(phone, 'reviews at 200 %');
+	const whole = (await accept.boundingBox())!;
+	expect(whole.x >= 0 && whole.x + whole.width <= 390, `accept in view: ${JSON.stringify(whole)}`).toBe(true);
 	await context.close();
 });
 
