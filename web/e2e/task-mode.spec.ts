@@ -5,7 +5,7 @@ import { signedInPage } from './support/session';
 // sees it but cannot end it. Needs a fresh backend database: scripts/web-check.sh task-mode
 // Optional: TASK_MODE_SHOTS=<dir> writes the pictures.
 const SHOTS = process.env.TASK_MODE_SHOTS;
-const SIZES = { desktop: { width: 1280, height: 860 }, phone: { width: 390, height: 844 } };
+const SIZES = { desktop: { width: 1280, height: 860 }, tablet: { width: 820, height: 1180 }, phone: { width: 390, height: 844 } };
 const LIVE = { timeout: 20_000 };
 
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
@@ -78,6 +78,26 @@ test('fast lane is chosen on the card and shown on the board', async () => {
 	await expect(owner.getByTestId('card-mode')).toHaveAttribute('data-mode', 'fast', LIVE);
 	await expect(owner.getByTestId('zerg-start')).toBeEnabled();
 	await shots(owner, 'card-fast', 'card-mode');
+	// Text at 200 %: everything in the block stays inside it.
+	await owner.setViewportSize(SIZES.phone);
+	await owner.addStyleTag({ content: 'html { font-size: 200% }' });
+	// The control measures when its width changes; a device with large text has it from the first paint.
+	await owner.setViewportSize({ ...SIZES.phone, width: SIZES.phone.width - 1 });
+	await owner.setViewportSize(SIZES.phone);
+	await owner.getByTestId('card-mode').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+	if (SHOTS) await owner.screenshot({ path: `${SHOTS}/card-fast-phone-text200.png`, animations: 'disabled' });
+	const cut = await owner.getByTestId('card-mode').evaluate((box) =>
+		[...box.querySelectorAll('[data-label], p')]
+			.filter((e) => {
+				const own = e.getBoundingClientRect();
+				const holder = (e.closest('button') ?? box).getBoundingClientRect();
+				return own.left < holder.left - 1 || own.right > holder.right + 1;
+			})
+			.map((e) => e.textContent?.trim().slice(0, 40))
+	);
+	expect(cut).toEqual([]);
+	await owner.setViewportSize(SIZES.desktop);
+	await owner.reload();
 	await owner.getByTestId('card-close').click();
 	await expect(boardCard(owner, 'search').getByTestId('mode-tag')).toHaveText('Schnellspur');
 });
@@ -133,4 +153,15 @@ test('reported numbers appear; a second Zerg moves the first to the fast lane; e
 	await openCard(owner, 'pictures');
 	await owner.getByTestId('zerg-end').click();
 	await expect(owner.getByTestId('card-mode')).toHaveAttribute('data-mode', 'normal', LIVE);
+});
+
+test('a mode that does not load says so and can be loaded again', async () => {
+	await owner.route(`**/v1/tasks/${tasks.search}/mode`, (route) => route.abort());
+	await openCard(owner, 'search');
+	await expect(owner.getByTestId('mode-failed')).toContainText('Der Modus lässt sich gerade nicht laden.');
+	await shots(owner, 'card-mode-failed', 'mode-failed');
+	await owner.unrouteAll({ behavior: 'ignoreErrors' });
+	await owner.getByRole('button', { name: 'Erneut versuchen' }).click();
+	await expect(owner.getByTestId('mode-failed')).toHaveCount(0, LIVE);
+	await expect(owner.getByTestId('mode-normal')).toBeEnabled();
 });

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { api, type Task, type TaskMode, type TaskModeState } from '#lib/api.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { Message } from '#lib/components/ui/message/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { calmMotion, launchSwarm, ZergButton, ZergPanel, ZergSurface } from '#lib/components/ui/task-mode/index.js';
 	import { t } from '#lib/i18n/index.js';
@@ -12,6 +14,9 @@
 
 	let known = $state<TaskModeState | null>(null);
 	let busy = $state(false);
+	/** The last read failed: the keys stay locked, so the card says why and offers another try. */
+	let failed = $state(false);
+	let tries = $state(0);
 	let charging = $state(false);
 	/** Set for the moment after the start: the purple ground floods in. */
 	let flood = $state(false);
@@ -21,10 +26,11 @@
 	const stamp = $derived(`${task.id} ${task.status} ${task.mode ?? ''} ${task.zerg?.reportedAt ?? ''}`);
 	$effect(() => {
 		void stamp;
+		void tries;
 		let current = true;
 		void api.taskMode(task.id).then(
-			(next) => current && (known = next),
-			() => current && (known = null)
+			(next) => current && ((known = next), (failed = false)),
+			() => current && ((known = null), (failed = true))
 		);
 		return () => (current = false);
 	});
@@ -90,6 +96,12 @@
 			</div>
 			<p class="text-muted-foreground text-sm">{t(mode === 'fast' ? 'mode.hint.fast' : 'mode.hint.normal')}</p>
 			{#if known && !known.canChange}<LockNote sentence={t('mode.lock.edit')} testid="mode-lock" />{/if}
+		{/if}
+		{#if failed}
+			<Message tone="error" data-testid="mode-failed">
+				{t('mode.loadFailed')}
+				{#snippet action()}<Button variant="outline" size="sm" onclick={() => tries++}>{t('common.retry')}</Button>{/snippet}
+			</Message>
 		{/if}
 	</section>
 {/if}
