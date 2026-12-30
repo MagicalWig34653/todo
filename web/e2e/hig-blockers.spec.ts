@@ -113,6 +113,8 @@ test('teams show no empty text while loading or after a failure', async () => {
 
 test('pipeline shows no empty text while loading or after a failure', async () => {
 	await page.setViewportSize(DESKTOP);
+	// Without a machine of its own an account gets "Läuft gerade" instead (card 9584F344); the pipeline states need one.
+	await page.route((url) => url.pathname === '/v1/machines', (route) => route.fulfill({ json: { serverTime: new Date().toISOString(), doneToday: 0, machines: [{ key: 'mac', name: 'Mac', kind: 'laptop', stale: false, capabilities: [] }] } }));
 	await page.goto('/machines');
 	await expect(page.getByTestId('machines-empty')).toBeVisible();
 	const seats = (url: URL) => url.pathname === '/v1/seats';
@@ -123,7 +125,7 @@ test('pipeline shows no empty text while loading or after a failure', async () =
 	await expect(view.getByTestId('pipeline-loading')).toBeVisible();
 	await expect(page.getByTestId('machines-empty')).toHaveCount(0);
 	await shot('pipeline-loading');
-	await page.unrouteAll({ behavior: 'ignoreErrors' });
+	await page.unroute(seats);
 	await page.route(seats, (route) => route.fulfill({ status: 500, json: {} }));
 	await page.goto('/machines');
 	await expect(view.getByRole('alert')).toBeVisible();

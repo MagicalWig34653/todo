@@ -33,6 +33,8 @@
 	import PipelineEntryFacts from '../pipeline/PipelineEntryFacts.svelte';
 	import PipelineVersions from '../pipeline/PipelineVersions.svelte';
 	import MachineCard from './MachineCard.svelte';
+	import RunningView from './RunningView.svelte';
+	import { noteMachines, ownMachines } from '#lib/ownMachines.svelte.js';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import CircleHelp from '@lucide/svelte/icons/circle-help';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -59,6 +61,7 @@
 			const answer = await api.machines(day.toISOString());
 			if (account !== me) return;
 			machines = answer.machines;
+			noteMachines(answer.machines.length);
 			doneToday = answer.doneToday;
 			machinesFailed = false;
 			machinesAt = Date.now();
@@ -277,6 +280,10 @@
 	const stageCount = (id: PipelineStage) => id === 'release' ? releases.length : id === 'use' ? deployments.length : stageItems(id).length;
 </script>
 
+<!-- Without a machine of one's own there is nothing to show here: the work in the readable projects instead (card 9584F344). -->
+{#if machines ? machines.length === 0 : ownMachines.none}
+	<RunningView />
+{:else}
 <div class="@container/machines" data-testid="machines-view">
 	<header class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
 		<div class="flex flex-wrap items-baseline gap-x-3">
@@ -598,6 +605,7 @@
 		{@render reworkFacts(shownDetail)}
 	{/if}
 </Dialog>
+{/if}
 
 <style>
 	/* Rows that open something keep the catalog key's behaviour but several left-aligned lines. */

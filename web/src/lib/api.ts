@@ -1437,6 +1437,15 @@ export interface Machine {
 }
 export interface MachinesResponse { serverTime: string; doneToday: number; machines: Machine[] }
 
+/** "Läuft gerade" (card 9584F344, contracts/running-work.yaml): work in readable projects, without any machine or account names. */
+export type RunningStep = 'building' | 'checking' | 'needs_you';
+export interface RunningWork {
+	serverTime: string;
+	doneToday: number;
+	projects: { id: string; name: string }[];
+	tasks: { taskID: string; projectID: string; title: string; step: RunningStep; since: string }[];
+}
+
 /** Queue entry (contracts/seats.yaml 1.2.0, card 15E7AF83): `folge` waits for a seat, `wartet` on Lino, `rechenlauf` on a test run, `pruefung` is done. */
 export type QueueType = 'folge' | 'wartet' | 'rechenlauf' | 'pruefung';
 /** What the owner wished: start on the instant seat, or move to the front (priority 1 stays in front). */
@@ -1873,6 +1882,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		seats: () => request<SeatsResponse>('GET', '/seats'),
 		/** `since`: start of the reader's day, for the number of tasks finished today. */
 		machines: (since: string) => request<MachinesResponse>('GET', `/machines?since=${encodeURIComponent(since)}`),
+		runningWork: (since: string) => request<RunningWork>('GET', `/running-work?since=${encodeURIComponent(since)}`),
 		/** Hands one card to the own instant seat (replaces an earlier one). */
 		assignInstantSeat: (taskID: string) => request<{ instant: SeatInstant | null }>('PUT', '/seats/instant', { taskID }),
 		withdrawInstantSeat: () => request<{ instant: SeatInstant | null }>('DELETE', '/seats/instant'),

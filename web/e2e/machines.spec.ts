@@ -91,27 +91,14 @@ test.afterAll(async () => {
 	await page.context().close();
 });
 
-test('without any report the view says so instead of inventing machines', async () => {
+test('without any report there is no machine view: the page is "Läuft gerade" (card 9584F344)', async () => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto('/machines');
-	await expect(page.getByTestId('view-heading')).toBeVisible();
-	await expect(page.getByTestId('machines-empty')).toBeVisible();
+	await expect(page.getByTestId('view-heading')).toHaveText('Läuft gerade');
+	await expect(page.getByTestId('running-empty')).toBeVisible();
 	await expect(page.getByTestId('machine-card')).toHaveCount(0);
-	// The next step in plain words, with the way there.
-	await expect(page.getByTestId('machines-empty')).not.toContainText('Orchestrator');
-	await expect(page.getByTestId('machines-empty').getByRole('link', { name: 'Verbindung einrichten' })).toHaveAttribute('href', '/settings/agent-access#mcp');
-	await shots('1-leer');
-});
-
-test('the menu "Rechner" opens the view, on the phone from "Für dich"', async () => {
-	for (const width of [390, 1280]) {
-		await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-		await page.goto('/for-you');
-		await page.getByRole('link', { name: /^Rechner/ }).filter({ visible: true }).first().click();
-		await expect(page).toHaveURL(/\/machines$/);
-		await expect(page.getByTestId('machines-view')).toBeVisible();
-		await expect(page.getByRole('link', { name: /^Pipeline/ })).toHaveCount(0);
-	}
+	// The way to connect a machine of one's own stays.
+	await expect(page.getByTestId('running-empty').getByRole('link', { name: 'Verbindung einrichten' })).toHaveAttribute('href', '/settings/agent-access#mcp');
 });
 
 test('a seats report names who runs where; machines without measurements read "unbekannt"', async () => {
@@ -145,6 +132,17 @@ test('a seats report names who runs where; machines without measurements read "u
 	await expect(page.getByTestId('pipeline-stage-waiting').getByRole('button', { name: 'Wartet auf Antwort', exact: true })).toBeVisible();
 	await expect(job(cards.beds.title)).toContainText('Mac');
 	await expect(job(cards.stage.title)).toContainText('VM132');
+});
+
+test('the menu "Rechner" opens the view, on the phone from "Für dich"', async () => {
+	for (const width of [390, 1280]) {
+		await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+		await page.goto('/for-you');
+		await page.getByRole('link', { name: /^Rechner/ }).filter({ visible: true }).first().click();
+		await expect(page).toHaveURL(/\/machines$/);
+		await expect(page.getByTestId('machines-view')).toBeVisible();
+		await expect(page.getByRole('link', { name: /^Pipeline/ })).toHaveCount(0);
+	}
 });
 
 test('reported values appear; a low disk is said in words; only an entitled connection may report', async () => {
