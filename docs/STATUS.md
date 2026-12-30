@@ -54,6 +54,11 @@
 - **CI prüft das Limit nicht:** Ohne FTP-Testserver überspringen sich die beiden Server-Tests und der Browsertest dort; belegt ist es nur lokal (`scripts/test-deploy-servers.sh`, `scripts/deploy-pwa-e2e.sh`).
 - Offen: Ursache des Neulade-Hängers nur eingegrenzt (Vite-Entwicklungsserver), nicht nachgestellt.
 
+## 30.12.2026: „Läuft gerade“ für Konten ohne eigenen Rechner (`9584F344`, f-6849e409)
+
+- Wer keinen eigenen Rechner hat, sieht unter `/machines` „Läuft gerade“ (nur lesbare Projekte, ohne Rechner- und Kontonamen); Server `GET /v1/running-work`, MCP `get_running_work` (Handbuch 1.121.0).
+- Geprüft: Rechte-Tests erst rot, dann grün (`RunningWorkTests`), `web/e2e/running.spec.ts` (voll, leer, Fehler, 200 % Text). Kein Server-Deploy; Details: `docs/MACHINES.md`, `docs/ENTSCHEIDUNGEN.md`.
+
 ## 27.12.2026: iPhone-Vorladesignal für Fragen und Reviews (`48E56CE8`, f-de4f7d27)
 
 - Server in `brain/push-prefetch-48e56ce8`: `aps.content-available: 1` bei `question` und `review` für C7C51871. Sichtbarer Alert, Texte und `showContent` wie bisher. Additiver APNs-Vertrag 1.9.0, siehe ADR 0021. Keine Migration und kein Deploy.
