@@ -81,6 +81,7 @@ struct IdentityController: RouteCollection {
         let keyID = try id(req)
         try await req.db.transaction { db in
             try await lockRow(table: User.schema, id: userID, on: db)
+            try await req.requireLiveSession(on: db)
             let key = try await ownedKey(keyID, userID: userID, db: db)
             if key.revokedAt != nil { return }
             let count = try await PasskeyCredential.query(on: db).filter(\.$user.$id == userID).filter(\.$revokedAt == nil).count()
@@ -93,6 +94,7 @@ struct IdentityController: RouteCollection {
             guard count > 1 || hasRecovery || hasPassword else { throw Abort(.conflict, reason: "last_passkey_requires_recovery") }
             key.revokedAt = Date()
             try await key.save(on: db)
+            try await UserSession.endOthers(of: userID, keeping: req.sessionTokenPresented!, on: db)
         }
         return .noContent
     }
@@ -112,8 +114,7 @@ struct IdentityController: RouteCollection {
     }
     @Sendable func revokeOthers(_ req: Request) async throws -> HTTPStatus {
         let userID = try await req.requireUser().requireID()
-        try await UserSession.query(on: req.db).filter(\.$user.$id == userID)
-            .filter(\.$tokenHash != AuthSupport.hash(req.sessionTokenPresented ?? "")).delete()
+        try await UserSession.endOthers(of: userID, keeping: req.sessionTokenPresented ?? "", on: req.db)
         return .noContent
     }
 
@@ -154,8 +155,7 @@ struct IdentityController: RouteCollection {
         try await req.db.transaction { db in
             try await lockRow(table: User.schema, id: userID, on: db)
             // Recheck revocation after acquiring the account lock.
-            guard try await UserSession.query(on: db).filter(\.$tokenHash == AuthSupport.hash(req.sessionTokenPresented!))
-                .filter(\.$expiresAt > Date()).count() == 1 else { throw Abort(.unauthorized) }
+            try await req.requireLiveSession(on: db)
             try await saveRegistration(req, body: body, userID: userID, binding: binding, db: db)
         }
         return .noContent

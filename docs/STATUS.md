@@ -13,6 +13,11 @@
 - Geprüft: `TaskModeTests` (erst rot), Nachbartests Swift, `web/e2e/task-mode.spec.ts`, vitest.
 - Offen: Apple-App zeigt und setzt den Modus noch nicht; Orchestrator hält Reihenfolge, Agentenzahl und 50 % noch nicht ein.
 
+## 31.12.2026: Passwortwechsel und Passkey-Widerruf beenden die anderen Sitzungen (Karte `43C53D00`, f-8d4fef5e; Branch `brain/sessions-end-43c53d00`; Server und PWA; kein Deploy)
+
+- `POST /v1/me/password` und `DELETE /v1/me/passkeys/{id}` beenden alle anderen Sitzungen; OAuth-Verbindungen und Rechner bleiben (ADR 0010, Nachtrag). Anmeldungen prüfen den Stand unter der Kontosperre erneut.
+- Tests: `SessionRevocationTests`, `web/e2e/session-revocation.spec.ts`. Keine Migration. Offen: Push-Geräte beendeter App-Sitzungen (siehe ENTSCHEIDUNGEN).
+
 ## 29.12.2026: Breite der Seitenleiste veränderbar (Karte `857461E8`, f-99202a2c; Branch `brain/pwa-sidebar-width`; nur PWA, kein Deploy)
 
 - Stand: Rand der Seitenleiste ziehen (Maus, Touch), Tastatur, Grenzen, Doppelklick auf Standard, Wert bleibt auf dem Gerät. Schmale Ansicht pixelgleich. Regeln: `docs/ENTSCHEIDUNGEN.md` (29.12.).
