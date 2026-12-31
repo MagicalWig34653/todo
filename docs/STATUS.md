@@ -15,7 +15,7 @@
 
 - Die schwächere rote App-Farbe für helle Flächen wird im schwarzen Punktefeld durch die Rotvariante des Entwurfs ersetzt. Die Legende nutzt dieselben Werte. Rot auf dem hellsten Rand des Feldes kommt rechnerisch auf 5,84 : 1. Holen erscheint gelb, offene Konflikte orange. Schalter und Feld beziehen die Bedeutung aus denselben Aktionen.
 - Im Inventar ist das Freigabebild des geprüften Stands wieder mit der richtigen Anhang-ID belegt. Der Browsertest war gegen den alten Stand rot (Rot war `rgb(176, 18, 38)` statt `rgb(255, 90, 102)`). Der erste Gegenlauf bestätigte Rot und Gelb, prüfte Orange aber vor dem Zurücksetzen des Konflikts. Testreihenfolge korrigiert, erneuter Gegen- und Bildlauf für Holen, Löschen und Überschreiben in Hell und Dunkel wartet auf einen Testplatz.
-- Wortwahl gemäß Entwurf vom 30.12. bestätigt und umgesetzt. Reine Uploads heißen am Knopf, in der Frage und in der Freigabe „hochladen“. Bei gemischter Auswahl bleibt der bisherige Begriff auch nach dem Holen in der Freigabe erhalten. Aktueller Browserlauf ausstehend.
+- Wortwahl gemäß Entwurf vom 30.12. bestätigt und umgesetzt. Reine Uploads heißen am Knopf, in der Frage und in der Freigabe „hochladen“. Bei gemischter Auswahl bleibt der bisherige Begriff auch nach dem Holen in der Freigabe erhalten. Der Folge-PR #476 enthält Wortlaut und Kontrast. Linos Nachforderung auf 1115D023 ergänzt ein Raster mit fester Höhe pro Ansicht, auch bei wenigen oder keinen Unterschieden. Aktueller Browserlauf ausstehend.
 
 ## 28.12.2026: Entscheidungsstapel auf dem Baustein „sofortige Wirkung“ (`8D7100AF`, f-5b3e9306; PR #424, kein Merge, kein Deploy)
 

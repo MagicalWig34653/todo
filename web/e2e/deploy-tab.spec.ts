@@ -116,6 +116,10 @@ test('a new file is included in the transfer selection on the Deploy tab', async
 	await expect(newFile).toHaveAttribute('data-status', 'new');
 	await expect(newFile.getByTestId('deploy-action-upload')).toHaveAttribute('aria-pressed', 'true');
 	await expect(view().getByTestId('deploy-transfer')).toBeEnabled();
+	const grid = view().getByTestId('deploy-action-grid');
+	await expect(grid).toHaveCSS('height', '52px');
+	await expect.poll(() => grid.locator('span').count()).toBeGreaterThan(10);
+	await expect(grid.locator('[data-action-dot]')).toHaveCount(3);
 	await expect(view()).toContainText('Ob die Seite funktioniert, wird dann nicht geprüft.');
 });
 
@@ -193,6 +197,7 @@ test('the Deploy tab counts the differing files on the dot screen, on a phone wi
 	const size = page.viewportSize()!;
 	await page.setViewportSize({ width: 390, height: 844 });
 	await noOverflow('deploy tab 390');
+	await expect(screen.getByTestId('deploy-action-grid')).toHaveCSS('height', '30px');
 	await expect(actionBar).toHaveCSS('box-shadow', 'none');
 	await expect(view().getByTestId('deploy-transfer')).toBeInViewport({ ratio: 1 });
 	await expect(view().getByTestId('deploy-sync-file').first()).toBeInViewport();
@@ -1167,7 +1172,18 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await expect(dots.locator('[data-action-dot="skip"]')).toHaveCount(1);
 			await expect.poll(() => dots.locator('[data-action-dot]').count()).toBeGreaterThan(10);
 			await expect.poll(() => dots.locator('[data-action-dot]').count()).toBeLessThan(423);
+			const grid = dots.getByTestId('deploy-action-grid');
+			const gridHeight = width === 390 ? '30px' : '52px';
+			await expect(grid).toHaveCSS('height', gridHeight);
 			await shot('aktionspunkte-anteilig');
+
+			await mockServer([{ url: `${base}/compare`, json: compared([]) }]);
+			await page.goto(route);
+			await expect(dots).toContainText('Lokal und Server sind gleich.');
+			await expect(grid).toHaveCSS('height', gridHeight);
+			await expect(grid.locator('[data-action-dot]')).toHaveCount(0);
+			await expect.poll(() => grid.locator('span').count()).toBeGreaterThan(10);
+			await shot('aktionspunkte-leeres-raster');
 
 			await mockServer([{ url: `${base}/plans`, method: 'GET', json: { items: [agentProposal()] } }]);
 			await page.goto(route);

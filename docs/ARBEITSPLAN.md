@@ -4,7 +4,7 @@
 
 Nur PWA, Teile 1 bis 3. Umsetzung, lokale Tests und Bilder in Hell und Dunkel geprüft, Bildbefunde zur leeren Aktionsleiste und zum doppelten Hinweis in der Prod-Freigabe behoben. Lino hat bestätigt, dass „Neu vorschlagen“ bei Prod ohne Zielauswahl öffnet. CI-Bilder hängen an 5AE9131E. Nächster Schritt: zusammengeführten Stand prüfen, PR #472 mergen und die ungruppierten Aktionspunkte auf 1115D023 zur erneuten Sichtung vorlegen. Prüfgrenzen in [STATUS](STATUS.md).
 
-Nachprüfung f-82d7027d: PR #472 ist auf `main`. Aktionsfarben für das dunkle Punktefeld angepasst, Anhang-ID korrigiert. Wortwahl bestätigt und in Abgleich, Frage und Freigabe vereinheitlicht. Nächster Schritt: aktuellen Stand und neue Bilder prüfen, Folge-PR mergen und Nachabnahme melden.
+Nachprüfung f-82d7027d: PR #472 ist auf `main`. Aktionsfarben für das dunkle Punktefeld angepasst, Anhang-ID korrigiert. Wortwahl in Abgleich, Frage und Freigabe vereinheitlicht und festes Raster nach Linos Review auf 1115D023 ergänzt. Nächster Schritt: aktuellen Stand und neue Bilder prüfen, Folge-PR mergen und Nachabnahme melden.
 
 ## Checkpoint 26.12.2026 – Entscheidungsstapel (`8D7100AF`, f-58d62e49)
 
