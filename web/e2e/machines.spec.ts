@@ -293,6 +293,16 @@ test('idle projects stay out of the picture; one key shows and hides them, a cho
 	await expect(page.getByTestId('flow-source')).toHaveCount(4);
 	await expect(source('Chorprobe')).toHaveCount(0);
 	await shots('9-nur-aktive');
+	// "Wartet auf mich" never hides the project that waits, even though nothing of it runs or waits for a place.
+	const mine = page.getByRole('button', { name: 'Wartet auf mich' });
+	await mine.click();
+	await expect(source('Chorprobe')).toBeVisible();
+	await expect(page.getByTestId('flow-source')).toHaveCount(1);
+	await expect(page.locator('[data-slot="flow-map"]')).not.toContainText('Gerade ist kein Projekt aktiv.');
+	await expect(page.getByRole('button', { name: /Projekte zeigen/ })).toHaveCount(0);
+	await shots('13-wartet-auf-mich');
+	await mine.click();
+	await expect(page.getByTestId('flow-source')).toHaveCount(4);
 	const numbers = () => page.locator('[data-testid^="figure-"], [data-testid^="pipeline-stage-"], [data-testid="pipeline-mine"]').allInnerTexts();
 	const before = await numbers();
 	await showAll(5).click();
@@ -304,10 +314,12 @@ test('idle projects stay out of the picture; one key shows and hides them, a cho
 	// A chosen idle project stays when the others are hidden again.
 	await showAll(5).click();
 	await source('Chorprobe').click();
-	await showActive.click();
 	await expect(source('Chorprobe')).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.getByTestId('flow-source')).toHaveCount(5);
+	await expect(page.getByRole('button', { name: /Projekte zeigen/ })).toHaveCount(0);
+	await shots('12-gewaehlt');
 	await page.getByRole('button', { name: 'Alle anzeigen' }).click();
+	await showActive.click();
 	await expect(page.getByTestId('flow-source')).toHaveCount(4);
 	// The chosen project stays while the page is open, even when its work ends and the report no longer names it.
 	await source('Kochbuch').click();
@@ -335,4 +347,8 @@ test('idle projects stay out of the picture; one key shows and hides them, a cho
 	await shots('11-nichts-laeuft');
 	await showAll(2).click();
 	await expect(page.getByTestId('flow-source')).toHaveCount(2);
+	// The filter stays on when the last waiting entry goes: the picture names that, not "no project active".
+	await page.getByRole('button', { name: 'Wartet auf mich' }).click();
+	await report([], []);
+	await expect(page.locator('[data-slot="flow-map"]')).toContainText('Gerade wartet kein Projekt auf dich.', { timeout: 75_000 });
 });
