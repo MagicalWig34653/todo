@@ -75,7 +75,8 @@ enum ConsentPage {
         location.replace('/login?next=' + encodeURIComponent('/oauth/authorize' + q));
         return;
       }
-      if (!r.ok) { const c = card(); el('h1', 'Anfrage ungültig', c); el('p', 'Die Autorisierungsanfrage ist ungültig oder abgelaufen.', c, 'muted'); return; }
+      root.textContent = '';
+      if (!r.ok) { const c = card(); c.classList.add('head'); el('h1', 'Anfrage ungültig', c); el('p', 'Die Autorisierungsanfrage ist ungültig oder abgelaufen.', c, 'muted'); return; }
       const d = await r.json();
 
       const head = card();
@@ -457,7 +458,7 @@ enum ConsentPage {
       ok.onclick = () => send(true);
       no.onclick = () => send(false);
     }
-    main().catch(() => { el('p', 'Fehler beim Laden.'); });
+    main().catch(() => { root.textContent = ''; el('p', 'Fehler beim Laden.'); });
     """
 
     static var csp: String {
@@ -577,7 +578,7 @@ enum ConsentPage {
         <meta name="color-scheme" content="light dark">
         <title>Zugriff erlauben</title>
         <style>\(style)</style></head>
-        <body><main><div class="device"><div class="screen"><span class="dots" aria-hidden="true"></span><img src="/logo.svg?v=4" alt=""><span>Todolino</span></div><div id="root" class="module"></div></div></main><script>\(script)</script></body></html>
+        <body><main><div class="device"><div class="screen"><span class="dots" aria-hidden="true"></span><img src="/logo.svg?v=4" alt=""><span>Todolino</span></div><div id="root" class="module"><p class="muted">Wird geladen …</p></div></div></main><script>\(script)</script></body></html>
         """
     }
 }
