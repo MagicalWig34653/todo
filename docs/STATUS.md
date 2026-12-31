@@ -29,6 +29,7 @@
 
 - Stand: Im Flussbild stehen nur Projekte mit laufender oder wartender Arbeit; „Alle Projekte zeigen (n)“ blendet die übrigen ein. Regeln: `docs/MACHINES.md`, Gründe: `docs/ENTSCHEIDUNGEN.md`.
 - Geprüft: `web/e2e/machines.spec.ts` vorher rot (5 statt 4 Projekte), danach grün (11/11); PR-CI `test-scope (full)` grün. Kein TestFlight: die Apple-App hat keine Rechner-Ansicht.
+- Nach der Abnahme (PR #468, gemergt als `475f0892`): Unter „Wartet auf mich“ stehen alle wartenden Projekte im Bild, auch ohne laufende Arbeit; kein Knopf „Alle Projekte zeigen“, wenn er nichts einblenden würde. `machines.spec.ts` vorher rot (wartendes Projekt fehlte), danach 11/11.
 - Offen: Server-Update (Lino). Der Lauf „E2E“ auf `main` war schon vor dieser Änderung rot (`mobile-wide-card`, Deploy-Ansicht).
 
 ## 29.12.2026: Stapel nur noch auf „Für dich“, abschaltbar (Karte `2D66CC0A`, f-1eb28321; Branch `brain/decision-stack-2d66cc0a`, kein Deploy)
