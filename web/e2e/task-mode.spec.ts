@@ -10,13 +10,10 @@ const LIVE = { timeout: 20_000 };
 
 /** The critters are drawn on a canvas; an empty strip looks like a broken card. */
 const stripPainted = async (page: Page) => {
-	for (const strip of await page.getByTestId('zerg-runners').filter({ visible: true }).all()) {
-		await strip.scrollIntoViewIfNeeded();
-		await expect.poll(() => strip.evaluate((c: HTMLCanvasElement) => {
-			const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
-			return data.some((v, i) => i % 4 === 3 && v > 0);
-		}), { timeout: 3_000 }).toBe(true);
-	}
+	// All strips in one step: the board renders again while its data arrives, so no handle may be held across that.
+	await expect.poll(() => page.getByTestId('zerg-runners').filter({ visible: true }).evaluateAll((strips) =>
+		(strips as HTMLCanvasElement[]).every((c) => c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0))
+	), { timeout: 5_000 }).toBe(true);
 };
 
 /** Pictures without a reload, for what only exists right after an action. */
@@ -242,6 +239,8 @@ test('opening a card moves nothing when the mode arrives', async () => {
 });
 
 test('the board shows reported numbers and the list the mode; normal and read-only cards', async () => {
+	// Four sets of pictures, six fresh loads each.
+	test.setTimeout(360_000);
 	// Numbers arrive through MCP (server tests); here the board shows what its task list carries.
 	// Every read that carries cards: the board is fed by more than one.
 	await owner.route('**/v1/**', async (route) => {
