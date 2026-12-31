@@ -20,6 +20,12 @@
 - Nach der Abnahme (Branch wie oben, neuer PR): `sidebar-rename` war auf `main` rot, weil der Griff im `<nav>` lag und 16 px darüber hinausragte. Er liegt jetzt neben dem `<nav>`; `sidebar-width` prüft Lage und Überlauf. `sidebar-rename` 3/3, `sidebar-width` 8/8 in allen drei Browsern.
 - Offen: an echtem iPad nicht ausprobiert. Nebenbefunde (beide schon vorher): am Handy bricht ein sehr langer Projektname in der Überschrift mitten im Wort um; unter 1280 px ragt die Projektliste 6 px seitlich über die Seitenleiste.
 
+## 31.12.2026: Rechner-Ansicht ohne inaktive Projekte (Karte `E75AC633`, f-50fa3daf; PR #461, gemergt als `0c6a4503`; nur PWA, kein Deploy)
+
+- Stand: Im Flussbild stehen nur Projekte mit laufender oder wartender Arbeit; „Alle Projekte zeigen (n)“ blendet die übrigen ein. Regeln: `docs/MACHINES.md`, Gründe: `docs/ENTSCHEIDUNGEN.md`.
+- Geprüft: `web/e2e/machines.spec.ts` vorher rot (5 statt 4 Projekte), danach grün (11/11); PR-CI `test-scope (full)` grün. Kein TestFlight: die Apple-App hat keine Rechner-Ansicht.
+- Offen: Server-Update (Lino). Der Lauf „E2E“ auf `main` war schon vor dieser Änderung rot (`mobile-wide-card`, Deploy-Ansicht).
+
 ## 29.12.2026: Stapel nur noch auf „Für dich“, abschaltbar (Karte `2D66CC0A`, f-1eb28321; Branch `brain/decision-stack-2d66cc0a`, kein Deploy)
 
 - Server: `forYou.decisionStack` am Konto (Standard an), per REST und MCP; Handbuch 1.119.0, `oauth-mcp` 1.55.0.
