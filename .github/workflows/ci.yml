@@ -646,7 +646,7 @@ jobs:
       - name: Run the Deploy specs
         run: E2E_REVIEW_SHOTS="$RUNNER_TEMP/deploy-shots" E2E_WEB_ROOT=web/build scripts/e2e-ci.sh "ghcr.io/${GITHUB_REPOSITORY,,}-backend:latest" deploy-tab:chromium,firefox,webkit deploy-targets:chromium deploy-private:chromium deploy-reminder:chromium waiting-deploys:chromium
       - name: Keep the Deploy pictures
-        if: failure()
+        if: always()
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

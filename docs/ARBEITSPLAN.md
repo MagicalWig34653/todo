@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 31.12.2026 – Zielwahl und Aktionspunkte im Deploy-Reiter (`5AE9131E`, f-82d7027d)
+
+Nur PWA, Teile 1 bis 3. Umsetzung, lokale Tests und Bilder in Hell und Dunkel geprüft. Nächster Schritt: offene Frage zum erneuten Vorschlag klären, CI der Stufe `full` auswerten, PR mergen und CI-Bilder an die Karte hängen. Prüfgrenzen in [STATUS](STATUS.md).
+
 ## Checkpoint 26.12.2026 – Entscheidungsstapel (`8D7100AF`, f-58d62e49)
 
 Server, MCP und PWA auf `brain/decision-stack-8d7100af`; Stand und Offenes in [STATUS](STATUS.md). `brain/for-you-newest-first-229a5a87` ist eingemischt. Nächste Schritte: Branch vom Mac pushen (Vertrag zuerst für die iPhone-App), PR, CI, Bilder aus `docs/screenshots/decision-stack/` an die Karte. Danach iPad und Mac. Kein Deploy.
