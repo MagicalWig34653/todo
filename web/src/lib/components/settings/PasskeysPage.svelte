@@ -1,3 +1,8 @@
+<script module lang="ts">
+	/** Counts changes to the passkeys, so that other sections of the page read them again. */
+	export const passkeyChanges = $state({ count: 0 });
+</script>
+
 <script lang="ts">
 	import { api, type Passkey } from '#lib/api.js';
 	import { PasskeyError } from '#lib/auth.svelte.js';
@@ -19,8 +24,9 @@
 	async function load() {
 		passkeys = await api.listPasskeys();
 	}
+	let loading = $state(true);
 	$effect(() => {
-		attempt(load);
+		attempt(load).finally(() => (loading = false));
 	});
 
 	async function addPasskey(e: Event) {
@@ -38,6 +44,7 @@
 			if (!credential) throw new PasskeyError('passkey_cancelled');
 			await api.addPasskeyFinish(challengeID, serializeRegistration(credential as PublicKeyCredential), newName.trim() || undefined);
 			await load();
+			passkeyChanges.count += 1;
 		}, load);
 		if (ok) {
 			newName = '';
@@ -51,7 +58,7 @@
 	}
 	async function revoke(p: Passkey) {
 		info = null;
-		if (await attempt(async () => { await api.revokePasskey(p.id); await load(); }, load)) {
+		if (await attempt(async () => { await api.revokePasskey(p.id); await load(); passkeyChanges.count += 1; }, load)) {
 			revokingID = null;
 			info = t('account.passkeys.revokeDone');
 		}
@@ -61,6 +68,9 @@
 {#if info}<p class="bg-success-soft text-success rounded-lg px-3 py-2 text-sm" role="status" data-testid="account-info">{info}</p>{/if}
 
 <Panel title={t('account.passkeys')}>
+	{#if loading}
+		<div class="surface-well h-16 animate-pulse rounded-2xl" role="status" aria-label={t('common.loading')} data-testid="passkeys-loading"></div>
+	{/if}
 	<ul class="flex flex-col gap-2">
 		{#each passkeys as p (p.id)}
 			<li class="surface-well rounded-xl p-3 text-sm" data-testid="passkey-item">
@@ -70,8 +80,11 @@
 					{#if p.revokedAt}
 						<span class="text-muted-foreground text-xs">{t('account.passkeys.revoked')}</span>
 					{:else}
-						<Button size="xs" variant="ghost" aria-label={t('account.passkeys.rename', { name: p.name })} onclick={() => ((renamingID = p.id), (renameText = p.name))}>{t('common.rename')}</Button>
-						<Button size="xs" variant="destructive" onclick={() => (revokingID = p.id)}>{t('account.passkeys.revoke')}</Button>
+						<!-- Both keys wrap together. -->
+						<span class="ml-auto flex gap-2">
+							<Button size="sm" variant="ghost" class="pointer-coarse:min-h-11" aria-label={t('account.passkeys.rename', { name: p.name })} onclick={() => ((renamingID = p.id), (renameText = p.name))}>{t('common.rename')}</Button>
+							<Button size="sm" variant="destructive" class="pointer-coarse:min-h-11" aria-label={t('account.passkeys.revokeNamed', { name: p.name || t('account.passkeys.unnamed') })} onclick={() => (revokingID = p.id)}>{t('account.passkeys.revoke')}</Button>
+						</span>
 					{/if}
 				</div>
 				{#if renamingID === p.id}
@@ -84,14 +97,14 @@
 				{#if revokingID === p.id}
 					<div class="mt-2 flex flex-wrap items-center gap-2">
 						<span>{t('account.passkeys.revokeConfirm', { name: p.name })}</span>
-						<Button size="sm" variant="destructive" waits onclick={() => revoke(p)}>{t('account.passkeys.revoke')}</Button>
-						<Button size="sm" variant="ghost" onclick={() => (revokingID = null)}>{t('common.cancel')}</Button>
+						<Button size="sm" variant="destructive" class="pointer-coarse:min-h-11" waits onclick={() => revoke(p)}>{t('account.passkeys.revoke')}</Button>
+						<Button size="sm" variant="ghost" class="pointer-coarse:min-h-11" onclick={() => (revokingID = null)}>{t('common.cancel')}</Button>
 					</div>
 				{/if}
 			</li>
 		{/each}
 	</ul>
-	<form class="flex gap-2" onsubmit={addPasskey}>
+	<form class="flex flex-col gap-2 sm:flex-row" onsubmit={addPasskey}>
 		<Input bind:value={newName} placeholder={t('account.passkeys.name')} aria-label={t('account.passkeys.name')} />
 		<Button type="submit" size="lg">{t('account.passkeys.add')}</Button>
 	</form>

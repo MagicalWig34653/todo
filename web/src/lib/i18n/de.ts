@@ -610,6 +610,7 @@ export const de = {
 	'account.passkeys.revokeConfirm': 'Passkey „{name}“ widerrufen? Mit ihm kann sich dann niemand mehr anmelden, und alle deine anderen Sitzungen werden abgemeldet. Diese hier bleibt.',
 	'account.passkeys.revokeDone': 'Passkey widerrufen. Alle anderen Sitzungen wurden abgemeldet. Verbundene Programme und Rechner bleiben verbunden; prüfe sie bei Bedarf unter „Agenten-Zugriff“.',
 	'account.passkeys.rename': 'Passkey {name} umbenennen',
+	'account.passkeys.revokeNamed': 'Passkey {name} widerrufen',
 	'account.passkeys.created': 'Angelegt {when}',
 	'account.passkeys.unnamed': 'Ohne Namen',
 	'account.sessions': 'Sitzungen',

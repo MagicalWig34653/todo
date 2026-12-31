@@ -18,6 +18,7 @@
 
 - `POST /v1/me/password` und `DELETE /v1/me/passkeys/{id}` beenden alle anderen Sitzungen; OAuth-Verbindungen und Rechner bleiben (ADR 0010, Nachtrag). Anmeldungen prüfen den Stand unter der Kontosperre erneut.
 - Tests: `SessionRevocationTests`, `web/e2e/session-revocation.spec.ts`. Keine Migration. Offen: Push-Geräte beendeter App-Sitzungen (siehe ENTSCHEIDUNGEN).
+- 31.12., Befunde der Abnahme (Branch `brain/sessions-end-43c53d00-2`, nur PWA): Zahl der aktiven Passkeys stimmt nach Hinzufügen und Widerrufen, Tasten je Passkey 32 px (Touch 44 px), rote Tastenschrift im Dunkeln ab 4,5:1 (`--bad-key`), Ladeanzeige.
 
 ## 29.12.2026: Breite der Seitenleiste veränderbar (Karte `857461E8`, f-99202a2c; Branch `brain/pwa-sidebar-width`; nur PWA, kein Deploy)
 

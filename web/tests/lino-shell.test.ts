@@ -31,3 +31,11 @@ describe('late stays readable', () => {
 		for (const surface of ['module-top', 'module-bottom', 'raised']) expect(contrast(hex('.dark', 'bad'), hex('.dark', surface)), surface).toBeGreaterThanOrEqual(4.5);
 	});
 });
+
+describe('red writing on a key', () => {
+	it('reads at 4.5:1 over the whole key face in both themes', () => {
+		expect(read('lib/components/ui/button/button.svelte')).toContain('text-(--bad-key)');
+		for (const theme of [':root', '.dark'])
+			for (const surface of ['key-top', 'key-bottom']) expect(contrast(hex(theme, 'bad-key'), hex(theme, surface)), `${theme} ${surface}`).toBeGreaterThanOrEqual(4.5);
+	});
+});

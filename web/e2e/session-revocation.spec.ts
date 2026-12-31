@@ -33,6 +33,8 @@ test('revoking a passkey signs out every other browser and keeps this one', asyn
 	await page.getByLabel('Name des neuen Passkeys').fill('Altes Telefon');
 	await page.getByRole('button', { name: 'Passkey hinzufügen' }).click();
 	await expect(page.getByTestId('passkey-item')).toHaveCount(2);
+	// The recovery section on the same page counts along.
+	await expect(page.getByTestId('recovery-passkey-count')).toContainText('2');
 	const phoneKey = (await own.cdp.send('WebAuthn.getCredentials', { authenticatorId: own.authenticatorId })).credentials[0];
 	await own.cdp.send('WebAuthn.removeCredential', { authenticatorId: own.authenticatorId, credentialId: phoneKey.credentialId });
 	for (const credential of first) await own.cdp.send('WebAuthn.addCredential', { authenticatorId: own.authenticatorId, credential });
@@ -47,11 +49,16 @@ test('revoking a passkey signs out every other browser and keeps this one', asyn
 
 	await page.goto('/settings/anmeldung');
 	const row = page.getByTestId('passkey-item').filter({ hasText: 'Altes Telefon' });
+	// The keys of a passkey are big enough to hit on a phone.
+	await page.setViewportSize({ width: 390, height: 844 });
+	for (const key of await row.getByRole('button').all()) expect((await key.boundingBox())!.height).toBeGreaterThanOrEqual(28);
+	await page.setViewportSize({ width: 1280, height: 800 });
 	await row.getByRole('button', { name: 'Widerrufen' }).click();
 	await expect(row).toContainText('alle deine anderen Sitzungen werden abgemeldet');
 	if (shots) await page.screenshot({ path: `${shots}/1-confirm-light.png` });
 	await row.getByRole('button', { name: 'Widerrufen' }).last().click();
 	await expect(page.getByTestId('account-info')).toContainText('Alle anderen Sitzungen wurden abgemeldet');
+	await expect(page.getByTestId('recovery-passkey-count')).toContainText('1');
 	if (shots) {
 		await page.screenshot({ path: `${shots}/2-done-light.png` });
 		await page.emulateMedia({ colorScheme: 'dark' });
