@@ -1133,12 +1133,12 @@ test('oauth consent page and grant management', async () => {
 	await page.route('https://client.example/**', (route) => route.fulfill({ status: 200, body: 'client' }));
 
 	const authorize = (state: string) =>
-		`/consent?response_type=code&client_id=${clientID}&redirect_uri=${encodeURIComponent('https://client.example/cb')}` +
+		`/oauth/authorize?response_type=code&client_id=${clientID}&redirect_uri=${encodeURIComponent('https://client.example/cb')}` +
 		`&scope=${encodeURIComponent('projects:read tasks:read')}&state=${state}&code_challenge=${'A'.repeat(43)}&code_challenge_method=S256`;
 
 	// Deny: no project needed, redirect carries access_denied.
 	await page.goto(authorize('deny1'));
-	await expect(page.getByTestId('consent-redirect')).toContainText('https://client.example');
+	await expect(page.getByText('https://client.example/cb')).toBeVisible();
 	await expect(page.getByText('Aufgaben, Spalten und Planung lesen', { exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Ablehnen' }).click();
 	await page.waitForURL(/client\.example\/cb\?.*error=access_denied/);
@@ -1146,16 +1146,16 @@ test('oauth consent page and grant management', async () => {
 
 	// Approve needs an explicit project selection.
 	await page.goto(authorize('ok1'));
-	await page.getByRole('button', { name: 'Erlauben' }).click();
-	await expect(page.getByTestId('consent-error')).toHaveText('Bitte wähle mindestens ein Projekt.');
-	await page.getByLabel('Haushalt').check();
+	await expect(page.locator('#summary')).toContainText('Wähle mindestens ein Projekt oder eine Gruppe');
+	await expect(page.getByRole('button', { name: 'Erlauben' })).toBeDisabled();
+	await page.getByRole('checkbox', { name: 'Haushalt', exact: true }).check();
 	await page.getByRole('button', { name: 'Erlauben' }).click();
 	await page.waitForURL(/client\.example\/cb\?.*code=/);
 	expect(page.url()).toContain('state=ok1');
 
 	// Invalid request shows a message instead of a form.
-	await page.goto('/consent?client_id=nope');
-	await expect(page.getByTestId('consent-invalid')).toBeVisible();
+	await page.goto('/oauth/authorize?client_id=nope');
+	await expect(page.getByRole('heading', { name: 'Anfrage ungültig' })).toBeVisible();
 
 	// Grant list and revoke.
 	await page.goto('/settings/connections');

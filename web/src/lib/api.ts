@@ -784,18 +784,6 @@ export interface RecoveryToken {
 	token: string;
 	expiresAt: string;
 }
-/** Response of `GET /oauth/authorize` (contracts/oauth-mcp.yaml): what the client asks for. */
-export interface ConsentRequest {
-	consent_token: string;
-	client_name: string;
-
-	client_id: string;
-	redirect_uri: string;
-	scopes: string[];
-	projects: Project[];
-	/** Suggested connection name (the client name); absent on older servers. */
-	default_name?: string;
-}
 export interface OAuthGrant {
 	id: string;
 	client_id: string;
@@ -2242,16 +2230,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 				bearer
 			),
 
-		// OAuth consent and grants (contracts/oauth-mcp.yaml)
-		/** `search` is the raw query string of the authorization request, passed through unchanged. */
-		oauthAuthorize: (search: string) => request<ConsentRequest>('GET', `/oauth/authorize${search}`),
-		oauthConsent: (consentToken: string, approve: boolean, projectIDs: string[], connectionName?: string) =>
-			request<{ redirect_uri: string }>('POST', '/oauth/consent', {
-				consent_token: consentToken,
-				approve,
-				project_ids: approve ? projectIDs : [],
-				...(approve && connectionName !== undefined ? { connection_name: connectionName } : {})
-			}),
+		// OAuth grants (contracts/oauth-mcp.yaml)
 		listOAuthGrants: () => request<OAuthGrant[]>('GET', '/oauth/grants'),
 		// Notifications (contracts/push.yaml) and e-mail (contracts/mail.yaml)
 		listPushDevices: () => request<PushDevice[]>('GET', '/push/devices'),

@@ -393,7 +393,7 @@ jobs:
       - name: Run the flow on MariaDB
         run: DB_HOST=mariadb DB_PORT=3306 DB_NAME=todo DB_USER=todo DB_PASSWORD=local-e2e-password E2E_SHOT_DIR="$RUNNER_TEMP/connection-shots" scripts/connection-subprojects-e2e.sh
       - name: Specs of the same pages
-        run: E2E_NATIVE=.build/debug/App scripts/web-check.sh oauth-consent chatgpt-connect project-groups connections oauth-shared-projects
+        run: E2E_SHOT_DIR="$RUNNER_TEMP/branch-spec-pictures/consent" E2E_NATIVE=.build/debug/App scripts/web-check.sh oauth-consent chatgpt-connect project-groups connections oauth-shared-projects
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

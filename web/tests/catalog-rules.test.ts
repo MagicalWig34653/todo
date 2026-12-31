@@ -37,7 +37,6 @@ const REBUILT = [
 	'lib/components/app/GitHubReturnPage.svelte',
 	'routes/setup/+page.svelte',
 	'routes/recover/+page.svelte',
-	'routes/consent/+page.svelte',
 	'routes/confirm-email/+page.svelte',
 	'lib/components/help/AboutPage.svelte',
 	'lib/components/help/ClaudeConnect.svelte',

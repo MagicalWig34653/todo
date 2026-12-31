@@ -25,6 +25,8 @@ final class ConsentPageTests: XCTestCase {
         XCTAssertTrue(ConsentPage.csp.contains("default-src 'none'"))
         XCTAssertTrue(ConsentPage.csp.contains("script-src 'sha256-"))
         XCTAssertFalse(ConsentPage.csp.contains("script-src 'unsafe"))
+        // Logo and fonts of the design come from this origin only.
+        XCTAssertTrue(ConsentPage.csp.contains("img-src 'self'; font-src 'self';"))
         XCTAssertFalse(ConsentPage.html.contains("http://") || ConsentPage.html.contains("https://"), "no external resources")
         XCTAssertFalse(ConsentPage.script.contains("innerHTML"))
         XCTAssertTrue(ConsentPage.html.contains("prefers-color-scheme: dark"))

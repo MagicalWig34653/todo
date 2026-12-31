@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApi, type FetchLike, type OAuthGrant, type Project } from '../src/lib/api';
 import { de } from '../src/lib/i18n/de';
-import { connectionName, connectionsForProject, redirectTarget, safeRedirect, scopeLabel, sortGrants } from '../src/lib/oauth';
+import { connectionName, connectionsForProject, scopeLabel, sortGrants } from '../src/lib/oauth';
 
 function recorder(body: unknown, status = 200) {
 	const calls: { url: string; init?: RequestInit }[] = [];
@@ -13,23 +13,6 @@ function recorder(body: unknown, status = 200) {
 }
 
 describe('oauth api', () => {
-	it('passes the authorization query through on the unversioned /oauth path', async () => {
-		const { calls, api } = recorder({ consent_token: 'c' });
-		await api.oauthAuthorize('?client_id=1&state=a%20b');
-		expect(calls[0].url).toBe('/oauth/authorize?client_id=1&state=a%20b');
-		expect(calls[0].init?.method).toBe('GET');
-	});
-	it('sends no project ids when denying', async () => {
-		const { calls, api } = recorder({ redirect_uri: 'x://y' });
-		await api.oauthConsent('tok', false, ['p1']);
-		expect(calls[0].url).toBe('/oauth/consent');
-		expect(JSON.parse(calls[0].init?.body as string)).toEqual({ consent_token: 'tok', approve: false, project_ids: [] });
-	});
-	it('sends selected projects when approving', async () => {
-		const { calls, api } = recorder({ redirect_uri: 'x://y' });
-		await api.oauthConsent('tok', true, ['p1', 'p2']);
-		expect(JSON.parse(calls[0].init?.body as string).project_ids).toEqual(['p1', 'p2']);
-	});
 	it('lists and revokes grants', async () => {
 		const list = recorder([]);
 		await list.api.listOAuthGrants();
@@ -48,18 +31,6 @@ describe('oauth api', () => {
 });
 
 describe('oauth helpers', () => {
-	it('rejects script-like redirect schemes', () => {
-		expect(safeRedirect('javascript:alert(1)')).toBeNull();
-		expect(safeRedirect('data:text/html,x')).toBeNull();
-		expect(safeRedirect('not a url')).toBeNull();
-		expect(safeRedirect('https://client.example/cb?code=1')).toBe('https://client.example/cb?code=1');
-		expect(safeRedirect('claude://cb?code=1')).toBe('claude://cb?code=1');
-	});
-	it('shows the redirect target host or scheme', () => {
-		expect(redirectTarget('https://client.example/cb?code=1')).toBe('https://client.example');
-		expect(redirectTarget('http://127.0.0.1:9/cb')).toBe('http://127.0.0.1:9');
-		expect(redirectTarget('com.app:/cb')).toBe('com.app:');
-	});
 	it('puts active grants first without reordering otherwise', () => {
 		const gs = [{ id: '1', revoked: true }, { id: '2', revoked: false }, { id: '3', revoked: true }, { id: '4', revoked: false }] as OAuthGrant[];
 		expect(sortGrants(gs).map((g) => g.id)).toEqual(['2', '4', '1', '3']);
@@ -95,12 +66,10 @@ describe('named connections and project participants', () => {
 		await api.removeProjectConnection('p1', 'g1');
 		await api.allowAccessRequest('r1');
 		await api.ignoreAccessRequest('r1');
-		await api.oauthConsent('tok', true, ['p1'], 'Mein Name');
 		expect(calls.map((c) => `${c.init?.method} ${c.url.replace(/^.*?(\/oauth|\/projects|\/connection)/, '$1')}`)).toEqual([
 			'PATCH /oauth/grants/g1', 'PUT /projects/p1/connections', 'DELETE /projects/p1/connections/g1',
-			'POST /connection-access-requests/r1/allow', 'POST /connection-access-requests/r1/ignore', 'POST /oauth/consent'
+			'POST /connection-access-requests/r1/allow', 'POST /connection-access-requests/r1/ignore'
 		]);
-		expect(JSON.parse(String(calls[5].init?.body))).toMatchObject({ connection_name: 'Mein Name', approve: true });
 	});
 	it('counts access notices in the attention badge', async () => {
 		const { attentionCount } = await import('../src/lib/commandCenter');
