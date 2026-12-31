@@ -174,6 +174,7 @@ public func configureMigrations(_ app: Application) {
     app.migrations.add(CreateDotCalls())
     app.migrations.add(CreateUserAvatars())
     app.migrations.add(AddSelectionSubtrees())
+    app.migrations.add(AddPushDeviceSession())
 }
 
 public func configureContent() {

@@ -17,6 +17,7 @@
 	import AccessOverview from './AccessOverview.svelte';
 	import ProfilePage from './settings/ProfilePage.svelte';
 	import PasskeysPage from './settings/PasskeysPage.svelte';
+	import PasswordPage from './settings/PasswordPage.svelte';
 	import SessionsPage from './settings/SessionsPage.svelte';
 	import RecoveryPage from './settings/RecoveryPage.svelte';
 	import ConnectionsPage from './settings/ConnectionsPage.svelte';
@@ -131,6 +132,8 @@
 		<ProfilePage />
 	{:else if id === 'passkeys'}
 		<PasskeysPage />
+	{:else if id === 'passwort'}
+		<PasswordPage />
 	{:else if id === 'wiederherstellung'}
 		<RecoveryPage />
 	{:else if id === 'sitzungen'}

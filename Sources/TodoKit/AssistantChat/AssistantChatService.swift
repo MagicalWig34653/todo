@@ -106,7 +106,7 @@ struct AssistantChatService: Sendable {
         let online = try await AssistantQueue.reachable(owner: me, db: db)
         let paired = try await AssistantQueue.paired(owner: me, db: db)
         var notify = false
-        if pushEnabled, try await PushDevice.query(on: db).filter(\.$userID == me).filter(\.$revokedAt == nil).count() > 0 {
+        if pushEnabled, !(try await PushDevice.reachable(of: me, on: db)).isEmpty {
             notify = try await PushService.prefs(of: me, on: db).categories[PushCategory.assistant.rawValue] == true
         }
         let api = available ? try await AssistantRoute.unavailableReason(userID: me, projectID: projectID, app: app, db: db) : "no_account_right"

@@ -18,6 +18,14 @@ Ein erfolgreiches Setzen oder Ändern des Passworts und ein Passkey-Widerruf lö
 
 OAuth-/MCP-Verbindungen und gekoppelte Rechner bleiben: Sie werden einzeln mit eigenen Rechten erteilt, hängen weder an Passwort noch an Passkey, sind einzeln sichtbar und widerrufbar (Einstellungen → Agenten-Zugriff), und ein stilles Kappen würde laufende Agenten ohne Hinweis anhalten. Die PWA sagt das nach dem Widerruf und verweist dorthin. Wer mit einer fremden Übernahme rechnet, muss Verbindungen und Rechner dort selbst prüfen; die Kontosperre (`AccountLock`) beendet weiterhin alles.
 
+## Nachtrag 31.12.2026: Telefone, altes Passwort, Kopplungscodes (Karte ECA2D9C1)
+
+- **Push- und VoIP-Geräte** merken sich die Sitzung, die sie registriert hat, und werden nur erreicht, solange diese gilt (abgemeldet, beendet oder abgelaufen: nichts mehr). Geprüft wird beim Senden, damit kein Weg zum Sitzungsende vergessen werden kann.
+- **Bestandsgeräte ohne Sitzung** bleiben nach dem Update erreichbar. Sobald jemand von außen eine Sitzung beendet (einzeln, alle anderen, Passwort, Passkey-Widerruf, Wiederherstellung), werden sie widerrufen; die App registriert sich beim nächsten Start neu. Grund: Die Zuordnung ist unbekannt, lieber kurz still als ein fremdes Telefon beliefert.
+- **Altes Passwort:** `POST /v1/me/password` verlangt `currentPassword`, sobald ein Passwort besteht (403 `wrong_password`, bewusst nicht 401; Versuche je Konto begrenzt). Das erste Passwort wird wie bisher ohne gesetzt.
+- **Kopplungscodes:** Passwortwechsel, Passkey-Widerruf und Wiederherstellung lassen unbenutzte Codes sofort verfallen; gekoppelte Rechner bleiben. „Alle anderen Sitzungen beenden“ ändert daran nichts.
+- Formular: Einstellungen → Anmeldung → Passwort (Linos Antwort zur Frage 16365C32 vom 31.12.).
+
 ## Passwort-Schalter
 
 `PASSWORD_LOGIN_ENABLED=false` sperrt Passwort-Login sowie Passwortanlage/-änderung serverseitig. Bestehende Hashes werden erhalten; Einschalten aktiviert sie erneut. Bestehende Sessions bleiben gültig. Passkey-Login, Einladungen und Admin-Recovery bleiben unabhängig verfügbar. Der Schalter wird beim Eintritt in den Passwort-Handler geprüft; ein bereits zugelassener laufender Request kann abschließen. Es gibt keine separat offenen Passwort-Challenges. Konfigurationswechsel erfordern konsistente Einstellung und Neustart aller Repliken; bei gemischter Konfiguration gelten jeweils die Einstellungen der bearbeitenden Replik. Vor Abschalten für Konten ohne aktive Passkeys zuerst Recovery bereitstellen.

@@ -133,6 +133,12 @@ extension UserSession {
 }
 
 extension Request {
+    /// The session of the presented token, for records that must end with it.
+    func currentSessionID() async throws -> UUID? {
+        guard let token = sessionTokenPresented else { return nil }
+        return try await UserSession.query(on: db).filter(\.$tokenHash == AuthSupport.hash(token)).first()?.id
+    }
+
     /// For use inside a transaction that holds the account lock: the presented session may have been ended meanwhile.
     func requireLiveSession(on db: any Database) async throws {
         guard let token = sessionTokenPresented, try await UserSession.query(on: db)

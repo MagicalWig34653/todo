@@ -95,6 +95,8 @@ struct IdentityController: RouteCollection {
             key.revokedAt = Date()
             try await key.save(on: db)
             try await UserSession.endOthers(of: userID, keeping: req.sessionTokenPresented!, on: db)
+            try await SessionLeftovers.silenceUnrecordedDevices(of: userID, on: db)
+            try await SessionLeftovers.voidPairingCodes(of: userID, on: db)
         }
         return .noContent
     }
@@ -110,11 +112,13 @@ struct IdentityController: RouteCollection {
         let userID = try await req.requireUser().requireID()
         guard let session = try await UserSession.find(id(req), on: req.db), session.$user.id == userID else { throw Abort(.notFound) }
         try await session.delete(on: req.db)
+        try await SessionLeftovers.silenceUnrecordedDevices(of: userID, on: req.db)
         return .noContent
     }
     @Sendable func revokeOthers(_ req: Request) async throws -> HTTPStatus {
         let userID = try await req.requireUser().requireID()
         try await UserSession.endOthers(of: userID, keeping: req.sessionTokenPresented ?? "", on: req.db)
+        try await SessionLeftovers.silenceUnrecordedDevices(of: userID, on: req.db)
         return .noContent
     }
 
@@ -223,6 +227,8 @@ struct IdentityController: RouteCollection {
             try await grant.delete(on: db)
             // A recovered account must log in with the new key; existing sessions are revoked.
             try await UserSession.query(on: db).filter(\.$user.$id == grant.userID).delete()
+            try await SessionLeftovers.silenceUnrecordedDevices(of: grant.userID, on: db)
+            try await SessionLeftovers.voidPairingCodes(of: grant.userID, on: db)
         }
         return .noContent
     }

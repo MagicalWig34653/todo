@@ -242,6 +242,8 @@ struct AgentController: RouteCollection {
         let expires = Date().addingTimeInterval(600)
         return try await req.db.transaction { db in
             try await lockReferencedUser(ownerID, on: db)
+            // A password change that ran meanwhile has voided the open codes and may have ended this session.
+            try await req.requireLiveSession(on: db)
             let device = try RunnerDevice(ownerID: ownerID, label: AgentService.text(body.label, max: 100), tokenHash: nil, revokedAt: nil)
             try await device.save(on: db)
             try await RunnerPairing(deviceID: device.requireID(), codeHash: AuthSupport.hash(code), expiresAt: expires, usedAt: nil).save(on: db)

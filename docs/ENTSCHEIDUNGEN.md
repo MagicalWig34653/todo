@@ -2104,6 +2104,10 @@ Entscheidungen bei der Umsetzung (Begründung):
 - Offen: Registrierte Push-Geräte einer beendeten App-Sitzung bekommen weiter Mitteilungen (wie bisher bei „Alle anderen abmelden“); Geräte sind keiner Sitzung zugeordnet.
 - Offen: `POST /v1/me/password` fragt nicht nach dem alten Passwort, und ein bereits erzeugter Kopplungscode für einen Rechner bleibt bis zum Ablauf (10 Minuten) gültig. Ein Formular zum Passwortändern gibt es in der PWA nicht (Entscheidung beim Brain).
 
+## 31.12.2026: Telefone, altes Passwort und Kopplungscode nach Sitzungsende (Karte ECA2D9C1)
+
+- Ersetzt die beiden „Offen“-Punkte darüber. Push/VoIP nur an Geräte mit geltender Sitzung; altes Passwort beim Ändern (Formular unter Anmeldung, Lino zu 16365C32); unbenutzte Kopplungscodes verfallen bei Passwort, Passkey-Widerruf, Wiederherstellung. Einzelheiten und Gründe: [ADR 0010, Nachtrag](adr/0010-recovery.md).
+
 ## 31.12.2026: Schnellzeile legt nichts doppelt an (Karte A6F71955, f-61692804)
 
 - **Schon durch AC2D6402 behoben, kein Produktcode:** Die Zeile wird beim Absenden geleert, das zweite Enter trifft ein leeres Feld; bei Ablehnung kommt der Text zurück. Grund gegen eine zusätzliche Sperre: Sie hielte das Tippen des nächsten Titels auf.

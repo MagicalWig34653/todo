@@ -237,7 +237,7 @@ struct PushDelivery: Sendable {
         }
         guard let request = try await ActionRequest.find(event.subjectID, on: db), request.userID == row.userID,
               request.state == "pending", request.expiresAt > Date() else { return Result(state: "skipped", error: "no_longer_relevant") }
-        let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
+        let devices = try await PushDevice.reachable(of: row.userID, on: db)
         guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
         let badge = prefs.badge ? await badge(for: user) : nil
         return try await fanOut(row, to: devices) { device in
@@ -257,7 +257,7 @@ struct PushDelivery: Sendable {
         }
         let now = clock()
         guard event.day == PushDailyBriefEvent.day(of: now) else { return Result(state: "skipped", error: "no_longer_relevant") }
-        let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
+        let devices = try await PushDevice.reachable(of: row.userID, on: db)
         guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
         let line = try await DailyBriefService(user: user, db: db, clock: clock).build(format: "line").line
         let badge = prefs.badge ? await badge(for: user) : nil
@@ -277,7 +277,7 @@ struct PushDelivery: Sendable {
         guard event.mention ? (policy?.allows(.mentions) ?? true) : (policy?.allows(.projectChat) ?? false) else {
             return Result(state: "skipped", error: "no_longer_relevant")
         }
-        let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
+        let devices = try await PushDevice.reachable(of: row.userID, on: db)
         guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
         let badge = prefs.badge ? await badge(for: user) : nil
         return try await fanOut(row, to: devices) { device in
@@ -335,7 +335,7 @@ struct PushDelivery: Sendable {
         default:
             return Result(state: "failed", error: "invalid_payload")
         }
-        let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
+        let devices = try await PushDevice.reachable(of: row.userID, on: db)
         guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
         let badge = prefs.badge ? await badge(for: user) : nil
         return try await fanOut(row, to: devices) { device in
@@ -373,7 +373,7 @@ struct PushDelivery: Sendable {
               try await ChatService.isUnanswered(userID: ask.userID, asked: asked, project, on: db) else {
             return Result(state: "skipped", error: "no_longer_relevant")
         }
-        let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
+        let devices = try await PushDevice.reachable(of: row.userID, on: db)
         guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
         let name = try await displayNames([ask.userID], on: db)[ask.userID] ?? "?"
         let badge = prefs.badge ? await badge(for: user) : nil
@@ -393,7 +393,7 @@ struct PushDelivery: Sendable {
               let target = try await DeployTarget.find(plan.targetID, on: db), target.projectID == event.projectID,
               let project = try? await ProjectAccess(user: user, db: db).project(event.projectID, role: .edit),
               policy?.allows(.agentReviews, direct: false) ?? true else { return Result(state: "skipped", error: "no_longer_relevant") }
-        let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
+        let devices = try await PushDevice.reachable(of: row.userID, on: db)
         guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
         let badge = prefs.badge ? await badge(for: user) : nil
         let late = event.kind == "deploy_reminder"
@@ -451,7 +451,7 @@ struct PushDelivery: Sendable {
             return Result(state: "failed", error: "invalid_payload")
         }
         guard let (task, detail) = try await resolve(event, user: user, policy: policy) else { return Result(state: "skipped", error: "no_longer_relevant") }
-        let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
+        let devices = try await PushDevice.reachable(of: row.userID, on: db)
         guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
         let badge = prefs.badge ? await badge(for: user) : nil
         let mark = try await alarmMark(for: event, recipient: row.userID)

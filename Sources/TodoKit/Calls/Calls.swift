@@ -22,6 +22,8 @@ final class VoIPDevice: Model, @unchecked Sendable {
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @Field(key: "last_seen_at") var lastSeenAt: Date
     @OptionalField(key: "revoked_at") var revokedAt: Date?
+    /// The session that registered the token.
+    @OptionalField(key: "session_id") var sessionID: UUID?
     init() {}
 }
 
@@ -165,7 +167,7 @@ struct CallService: Sendable {
 
     // MARK: VoIP devices
 
-    func register(_ body: RegisterVoIPDeviceRequest) async throws -> (device: VoIPDevice, created: Bool) {
+    func register(_ body: RegisterVoIPDeviceRequest, sessionID: UUID?) async throws -> (device: VoIPDevice, created: Bool) {
         let token = try PushService.normalizedToken(body.token)
         let env = body.environment ?? settings.environment.rawValue
         guard APNsEnvironment(rawValue: env) != nil else { throw Abort(.badRequest, reason: "invalid_environment") }
@@ -177,9 +179,10 @@ struct CallService: Sendable {
         // A token that moves to another account (new sign-in on the same phone) is reassigned.
         device.userID = userID; device.token = token; device.tokenHash = digest; device.environment = env
         device.bundleID = bundle; device.appVersion = version; device.lastSeenAt = now; device.revokedAt = nil
+        device.sessionID = sessionID
         do { try await device.save(on: db) } catch {
             guard existing == nil, let winner = try await VoIPDevice.query(on: db).filter(\.$tokenHash == digest).first() else { throw error }
-            winner.userID = userID; winner.lastSeenAt = now; winner.revokedAt = nil
+            winner.userID = userID; winner.lastSeenAt = now; winner.revokedAt = nil; winner.sessionID = sessionID
             try await winner.save(on: db)
             return (winner, false)
         }
@@ -192,8 +195,8 @@ struct CallService: Sendable {
     }
 
     func devices() async throws -> [VoIPDevice] {
-        try await VoIPDevice.query(on: db).filter(\.$userID == user.requireID()).filter(\.$revokedAt == nil)
-            .sort(\.$createdAt).sort(\.$id).all()
+        try await VoIPDevice.reachable(of: user.requireID(), on: db)
+            .sorted { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) }
     }
 
     func revoke(_ id: UUID) async throws {
@@ -310,7 +313,8 @@ struct CallController: RouteCollection {
     }
 
     @Sendable func register(_ req: Request) async throws -> Response {
-        let (device, created) = try await Self.service(req).register(req.content.decode(RegisterVoIPDeviceRequest.self))
+        let (device, created) = try await Self.service(req).register(req.content.decode(RegisterVoIPDeviceRequest.self),
+                                                                      sessionID: req.currentSessionID())
         return try await VoIPDeviceDTO(device).encodeResponse(status: created ? .created : .ok, for: req)
     }
     @Sendable func devices(_ req: Request) async throws -> [VoIPDeviceDTO] {

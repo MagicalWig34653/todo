@@ -297,8 +297,9 @@ paths:
       tags:
         - Auth
       description: Requires password login enabled; otherwise 403 password_login_disabled before authentication.
-        Success ends every other session of the account; the presented one stays. OAuth connections and runner devices
-        stay.
+        Success ends every other session of the account; the presented one stays. Unused runner pairing codes expire.
+        Phones of ended sessions get no more pushes. OAuth connections and paired runner devices stay.
+        Once the account has a password, currentPassword is required (403 wrong_password, 429 identity_rate_limited).
       requestBody:
         required: true
         content:
@@ -316,6 +317,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          description: identity_rate_limited (attempts with the old password, per account)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
         '409':
@@ -980,6 +987,9 @@ components:
         password:
           type: string
           description: 12–256 Swift Characters. Hashed with Bcrypt.
+        currentPassword:
+          type: string
+          description: The old password; required once the account has one.
     Project:
       type: object
       required:

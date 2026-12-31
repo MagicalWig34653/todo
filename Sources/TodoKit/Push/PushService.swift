@@ -21,7 +21,7 @@ struct PushService: Sendable {
 
     /// Idempotent per token: registering a known token refreshes it (and re-activates it); a token that moves to
     /// another account (new sign-in on the same device) is reassigned, so the previous account stops receiving it.
-    func register(_ body: RegisterPushDeviceRequest) async throws -> (device: PushDevice, created: Bool) {
+    func register(_ body: RegisterPushDeviceRequest, sessionID: UUID?) async throws -> (device: PushDevice, created: Bool) {
         let token = try Self.normalizedToken(body.token)
         guard ["ios", "macos"].contains(body.platform) else { throw Abort(.badRequest, reason: "invalid_platform") }
         let env = body.environment ?? settings.environment.rawValue
@@ -35,11 +35,11 @@ struct PushService: Sendable {
         let created = existing == nil
         device.userID = userID; device.platform = body.platform; device.token = token; device.tokenHash = digest
         device.environment = env; device.bundleID = bundle; device.appVersion = version; device.locale = locale
-        device.lastSeenAt = now; device.revokedAt = nil
+        device.lastSeenAt = now; device.revokedAt = nil; device.sessionID = sessionID
         do { try await device.save(on: db) } catch {
             // Concurrent first registration of the same token: the unique hash made the second insert fail.
             guard created, let winner = try await PushDevice.query(on: db).filter(\.$tokenHash == digest).first() else { throw error }
-            winner.userID = userID; winner.lastSeenAt = now; winner.revokedAt = nil
+            winner.userID = userID; winner.lastSeenAt = now; winner.revokedAt = nil; winner.sessionID = sessionID
             try await winner.save(on: db)
             return (winner, false)
         }
@@ -76,8 +76,8 @@ struct PushService: Sendable {
     }
 
     func devices() async throws -> [PushDevice] {
-        try await PushDevice.query(on: db).filter(\.$userID == user.requireID()).filter(\.$revokedAt == nil)
-            .sort(\.$createdAt).sort(\.$id).all()
+        try await PushDevice.reachable(of: user.requireID(), on: db)
+            .sorted { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) }
     }
 
     func revoke(_ id: UUID) async throws {
@@ -144,7 +144,8 @@ struct PushController: RouteCollection {
 
     @Sendable func register(_ req: Request) async throws -> Response {
         let service = try await service(req)
-        let (device, created) = try await service.register(req.content.decode(RegisterPushDeviceRequest.self))
+        let (device, created) = try await service.register(req.content.decode(RegisterPushDeviceRequest.self),
+                                                            sessionID: req.currentSessionID())
         return try await PushDeviceDTO(device).encodeResponse(status: created ? .created : .ok, for: req)
     }
     /// Signed-in users learn only whether push exists at all (the PWA hides its notification card otherwise).
