@@ -175,10 +175,16 @@ test('the Deploy tab counts the differing files on the dot screen, on a phone wi
 		await expect(screen.getByText(label, { exact: true })).toBeVisible();
 		await expect(view().getByTestId('deploy-action-bar').getByText(label, { exact: true })).toHaveCount(0);
 	}
-	const selected = row('kontakt.php').getByTestId('deploy-action-upload');
-	const color = (element: Element) => getComputedStyle(element).color;
-	const dotColor = (element: Element) => getComputedStyle(element).backgroundColor;
-	await expect.poll(() => screen.locator('[data-action-dot="put"]').first().evaluate(dotColor)).toBe(await selected.evaluate(color));
+	const dot = (tone: string) => screen.locator(`[data-action-dot="${tone}"]`).first();
+	await row('designer.html').getByTestId('deploy-action-delete').click();
+	await expect(dot('delete')).toHaveCSS('background-color', 'rgb(255, 90, 102)');
+	await expect(screen.getByText('1 auf dem Server löschen', { exact: true }).locator('span'))
+		.toHaveCSS('background-color', 'rgb(255, 90, 102)');
+	await row('about.php').getByTestId('deploy-action-fetch').click();
+	await expect(dot('get')).toHaveCSS('background-color', 'rgb(255, 200, 31)');
+	await expect(dot('put')).toHaveCSS('background-color', 'rgb(51, 176, 108)');
+	await row('about.php').getByTestId('deploy-action-skip').click();
+	await expect(dot('conflict')).toHaveCSS('background-color', 'rgb(255, 106, 26)');
 	await row('designer.html').getByTestId('deploy-action-fetch').click();
 	await expect(screen.getByText('1 holen (nur auf dem Server)', { exact: true })).toBeVisible();
 	await expect(screen.getByText('1 überspringen', { exact: true })).toHaveCount(0);
@@ -1077,6 +1083,21 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await expect(row('config.php')).toContainText('Geschützt');
 			await expect(row('about.php')).toContainText('Konflikt');
 			await shot('konflikt-und-gesperrt');
+
+			const conflicting = (path: string) => ({ path, serverPath: path, status: 'changed', uploadState: 'conflict' });
+			await mockServer([{ url: `${base}/compare`, json: compared([
+				...displayFiles, conflicting('shop.php'), conflicting('newsletter.php')
+			]) }]);
+			await page.goto(route);
+			await row('designer.html').getByTestId('deploy-action-delete').click();
+			await row('shop.php').getByTestId('deploy-action-overwrite').click();
+			await row('about.php').getByTestId('deploy-action-fetch').click();
+			const actionScreen = view().getByTestId('deploy-screen');
+			await expect(actionScreen.getByText('1 Server überschreiben')).toBeVisible();
+			await expect(actionScreen.getByText('1 auf dem Server löschen')).toBeVisible();
+			await expect(actionScreen.getByText('1 holen', { exact: true })).toBeVisible();
+			await expect(actionScreen.getByText('1 noch zu entscheiden')).toBeVisible();
+			await shot('aktionsfarben-kontrast');
 
 			const deleted = { id: planID, targetID, targetName: original.name, stage: 'test', kind: 'upload',
 				files: [{ path: 'designer.html', serverPath: 'designer.html', action: 'delete' }],

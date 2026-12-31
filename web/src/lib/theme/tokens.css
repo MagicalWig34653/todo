@@ -44,6 +44,11 @@
 	--action-put: #17834a;
 	--action-delete: #b01226;
 	--action-conflict: #d94f00;
+	/* Deploy action colors against dark surfaces, including the comparison screen in light mode. */
+	--action-get-on-dark: #ffc81f;
+	--action-put-on-dark: #33b06c;
+	--action-delete-on-dark: #ff5a66;
+	--action-conflict-on-dark: #ff6a1a;
 	--conflict-text: #b84300;
 	/* The talk key: always the orange of the design template, whatever accent the account picks. */
 	--talk-top: #ff9152;
@@ -176,10 +181,10 @@
 	--route-runner: #6fd8c6;
 	--route-runner-soft: #11332e;
 	--accent-default: #ff6a1a;
-	--action-get: #ffc81f;
-	--action-put: #33b06c;
-	--action-delete: #ff5a66;
-	--action-conflict: #ff6a1a;
+	--action-get: var(--action-get-on-dark);
+	--action-put: var(--action-put-on-dark);
+	--action-delete: var(--action-delete-on-dark);
+	--action-conflict: var(--action-conflict-on-dark);
 	--conflict-text: #ff6a1a;
 	--talk-top: #ff9152;
 	--talk-bottom: #f25408;

@@ -38,7 +38,7 @@
 		const counts = apportionActionDots(entries.map(({ n }) => n), capacity);
 		return entries.flatMap((entry, i) => Array<ActionSlot['tone']>(counts[i]).fill(entry.tone));
 	});
-	function color(tone: ActionSlot['tone']) { return tone ? `var(--action-${tone})` : 'var(--screen-ink)'; }
+	function color(tone: ActionSlot['tone']) { return tone ? `var(--action-${tone}-on-dark)` : 'var(--screen-ink)'; }
 
 	$effect(() => {
 		const query = matchMedia('(width < 40rem)');

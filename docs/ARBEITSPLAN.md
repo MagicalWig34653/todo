@@ -4,6 +4,8 @@
 
 Nur PWA, Teile 1 bis 3. Umsetzung, lokale Tests und Bilder in Hell und Dunkel geprüft, Bildbefunde zur leeren Aktionsleiste und zum doppelten Hinweis in der Prod-Freigabe behoben. Lino hat bestätigt, dass „Neu vorschlagen“ bei Prod ohne Zielauswahl öffnet. CI-Bilder hängen an 5AE9131E. Nächster Schritt: zusammengeführten Stand prüfen, PR #472 mergen und die ungruppierten Aktionspunkte auf 1115D023 zur erneuten Sichtung vorlegen. Prüfgrenzen in [STATUS](STATUS.md).
 
+Nachprüfung f-82d7027d: PR #472 ist auf `main`. Aktionsfarben für das dunkle Punktefeld angepasst, Anhang-ID korrigiert. Nach Entscheidung zur Wortwahl dieselben Begriffe im Abgleich und in der Freigabe verwenden, aktuellen Stand prüfen und Nachabnahme melden.
+
 ## Checkpoint 26.12.2026 – Entscheidungsstapel (`8D7100AF`, f-58d62e49)
 
 Server, MCP und PWA auf `brain/decision-stack-8d7100af`; Stand und Offenes in [STATUS](STATUS.md). `brain/for-you-newest-first-229a5a87` ist eingemischt. Nächste Schritte: Branch vom Mac pushen (Vertrag zuerst für die iPhone-App), PR, CI, Bilder aus `docs/screenshots/decision-stack/` an die Karte. Danach iPad und Mac. Kein Deploy.

@@ -11,6 +11,12 @@
 - Zweite Bildsichtung: Der Hinweis zur sofortigen Sichtbarkeit steht in der Prod-Freigabe einmal im roten Band. Darunter bleibt die Zielzeile mit Adresse. Der geänderte Browsertest war mit dem doppelten Satz rot. Das neue Freigabebild bei 390 px geprüft. Danach 38/38 Chromium-Fälle im Deploy-Reiter, 3/3 ohne FTP-Testdienst verfügbare Fälle in `deploy-targets` und 40/40 betroffene Vitest-Fälle grün.
 - [PR #472](https://github.com/MagicalWig34653/todo/pull/472) offen. Die 19 Checks für `1bd58398e` waren grün und acht CI-Bilder hängen an 5AE9131E. Nächster Schritt: aktualisierten Stand mit `main` und dem Entscheidungsvermerk durch CI prüfen, mergen und das Punktefeld auf 1115D023 erneut vorlegen. Kein Server-Deploy.
 
+### Nachprüfung f-82d7027d
+
+- Die schwächere rote App-Farbe für helle Flächen wird im schwarzen Punktefeld durch die Rotvariante des Entwurfs ersetzt. Die Legende nutzt dieselben Werte. Rot auf dem hellsten Rand des Feldes kommt rechnerisch auf 5,84 : 1. Holen erscheint gelb, offene Konflikte orange. Schalter und Feld beziehen die Bedeutung aus denselben Aktionen.
+- Im Inventar ist das Freigabebild des geprüften Stands wieder mit der richtigen Anhang-ID belegt. Der Browsertest war gegen den alten Stand rot (Rot war `rgb(176, 18, 38)` statt `rgb(255, 90, 102)`). Der erste Gegenlauf bestätigte Rot und Gelb, prüfte Orange aber vor dem Zurücksetzen des Konflikts. Testreihenfolge korrigiert, erneuter Gegen- und Bildlauf für Holen, Löschen und Überschreiben in Hell und Dunkel wartet auf einen Testplatz.
+- Noch offen: Wortwahl des Brains für den Hauptknopf und die Freigabe. Danach Test, neuer PR und Nachabnahme.
+
 ## 28.12.2026: Entscheidungsstapel auf dem Baustein „sofortige Wirkung“ (`8D7100AF`, f-5b3e9306; PR #424, kein Merge, kein Deploy)
 
 - `main` (`133f29cc9`) eingemischt; Handbuch jetzt 1.117.0 (1.116.0 gehört `main`).
