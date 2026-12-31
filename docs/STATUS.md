@@ -20,6 +20,12 @@
 - Nach der Abnahme (Branch wie oben, neuer PR): `sidebar-rename` war auf `main` rot, weil der Griff im `<nav>` lag und 16 px darüber hinausragte. Er liegt jetzt neben dem `<nav>`; `sidebar-width` prüft Lage und Überlauf. `sidebar-rename` 3/3, `sidebar-width` 8/8 in allen drei Browsern.
 - Offen: an echtem iPad nicht ausprobiert. Nebenbefunde (beide schon vorher): am Handy bricht ein sehr langer Projektname in der Überschrift mitten im Wort um; unter 1280 px ragt die Projektliste 6 px seitlich über die Seitenleiste.
 
+## 31.12.2026: Rechner-Ansicht ohne inaktive Projekte (Karte `E75AC633`, f-50fa3daf; PR #461, gemergt als `0c6a4503`; nur PWA, kein Deploy)
+
+- Stand: Im Flussbild stehen nur Projekte mit laufender oder wartender Arbeit; „Alle Projekte zeigen (n)“ blendet die übrigen ein. Regeln: `docs/MACHINES.md`, Gründe: `docs/ENTSCHEIDUNGEN.md`.
+- Geprüft: `web/e2e/machines.spec.ts` vorher rot (5 statt 4 Projekte), danach grün (11/11); PR-CI `test-scope (full)` grün. Kein TestFlight: die Apple-App hat keine Rechner-Ansicht.
+- Offen: Server-Update (Lino). Der Lauf „E2E“ auf `main` war schon vor dieser Änderung rot (`mobile-wide-card`, Deploy-Ansicht).
+
 ## 29.12.2026: Stapel nur noch auf „Für dich“, abschaltbar (Karte `2D66CC0A`, f-1eb28321; Branch `brain/decision-stack-2d66cc0a`, kein Deploy)
 
 - Server: `forYou.decisionStack` am Konto (Standard an), per REST und MCP; Handbuch 1.119.0, `oauth-mcp` 1.55.0.
@@ -74,6 +80,11 @@
 
 
 ## 26.12.2026: Knöpfe wirken sofort, Teil A Web-App (Karte `AC2D6402`, f-a1c8ed67 und f-c7c88788; Branch `brain/resume-f-a1c8ed67`, kein Deploy)
+
+## 31.12.2026: Schnellzeile legt nichts doppelt an (Karte `A6F71955`, f-61692804; Branch `brain/quick-add-once-a6f71955`; nur Test, kein Deploy, kein TestFlight)
+
+- Befund der Karte ist seit AC2D6402 behoben; Beleg `web/e2e/quick-add-once.spec.ts` (Liste und Board am Rechner, Liste bei 390 px; verzögertes und abgelehntes `POST /v1/tasks`).
+- Lokal 6/6 grün gegen `todo-backend:edge`; Gegenprobe mit dem alten Verhalten in Liste und Board rot (zweite Karte).
 
 ## 26.12.2026: Projekt mit Rechner-Vorgeschichte löschen (Karte `E4213909`, f-4de87dd3; Branch `brain/project-delete-e4213909-1226`; kein Deploy, kein Release)
 
@@ -322,6 +333,7 @@
 - Deploy-Seite nutzt nur Katalog-Bausteine mit Punkte-Display; nach dem Maßstab der Board-Politur ohne Orange (nur die Sprechtaste bleibt orange).
 - Prüfungen: `web/e2e/sign-in-help-design.spec.ts`, `web/e2e/deploy-tab.spec.ts`, `web/tests/catalog-rules.test.ts`. CI-Jobs „Sign-in and help pages“ und „Deploy page“ legen die Bilder nur bei rotem Lauf als Artefakte ab (3 Tage).
 - Offen: Linos Blick auf die Bilder. Die Zustimmung beim Verbinden von Claude Code ist weiter die Server-Seite `Sources/TodoKit/OAuth/ConsentPage.swift` (altes Design). `RecoveryIssue.svelte` und `WaitingDeploys.svelte` folgen mit Einstellungen bzw. „Für dich“.
+- Nachgeprüft am 31.12.2026 (f-fda215bc) gegen `main` 458702228: Alle Befunde der Abnahme f-797c2596 sind behoben oder überholt, kein Code geändert. `sign-in-help-design.spec.ts` gegen `todo-backend:sha-4587022` 5/5 grün, gegen die Oberfläche vor PR #286 rot an `auth-casing`. Die neu gestaltete PWA-Route `/consent` steuert der Server nicht an; beim Verbinden erscheint weiter `ConsentPage.swift`.
 
 ## 23.12.2026: Ohne Ladezeiten und ohne Springen (Karte `2ECC9F8C`, f-f07ce472, Branch `brain/pwa-instant-2ecc9f8c`; kein Deploy)
 

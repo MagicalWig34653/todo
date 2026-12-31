@@ -84,7 +84,9 @@
 	});
 	const reload = () => Promise.all([seats.load(), loadMachines()]);
 
-	let selected = $state<{ side: FlowSide; key: string } | null>(null);
+	// A chosen project keeps its name, so it stays in the picture when the report no longer names it.
+	let selected = $state<{ side: FlowSide; key: string; name: string } | null>(null);
+	let allProjects = $state(false);
 	let detail = $state<PipelineStage>('ready');
 	let selectedSeat = $state<string | null>(null);
 	let detailOpen = $state(false);
@@ -227,6 +229,7 @@
 		...(counts.mine > 0 ? [{ key: 'mine', value: counts.mine, label: t('machines.mine'), warn: true }] : [])
 	]);
 	// Every project of the report stays selectable, also one whose work is on no machine right now (the old project chips).
+	const chosen = $derived(selected?.side === 'left' ? selected.key : null);
 	const projectList = $derived.by(() => {
 		const list = new Map(board.projects.map((project) => [project.key, project]));
 		const others = [
@@ -234,9 +237,13 @@
 			...(onlyMine ? [] : [...(snapshot?.releases ?? []), ...(snapshot?.deployments ?? [])].map((entry) => [versionKey(entry), entry.project] as const))
 		];
 		for (const [key, name] of others) if (name && !list.has(key)) list.set(key, { key, name, running: 0, waiting: 0 });
+		if (chosen !== null && !list.has(chosen)) list.set(chosen, { key: chosen, name: selected!.name, running: 0, waiting: 0 });
 		return [...list.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
 	});
-	const sources = $derived(projectList.map((project) => ({
+	// The picture names only projects with running or waiting work; the others come in on demand (card E75AC633).
+	const activeProjects = $derived(projectList.filter((project) => project.running || project.waiting || project.key === chosen));
+	const hasIdle = $derived(projectList.some((project) => !project.running && !project.waiting));
+	const sources = $derived((allProjects ? projectList : activeProjects).map((project) => ({
 		key: project.key,
 		label: projectName(project.name),
 		sub: project.running ? many(project.running, 'machines.runningOne', 'machines.runningMany') : project.waiting ? '' : t('machines.notOnMachine'),
@@ -259,11 +266,12 @@
 	const jobsTitle = $derived(!selected ? t('machines.longest')
 		: selected.side === 'right' ? nodeName(selected.key)
 		: projectName(projectList.find((project) => project.key === selected!.key)?.name ?? ''));
-	// A choice whose node is gone would dim the whole picture.
+	// A choice whose machine is gone would dim the whole picture.
 	$effect(() => {
-		if (selected && !(selected.side === 'left' ? sources : targets).some((node) => node.key === selected!.key)) selected = null;
+		if (selected?.side === 'right' && !targets.some((node) => node.key === selected!.key)) selected = null;
 	});
-	const select = (side: FlowSide, key: string) => (selected = selected?.side === side && selected.key === key ? null : { side, key });
+	const select = (side: FlowSide, key: string) => (selected = selected?.side === side && selected.key === key
+		? null : { side, key, name: projectList.find((project) => project.key === key)?.name ?? '' });
 	function age(since: string | null) {
 		const time = since ? Date.parse(since) : NaN;
 		return Number.isNaN(time) ? '' : durationText((ref.getTime() - time) / 1000);
@@ -382,8 +390,13 @@
 
 		<!-- Without the list of machines the picture could only show their internal keys: better no picture. -->
 		{#if machines && (shownMachines.length > 0 || board.jobs.length > 0)}
-			<FlowMap {figures} {sources} {targets} {links} {selected} onselect={select} sourceLabel={t('machines.projects')} targetLabel={t('machines.machines')}
+			<FlowMap {figures} {sources} {targets} {links} {selected} onselect={select} sourceLabel={t('machines.projects')} targetLabel={t('machines.machines')} sourceEmpty={t('machines.noActiveProject')}
 				legend={{ running: t('machines.legendRunning'), waiting: t('machines.legendWaiting') }} />
+			{#if hasIdle}
+				<Button variant="ghost" class="text-muted-foreground mt-1 h-auto min-h-11 whitespace-normal" onclick={() => (allProjects = !allProjects)}>
+					{allProjects ? t('machines.showActiveProjects') : t('machines.showAllProjects', { count: projectList.length })}
+				</Button>
+			{/if}
 		{/if}
 
 		<div class="mt-5 grid gap-x-6 gap-y-4 @min-[62rem]/machines:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
