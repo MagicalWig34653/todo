@@ -1959,6 +1959,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - „(n)“ nennt alle Projekte, die der Knopf danach zeigt, nicht nur die verborgenen. Grund: passt zu „Alle Projekte zeigen“.
 - Der Knopf steht unter dem Flussbild, als stille Taste aus dem Katalog; die Wahl gilt nur, solange die Seite offen ist. Grund: Ausgangslage ist immer die ruhige Ansicht.
 - Ohne laufende Arbeit sagt die linke Spalte „Gerade ist kein Projekt aktiv.“. Grund: eine schwarze Hälfte sieht kaputt aus.
+- Nach der Abnahme: Mit „Wartet auf mich“ blendet das Bild nichts aus; ohne wartendes Projekt steht dort „Gerade wartet kein Projekt auf dich.“. Grund: Lino 30.12. „nichts versteckt, was auf Lino wartet“. Der Knopf fehlt, wenn er am Bild nichts ändern würde.
 
 ## Projekt löschen räumt die Rechner-Vorgeschichte mit ab (26.12.2026, Karte E4213909, f-4de87dd3)
 

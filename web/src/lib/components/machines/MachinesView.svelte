@@ -241,8 +241,8 @@
 		return [...list.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
 	});
 	// The picture names only projects with running or waiting work; the others come in on demand (card E75AC633).
-	const activeProjects = $derived(projectList.filter((project) => project.running || project.waiting || project.key === chosen));
-	const hasIdle = $derived(projectList.some((project) => !project.running && !project.waiting));
+	// Under "waits for me" the list holds only projects that wait for this person: none of them is ever hidden.
+	const activeProjects = $derived(onlyMine ? projectList : projectList.filter((project) => project.running || project.waiting || project.key === chosen));
 	const sources = $derived((allProjects ? projectList : activeProjects).map((project) => ({
 		key: project.key,
 		label: projectName(project.name),
@@ -390,9 +390,9 @@
 
 		<!-- Without the list of machines the picture could only show their internal keys: better no picture. -->
 		{#if machines && (shownMachines.length > 0 || board.jobs.length > 0)}
-			<FlowMap {figures} {sources} {targets} {links} {selected} onselect={select} sourceLabel={t('machines.projects')} targetLabel={t('machines.machines')} sourceEmpty={t('machines.noActiveProject')}
+			<FlowMap {figures} {sources} {targets} {links} {selected} onselect={select} sourceLabel={t('machines.projects')} targetLabel={t('machines.machines')} sourceEmpty={t(onlyMine ? 'machines.noProjectForMe' : 'machines.noActiveProject')}
 				legend={{ running: t('machines.legendRunning'), waiting: t('machines.legendWaiting') }} />
-			{#if hasIdle}
+			{#if activeProjects.length < projectList.length}
 				<Button variant="ghost" class="text-muted-foreground mt-1 h-auto min-h-11 whitespace-normal" onclick={() => (allProjects = !allProjects)}>
 					{allProjects ? t('machines.showActiveProjects') : t('machines.showAllProjects', { count: projectList.length })}
 				</Button>
