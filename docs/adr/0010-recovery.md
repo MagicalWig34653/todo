@@ -12,6 +12,12 @@ Ein Admin stellt für ein bestehendes Konto einen zufälligen 256-Bit-Recovery-C
 
 Erfolgreiche Wiederherstellung fügt einen Passkey hinzu, löscht die Recovery-Berechtigung und widerruft alle normalen Kontositzungen atomar. Anschließend ist eine normale Anmeldung mit dem neuen Schlüssel erforderlich. Alte Passkeys bleiben erhalten, bis sie ausdrücklich widerrufen werden. Fehler bei WebAuthn rollen die Transaktion zurück; ein gültiger Recovery-Bearer kann bis zum Ablauf erneut versuchen. Rate-Limits begrenzen diese Versuche.
 
+## Nachtrag 31.12.2026: Passwortwechsel und Passkey-Widerruf beenden die anderen Sitzungen (Karte 43C53D00)
+
+Ein erfolgreiches Setzen oder Ändern des Passworts und ein Passkey-Widerruf löschen in derselben Transaktion (unter der Kontozeilensperre) alle anderen Sitzungen des Kontos; die vorgelegte bleibt. Eine Anmeldung, die noch den alten Stand geprüft hat, prüft ihn unter derselben Sperre erneut und legt sonst keine Sitzung an. Sitzungen sind keinem Passkey zugeordnet, deshalb enden alle anderen, auch die der nativen Apps (Bearer-Sitzung; die App zeigt die Anmeldung).
+
+OAuth-/MCP-Verbindungen und gekoppelte Rechner bleiben: Sie werden einzeln mit eigenen Rechten erteilt, hängen weder an Passwort noch an Passkey, sind einzeln sichtbar und widerrufbar (Einstellungen → Agenten-Zugriff), und ein stilles Kappen würde laufende Agenten ohne Hinweis anhalten. Die PWA sagt das nach dem Widerruf und verweist dorthin. Wer mit einer fremden Übernahme rechnet, muss Verbindungen und Rechner dort selbst prüfen; die Kontosperre (`AccountLock`) beendet weiterhin alles.
+
 ## Passwort-Schalter
 
 `PASSWORD_LOGIN_ENABLED=false` sperrt Passwort-Login sowie Passwortanlage/-änderung serverseitig. Bestehende Hashes werden erhalten; Einschalten aktiviert sie erneut. Bestehende Sessions bleiben gültig. Passkey-Login, Einladungen und Admin-Recovery bleiben unabhängig verfügbar. Der Schalter wird beim Eintritt in den Passwort-Handler geprüft; ein bereits zugelassener laufender Request kann abschließen. Es gibt keine separat offenen Passwort-Challenges. Konfigurationswechsel erfordern konsistente Einstellung und Neustart aller Repliken; bei gemischter Konfiguration gelten jeweils die Einstellungen der bearbeitenden Replik. Vor Abschalten für Konten ohne aktive Passkeys zuerst Recovery bereitstellen.

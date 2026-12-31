@@ -3,6 +3,7 @@
 ## Inhalt
 
 - [Bestätigte Nutzervorgaben](#bestätigte-nutzervorgaben)
+- [Passwortwechsel und Passkey-Widerruf beenden die anderen Sitzungen (31.12.2026, Karte 43C53D00)](#31122026-passwortwechsel-und-passkey-widerruf-beenden-die-anderen-sitzungen-karte-43c53d00)
 - [Fragen und Reviews zum Vorladen ankündigen (27.12.2026, Karte 48E56CE8)](#27122026-fragen-und-reviews-zum-vorladen-ankündigen-karte-48e56ce8)
 - [Arbeitsannahmen, noch keine endgültigen Nutzerentscheidungen](#arbeitsannahmen-noch-keine-endgültigen-nutzerentscheidungen)
 - [Früh zu klären oder technisch zu entscheiden](#früh-zu-klären-oder-technisch-zu-entscheiden)
@@ -2093,6 +2094,11 @@ Entscheidungen bei der Umsetzung (Begründung):
 - **Entscheidungen in „Für dich“** bleiben bei `settle.svelte.ts` (Karte 8D7100AF). Der Stapel kann `instant.run` für das Zurücknehmen übernehmen.
 - **Seite neu laden oder schließen:** Eine abgeschickte Änderung kommt trotzdem an (`keepalive`, bis 60 KB gleichzeitig). Solange etwas unterwegs ist oder abgelehnter Text wartet, fragt der Browser vor dem Verlassen nach. Grund: Früher hielt die gesperrte Taste so lange auf; ohne sie brach ein schnelles Neuladen die Speicherung ab (gefunden von `project-head.spec.ts`).
 - **Abgelehnter Text übersteht Neuladen** (27.12., Grund: „Text geht nie verloren“, Safari fragt am iPhone nicht nach): Er liegt je Konto im Speicher des Geräts, bis er gesendet oder verworfen wird; „Abmelden“ löscht ihn.
+
+## 31.12.2026: Passwortwechsel und Passkey-Widerruf beenden die anderen Sitzungen (Karte 43C53D00)
+
+- Entscheidung: Beides löscht alle anderen Sitzungen des Kontos, die eigene bleibt. OAuth-/MCP-Verbindungen und gekoppelte Rechner bleiben und werden in der PWA genannt. Einzelheiten und Gründe: [ADR 0010, Nachtrag](adr/0010-recovery.md).
+- Offen: Registrierte Push-Geräte einer beendeten App-Sitzung bekommen weiter Mitteilungen (wie bisher bei „Alle anderen abmelden“); Geräte sind keiner Sitzung zugeordnet.
 
 ## 27.12.2026: Fragen und Reviews zum Vorladen ankündigen (Karte 48E56CE8)
 

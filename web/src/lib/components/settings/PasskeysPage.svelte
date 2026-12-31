@@ -50,7 +50,11 @@
 		if (await attempt(async () => { await api.renamePasskey(p.id, name); await load(); }, load)) renamingID = null;
 	}
 	async function revoke(p: Passkey) {
-		if (await attempt(async () => { await api.revokePasskey(p.id); await load(); }, load)) revokingID = null;
+		info = null;
+		if (await attempt(async () => { await api.revokePasskey(p.id); await load(); }, load)) {
+			revokingID = null;
+			info = t('account.passkeys.revokeDone');
+		}
 	}
 </script>
 

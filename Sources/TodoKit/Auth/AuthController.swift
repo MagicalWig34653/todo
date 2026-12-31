@@ -250,9 +250,18 @@ struct AuthController: RouteCollection {
             throw Abort(.unauthorized, reason: "login_failed")
         }
         if user.isLocked { throw Abort(.forbidden, reason: "account_disabled") }
-        stored.signCount = Int(verified.newSignCount)
-        try await stored.save(on: req.db)
-        return try await req.startSession(for: user, on: req.db)
+        let userID = try user.requireID()
+        let keyID = try stored.requireID()
+        // Under the account lock, so a revocation that ran meanwhile cannot leave this session behind.
+        return try await req.db.transaction { db in
+            try await lockRow(table: User.schema, id: userID, on: db)
+            guard let key = try await PasskeyCredential.find(keyID, on: db), key.revokedAt == nil,
+                  let user = try await User.find(userID, on: db) else { throw Abort(.unauthorized, reason: "login_failed") }
+            if user.isLocked { throw Abort(.forbidden, reason: "account_disabled") }
+            key.signCount = Int(verified.newSignCount)
+            try await key.save(on: db)
+            return try await req.startSession(for: user, on: db)
+        }
     }
 
     @Sendable func logout(_ req: Request) async throws -> Response {
@@ -289,23 +298,38 @@ struct AuthController: RouteCollection {
             let hash = user.passwordHash, (try? Bcrypt.verify(body.password, created: hash)) == true
         else { throw Abort(.unauthorized, reason: "login_failed") }
         if user.isLocked { throw Abort(.forbidden, reason: "account_disabled") }
-        return try await req.startSession(for: user, on: req.db)
+        let userID = try user.requireID()
+        // Under the account lock, so a password change that ran meanwhile cannot leave this session behind.
+        return try await req.db.transaction { db in
+            try await lockRow(table: User.schema, id: userID, on: db)
+            guard let current = try await User.find(userID, on: db), current.passwordHash == hash
+            else { throw Abort(.unauthorized, reason: "login_failed") }
+            if current.isLocked { throw Abort(.forbidden, reason: "account_disabled") }
+            return try await req.startSession(for: current, on: db)
+        }
     }
 
     @Sendable func setPassword(_ req: Request) async throws -> HTTPStatus {
         try requirePasswordEnabled(req)
-        let user = try await req.requireUser()
+        let userID = try await req.requireUser().requireID()
         let body = try req.content.decode(PasswordLoginRequest.self)
         let username = body.username.lowercased()
         guard username.count >= 3, username.count <= 64, body.password.count >= 12, body.password.count <= 256 else {
             throw Abort(.badRequest, reason: "invalid_credentials_format")
         }
-        if let other = try await User.query(on: req.db).filter(\.$username == username).first(), other.id != user.id {
-            throw Abort(.conflict, reason: "username_taken")
+        let passwordHash = try Bcrypt.hash(body.password)
+        try await req.db.transaction { db in
+            try await lockRow(table: User.schema, id: userID, on: db)
+            try await req.requireLiveSession(on: db)
+            guard let user = try await User.find(userID, on: db) else { throw Abort(.unauthorized) }
+            if let other = try await User.query(on: db).filter(\.$username == username).first(), other.id != userID {
+                throw Abort(.conflict, reason: "username_taken")
+            }
+            user.username = username
+            user.passwordHash = passwordHash
+            try await user.save(on: db)
+            try await UserSession.endOthers(of: userID, keeping: req.sessionTokenPresented!, on: db)
         }
-        user.username = username
-        user.passwordHash = try Bcrypt.hash(body.password)
-        try await user.save(on: req.db)
         return .noContent
     }
 
