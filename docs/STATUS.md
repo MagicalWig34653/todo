@@ -12,6 +12,7 @@
 - Schnittstelle für den Orchestrator (Teil 2, eigener Auftrag, card E0F78191): `docs/TASK-MODES.md`.
 - Geprüft: `TaskModeTests` (erst rot), Nachbartests Swift, `web/e2e/task-mode.spec.ts`, vitest.
 - Offen: Apple-App zeigt und setzt den Modus noch nicht; Orchestrator hält Reihenfolge, Agentenzahl und 50 % noch nicht ein.
+- 31.12. (f-02e63fce, PR #467, gemergt als `61c8ece4`): Befunde der Abnahme behoben: Erklärsatz auch am Handy, kein Sprung beim Laden, verdrängte Zerg-Karte wird genannt (`movedToFast`), Laufstreifen nach Größenwechsel nicht mehr leer, Browser-Nachweis erweitert. Offen: Sortiert das Brett wie im Entwurf? (Rückfrage an Lino). Beobachtet: Der Debug-Server mit SQLite lief im CI-Browserlauf beim häufigen Neuladen einmal in `ConnectionPoolTimeoutError` (Lauf 52882034022, erster Versuch).
 
 ## 31.12.2026: Passwortwechsel und Passkey-Widerruf beenden die anderen Sitzungen (Karte `43C53D00`, f-8d4fef5e; Branch `brain/sessions-end-43c53d00`; Server und PWA; kein Deploy)
 
