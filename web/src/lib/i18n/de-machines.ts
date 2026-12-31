@@ -21,6 +21,7 @@ export const deMachines = {
 	'machines.machines': 'Rechner',
 	'machines.noProject': 'Ohne Projekt',
 	'machines.noActiveProject': 'Gerade ist kein Projekt aktiv.',
+	'machines.noProjectForMe': 'Gerade wartet kein Projekt auf dich.',
 	'machines.notOnMachine': 'auf keinem Rechner',
 	'machines.unknownMachine': 'Unbekannt',
 	'machines.runningOne': '1 läuft',
