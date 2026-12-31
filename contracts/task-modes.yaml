@@ -55,3 +55,8 @@ components:
         zerg: {$ref: '#/components/schemas/ZergReport'}
         canChange: {type: boolean}
         canZerg: {type: boolean}
+        movedToFast:
+          type: object
+          description: Only in the answer to a Zerg start that moved another card to the fast lane. No title if that card is no longer readable.
+          properties:
+            title: {type: string}

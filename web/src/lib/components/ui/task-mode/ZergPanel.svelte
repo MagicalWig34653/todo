@@ -10,7 +10,9 @@
 		quotaPercent,
 		note,
 		lock,
+		moved,
 		busy = false,
+		pending = false,
 		onend
 	}: {
 		agents?: number | null;
@@ -19,7 +21,11 @@
 		note?: string;
 		/** Why this person cannot end it. */
 		lock?: string;
+		/** Said right after the start: which card gave up its place. */
+		moved?: string;
 		busy?: boolean;
+		/** Not yet known whether there is a key: it keeps its room. */
+		pending?: boolean;
 		/** Without it there is no key to end the Zerg. */
 		onend?: () => void;
 	} = $props();
@@ -30,10 +36,11 @@
 	<span class="zerg-priority">{t('mode.zergTag')}</span>
 </div>
 <p class="text-sm">{t('mode.hint.zerg')}</p>
+{#if moved}<p class="text-sm font-semibold [overflow-wrap:anywhere]" role="status" data-testid="zerg-moved">{moved}</p>{/if}
 <ZergSurface strip />
 <ZergFacts {agents} {quotaPercent} {note} />
 {#if onend}
-	<Button variant="outline" class="zerg-end self-start" loading={busy} data-testid="zerg-end" onclick={onend}>{t('mode.end')}</Button>
+	<Button variant="outline" class={pending ? 'zerg-end invisible self-start' : 'zerg-end self-start'} disabled={pending} loading={busy} data-testid="zerg-end" onclick={onend}>{t('mode.end')}</Button>
 {:else if lock}
 	<p class="text-xs" data-testid="mode-lock">{lock}</p>
 {/if}

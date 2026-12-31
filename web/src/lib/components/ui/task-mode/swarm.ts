@@ -75,7 +75,8 @@ export function runners(canvas: HTMLCanvasElement) {
 	const observer = new ResizeObserver(() => {
 		cancelAnimationFrame(frame);
 		box = fit(canvas);
-		frame = requestAnimationFrame(draw);
+		// `fit` empties the canvas, so draw in the same step: a strip must never stand blank.
+		draw(performance.now());
 	});
 	observer.observe(canvas);
 	return () => {
