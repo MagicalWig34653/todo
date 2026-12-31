@@ -789,7 +789,7 @@ test('a project with only production waits for a choice but opens a linked propo
 		}] } }
 	]);
 	await page.goto(route);
-	const production = view().getByRole('button', { name: 'Live · Prod' });
+	const production = view().getByRole('button', { name: 'Live · Prod', exact: true });
 	await expect(production).toHaveAttribute('aria-pressed', 'false');
 	await expect(view().getByTestId('deploy-screen')).toHaveCount(0);
 	expect(await sentBodies(page, `${base}/compare`)).toEqual([]);
