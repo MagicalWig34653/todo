@@ -81,6 +81,11 @@
 
 ## 26.12.2026: Knöpfe wirken sofort, Teil A Web-App (Karte `AC2D6402`, f-a1c8ed67 und f-c7c88788; Branch `brain/resume-f-a1c8ed67`, kein Deploy)
 
+## 31.12.2026: Schnellzeile legt nichts doppelt an (Karte `A6F71955`, f-61692804; Branch `brain/quick-add-once-a6f71955`; nur Test, kein Deploy, kein TestFlight)
+
+- Befund der Karte ist seit AC2D6402 behoben; Beleg `web/e2e/quick-add-once.spec.ts` (Liste und Board am Rechner, Liste bei 390 px; verzögertes und abgelehntes `POST /v1/tasks`).
+- Lokal 6/6 grün gegen `todo-backend:edge`; Gegenprobe mit dem alten Verhalten in Liste und Board rot (zweite Karte).
+
 ## 26.12.2026: Projekt mit Rechner-Vorgeschichte löschen (Karte `E4213909`, f-4de87dd3; Branch `brain/project-delete-e4213909-1226`; kein Deploy, kein Release)
 
 - Projektlöschen entfernt Aufträge, Läufe und Runner-Bindungen des Teilbaums (`Agents/AgentHistory.swift`, auch vom Papierkorb genutzt); offener Auftrag: 409 `project_has_open_agent_job` mit Klartext in der PWA.
