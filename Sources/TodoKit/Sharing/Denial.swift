@@ -40,6 +40,7 @@ struct Denial: AbortError {
         "github_installation_not_yours": "Diese GitHub-Verbindung gehört nicht zu deinem GitHub-Konto. Verbinden kann sie nur, wem sie bei GitHub gehört.",
         "nur_in_der_app": "Das lässt sich nur in Todolino selbst entscheiden, nicht per Sprache oder Verbindung.",
         "password_login_disabled": "Die Anmeldung mit Passwort ist ausgeschaltet. Melde dich mit deinem Passkey an. Einschalten kann das, wer Todolino betreibt.",
+        "wrong_password": "Das alte Passwort stimmt nicht. Gib dein bisheriges Passwort ein.",
         "scheduler_requires_connection": "Der automatische Start läuft nur über eine dafür eingerichtete Verbindung. Einrichten kann sie die Person selbst in Todolino unter „Einstellungen“.",
         "session_required": "Das geht nur, wenn du selbst in Todolino angemeldet bist, nicht über eine Verbindung oder ein Gerät.",
         "speech_local_only": "Für dieses Projekt wird Sprache nur auf dem eigenen Gerät verarbeitet. Ändern kann das, wer die Spracheinstellungen verwaltet.",
