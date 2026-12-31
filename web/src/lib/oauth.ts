@@ -33,29 +33,6 @@ export function splitRevoked(grants: OAuthGrant[]): { active: OAuthGrant[]; revo
 	return { active: grants.filter((g) => !gone(g)), revoked: grants.filter(gone) };
 }
 
-/** Schemes a consent redirect must never navigate to, even if a client registered them. */
-const FORBIDDEN_SCHEMES = new Set(['javascript:', 'data:', 'vbscript:', 'file:', 'blob:']);
-
-/** Returns the URL when it is safe to navigate to after consent, otherwise null. */
-export function safeRedirect(url: string): string | null {
-	try {
-		const parsed = new URL(url);
-		return FORBIDDEN_SCHEMES.has(parsed.protocol) ? null : parsed.toString();
-	} catch {
-		return null;
-	}
-}
-
-/** `host` of an http(s) redirect, or the whole scheme for app redirects; shown so users see where they return to. */
-export function redirectTarget(url: string): string {
-	try {
-		const parsed = new URL(url);
-		return parsed.host ? `${parsed.protocol}//${parsed.host}` : parsed.protocol;
-	} catch {
-		return url;
-	}
-}
-
 /** Active grants first (stable otherwise). */
 export function sortGrants(grants: OAuthGrant[]): OAuthGrant[] {
 	return [...grants].sort((a, b) => Number(a.revoked) - Number(b.revoked));
