@@ -123,7 +123,9 @@ final class SessionRevocationTests: XCTestCase {
     /// A sign-in that checked the old password while the change was still open must not create a session afterwards.
     func testPasswordSignInOvertakenByAChangeIsRefused() async throws {
         let t = try await TestApp.make(password: true)
-        defer { Task { await t.shutdown() } }
+        // The sign-in runs on a second instance with its own connections, so it reads while the change is still open.
+        let replica = try await t.replica()
+        defer { Task { await t.shutdown(); await replica.shutdown() } }
         let a = try await t.register(token: "bootstrap-secret", name: "Alice")
         let set = try await t.json(.POST, "/v1/me/password", Self.password, token: a.session)
         XCTAssertEqual(set.status, .noContent)
@@ -132,7 +134,7 @@ final class SessionRevocationTests: XCTestCase {
         let newHash = try Bcrypt.hash("battery staple horse")
         let signIn = try await t.app.db.transaction { db -> Task<HTTPStatus, any Error> in
             try await User.query(on: db).filter(\.$id == userID).set(\.$passwordHash, to: newHash).update()
-            let signIn = Task { try await t.rawStatus(.POST, "/v1/auth/password/login", body: data) }
+            let signIn = Task { try await replica.rawStatus(.POST, "/v1/auth/password/login", body: data) }
             try await Task.sleep(for: .seconds(2))
             return signIn
         }
@@ -144,7 +146,8 @@ final class SessionRevocationTests: XCTestCase {
     func testPasskeySignInOvertakenByARevocationIsRefused() async throws {
         try XCTSkipUnless(TestApp.useMariaDB, "requires isolated MariaDB via TODO_TEST_DB")
         let t = try await TestApp.make()
-        defer { Task { await t.shutdown() } }
+        let replica = try await t.replica()
+        defer { Task { await t.shutdown(); await replica.shutdown() } }
         let a = try await t.register(token: "bootstrap-secret", name: "Alice")
         let added = try await Self.addKey(t, token: a.session)
         let begin = try await t.json(.POST, "/v1/auth/login/begin")
@@ -157,7 +160,7 @@ final class SessionRevocationTests: XCTestCase {
         let signIn = try await t.app.db.transaction { db -> Task<HTTPStatus, any Error> in
             try await lockRow(table: User.schema, id: userID, on: db)
             try await PasskeyCredential.query(on: db).filter(\.$id == keyID).set(\.$revokedAt, to: Date()).update()
-            let signIn = Task { try await t.rawStatus(.POST, "/v1/auth/login/finish", body: data) }
+            let signIn = Task { try await replica.rawStatus(.POST, "/v1/auth/login/finish", body: data) }
             try await Task.sleep(for: .seconds(2))
             return signIn
         }
