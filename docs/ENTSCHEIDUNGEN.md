@@ -1629,6 +1629,7 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 ## 22.12.2026: Seiten außerhalb des Arbeitsbereichs im neuen Design (`C6A0549B`)
 
 - Technisch entschieden: Für Anmeldung, Einrichtung, Wiederherstellung und Zustimmung gibt es keine Vorlage v2. Sie nutzen denselben Aufbau wie das Gerät: Gehäuse (`.device`), Punkte-Bildschirm (`surface-screen`) mit dem Logo, darunter ein Modul (`Card`). Kein neuer Schmuck außerhalb des Katalogs.
+- Nachtrag 31.12.2026 (Abnahme f-fda215bc): Solange es noch kein Konto gibt (`bootstrapOpen`), ist „Ersteinrichtung starten“ die Haupttaste und steht über der Passkey-Anmeldung. Grund: Die Anmeldung kann dort noch nicht gelingen. Wiederherstellen zeigt die Meldung in Schritt 1 am Feld.
 
 ## 22.12.2026: Neue Katalogbausteine (Karte 92A55DE9, f-04a811c8)
 
