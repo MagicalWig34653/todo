@@ -1951,6 +1951,13 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Der Weg „Claude Code verbinden“ steht nur im leeren Zustand (im Entwurf nicht vorgesehen; ohne ihn gäbe es für neue Konten keinen Hinweis mehr).
 - Nach der Abnahme: „Rechner“ erscheint erst, wenn der Server einen Rechner gemeldet hat; die letzte Antwort wird je Konto im Browser gemerkt. Grund: Wer keinen hat, soll den Namen auch beim Laden und bei einem Fehler nie sehen. Preis: Beim ersten Besuch auf einem Gerät heißt die Seite eines Rechner-Besitzers kurz „Läuft gerade“.
 
+## Rechner-Ansicht ohne inaktive Projekte (31.12.2026, Karte E75AC633, f-50fa3daf)
+
+- **Entscheidung (Lino 30.12.):** Links im Flussbild stehen nur Projekte mit laufender oder wartender Arbeit; ein Knopf blendet die übrigen ein. Ersetzt im Eintrag „Rechner-Ansicht“ und im Inventar, dass auch Projekte ohne Arbeit auf einem Rechner immer im Bild stehen.
+- „(n)“ nennt alle Projekte, die der Knopf danach zeigt, nicht nur die verborgenen. Grund: passt zu „Alle Projekte zeigen“.
+- Der Knopf steht unter dem Flussbild, als stille Taste aus dem Katalog; die Wahl gilt nur, solange die Seite offen ist. Grund: Ausgangslage ist immer die ruhige Ansicht.
+- Ohne laufende Arbeit sagt die linke Spalte „Gerade ist kein Projekt aktiv.“. Grund: eine schwarze Hälfte sieht kaputt aus.
+
 ## Projekt löschen räumt die Rechner-Vorgeschichte mit ab (26.12.2026, Karte E4213909, f-4de87dd3)
 
 - Entscheidung: Projektlöschen entfernt Aufträge samt Läufen und die Runner-Bindungen des ganzen Teilbaums. Ist ein Auftrag offen (wartet, übernommen, läuft, wartet auf Antwort), wird nichts gelöscht und die Oberfläche nennt den Weg zum Abbrechen (409 `project_has_open_agent_job`). Dieselbe Regel für „offen“ wie beim Papierkorb ([ADR 0054](adr/0054-papierkorb-fuer-karten.md)); ein abgebrochener, vom Rechner noch nicht bestätigter Lauf sperrt nicht, sonst bliebe ein Projekt an einem ausgeschalteten Rechner für immer hängen.

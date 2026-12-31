@@ -46,6 +46,7 @@ Das sendende Skript im Orchestrator ist ein eigener Folgeauftrag.
 
 - Ein Ding, ein Wort: Was auf einen freien Platz wartet, heißt oben, in der Legende und als Station „Wartet auf Platz“; was auf eine Person wartet, „Wartet auf Antwort“.
 - Flussbild, Zahlen und Listen zählen als laufend: besetzte Plätze sowie Testläufe, Prüfungen und Einbauten, die auf einem genannten Rechner gerade laufen. Als „wartet auf Platz“ zählt nur, was die Station „Wartet auf Platz“ enthält. Alles andere (Warten auf eine Person, auf eine Prüfung oder auf eine Korrektur) steht nur bei den Stationen, auch wenn die Meldung einen Rechner nennt.
+- Links im Flussbild stehen nur Projekte mit laufender oder auf einen Platz wartender Arbeit (Karte E75AC633). „Alle Projekte zeigen (n)“ darunter (n = alle Projekte der Meldung) blendet die übrigen ein, „Nur aktive Projekte zeigen“ wieder aus. Ein gewähltes Projekt bleibt, solange die Seite offen ist, auch wenn seine Arbeit endet. Zahlen, Stationen und „Wartet auf dich“ zählen unverändert alles.
 - Leere Ansicht: erklärt den nächsten Schritt und führt zu `/settings/agent-access#mcp` („Verbindung einrichten“).
 - Große Schrift (200 %) am Handy: Flussbild als eine Liste ohne Linien, Balken der Rechner-Karten unter Name und Wert, Zeit unter der Aufgabe. Prüfung: `web/e2e/machines.spec.ts`.
 
@@ -59,7 +60,7 @@ Das sendende Skript im Orchestrator ist ein eigener Folgeauftrag.
 | „Wartet auf mich“-Filter | Kopf der Seite, gleich |
 | Verweis „Jetzt“ | Kopf der Seite, gleich |
 | Zahlen unterwegs/läuft/hängt/wartet auf dich | Zahlen im Flussbild: laufen, warten, heute fertig; „hängen“ und „für dich“, sobald es welche gibt |
-| Projektfilter (Chips) | Projekt im Flussbild antippen (auch Projekte, deren Arbeit gerade auf keinem Rechner liegt); „Alle anzeigen“ |
+| Projektfilter (Chips) | Projekt im Flussbild antippen (Projekte ohne laufende Arbeit über „Alle Projekte zeigen“); „Alle anzeigen“ |
 | Stationsdiagramm Bereit (jetzt „Wartet auf Platz“), In Arbeit, Wartet (jetzt „Wartet auf Antwort“), Test, Abnahme, Einbau, Version, Im Einsatz | „Stand der Aufträge“: je Station eine Taste mit Zahl, Belegung, Stau mit Grund, „Wartet auf dich“ |
 | Stationsblatt mit Warteschlange, „Sofort starten“, Ziehen auf den Sofort-Platz, Plätzen, Prüfungen, Testläufen | dasselbe Blatt, geöffnet über die Stationstaste |
 | Veröffentlichungen, Versionen, „Läuft bei dir“ | Stationsblätter „Version“ und „Im Einsatz“ |
