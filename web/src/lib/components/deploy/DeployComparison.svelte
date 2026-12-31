@@ -95,7 +95,7 @@
 	let verificationStale = $state(false);
 	let run = $state<DeployPlan | null>(null);
 	let pull = $state<BranchOutcome | null>(null);
-	let approval = $state<{ plan: DeployPlan; overwrite: boolean; draft: boolean; own: boolean; restoresRemoved: boolean } | null>(null);
+	let approval = $state<{ plan: DeployPlan; overwrite: boolean; draft: boolean; own: boolean; restoresRemoved: boolean; includesFetch: boolean } | null>(null);
 	let plans = $state<DeployPlan[]>([]);
 	let plansStatus = $state<'loading' | 'failed' | 'ready'>('loading');
 	let plansMessage = $state('');
@@ -178,11 +178,11 @@
 	const prodWrite = $derived(target.stage === 'prod' && uploads.length + deletes.length > 0);
 	const showTransfer = $derived((canDeploy || fetches.length > 0) && !(count && dropped && dropped.message === transferError));
 	// Abnahme R1, Befund 5: a pure fetch names its effect, a pull request, nothing written to the server.
+	const transferTarget = $derived(transferTargetName(target.name, target.stage));
 	const transferLabel = $derived(count === 0 ? t('deploy.variant.noTransfer')
 		: count === fetches.length ? t('deploy.variant.fetchOnly', { changes: changes(count) })
-		: fetches.length && !prodWrite ? t('deploy.variant.transferMixed', { changes: changes(count - fetches.length), target: target.name, fetches: changes(fetches.length) })
-		: prodWrite && count === uploads.length ? t('deploy.variant.uploadToProd', { files: filesText(uploads.length) })
-		: t(prodWrite ? 'deploy.variant.release' : 'deploy.variant.transfer', { changes: changes(count), target: target.name }));
+		: fetches.length ? t('deploy.variant.transferMixed', { changes: changes(count - fetches.length), target: transferTarget, fetches: changes(fetches.length) })
+		: serverActionLabel(count, transferTarget, count === uploads.length));
 	// Abnahme R3, Befund 3: a mark from the server may belong to a pull request closed without merging, so fetching again stays
 	// offered ("← Erneut holen"); the server refuses it while that pull request is open. Fetched in this view: not again.
 	const canFetch = (file: CompareFile) => branchPullable(file) && !!source?.onDefaultBranch && !inPr[key(file)] && !githubOff;
@@ -244,6 +244,14 @@
 		? `${(size / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`
 		: fmtSize(size);
 	function filesText(n: number) { return t(n === 1 ? 'deploy.variant.folder.filesOne' : 'deploy.variant.folder.files', { n }); }
+	function transferTargetName(name: string, stage: DeployPlan['stage']) {
+		const prod = t('deploy.stage.prod');
+		return stage === 'prod' && name !== prod ? `${name} · ${prod}` : name;
+	}
+	function serverActionLabel(count: number, target: string, onlyUploads: boolean) {
+		return onlyUploads ? t('deploy.variant.uploadToTarget', { files: filesText(count), target })
+			: t('deploy.variant.transfer', { changes: changes(count), target });
+	}
 
 	function cancelComparison() {
 		activeComparison?.abort();
@@ -509,10 +517,10 @@
 		}
 	}
 
-	async function showApproval(plan: DeployPlan, options: { overwrite?: boolean; draft?: boolean; restoresRemoved?: boolean } = {}) {
-		const { overwrite = false, draft = false, restoresRemoved = false } = options;
+	async function showApproval(plan: DeployPlan, options: { overwrite?: boolean; draft?: boolean; restoresRemoved?: boolean; includesFetch?: boolean } = {}) {
+		const { overwrite = false, draft = false, restoresRemoved = false, includesFetch = false } = options;
 		transferError = '';
-		approval = { plan, overwrite, draft, own: draft || plan.ownProposal === true, restoresRemoved };
+		approval = { plan, overwrite, draft, own: draft || plan.ownProposal === true, restoresRemoved, includesFetch };
 		await tick();
 		approvalHeading?.focus();
 	}
@@ -575,7 +583,7 @@
 			const draft = { ...plan, state: 'planned' };
 			// Befund 4: an upload next to a fetch asks first; nothing preselected is written silently.
 			if (plan.stage === 'prod' || target.stage === 'prod' || deletes.length || overrides.size || toFetch.files.length) {
-				await showApproval(draft, { overwrite: plan.blocked, draft: true });
+				await showApproval(draft, { overwrite: plan.blocked, draft: true, includesFetch: withFetch });
 			} else {
 				await approve(draft, false);
 				await readPlans();
@@ -746,12 +754,14 @@
 	{@const origin = planSource(plan)}
 	{@const gone = plan.kind === 'upload' && plan.summary.delete > 0 ? deletionGroups(files, plan.files.filter((file) => file.action === 'delete').map((file) => file.serverPath)) : []}
 	{@const onlyDeletes = gone.length > 0 && !plan.summary.upload}
-	{@const approvalTarget = plan.stage === 'prod' && plan.targetName !== t('deploy.stage.prod') ? `${plan.targetName} · ${t('deploy.stage.prod')}` : plan.targetName}
+	{@const approvalTarget = transferTargetName(plan.targetName, plan.stage)}
+	{@const onlyUploads = plan.summary.upload > 0 && !plan.summary.delete && !asked.includesFetch}
+	{@const serverAction = serverActionLabel(plan.files.length, approvalTarget, onlyUploads)}
 	<Card class="flex flex-col gap-4 p-4 sm:p-5" data-testid="deploy-approval">
 		<h2 bind:this={approvalHeading} tabindex="-1" class="text-xl font-semibold">
 			{onlyDeletes ? t(plan.summary.delete === 1 ? 'deploy.variant.folder.askOne' : 'deploy.variant.folder.ask', { n: plan.summary.delete })
 				: undoing ? t(reapplying ? 'deploy.variant.reapplyQuestion' : 'deploy.variant.undoQuestion', { target: plan.targetName })
-				: t('deploy.variant.question', { changes: changes(plan.files.length), target: plan.targetName })}
+				: t('deploy.variant.question', { action: serverAction })}
 		</h2>
 		{#if gone.length}
 			{#if !onlyDeletes}<p class="text-destructive text-sm font-medium">{t('deploy.variant.deleteConfirm')}</p>{/if}
@@ -825,7 +835,7 @@
 					class={['h-auto min-h-9 max-w-full whitespace-normal px-3 py-2 [overflow-wrap:anywhere]', (plan.stage === 'prod' || (red && !plan.summary.delete)) && productionButton]} data-testid="deploy-approval-confirm" onclick={() => void settleApproval('approve')}>
 					{#if plan.stage === 'prod'}<TriangleAlert aria-hidden="true" />{/if}
 					{transferring ? t('deploy.variant.busy') : onlyDeletes ? t(plan.stage === 'prod' ? 'deploy.variant.deleteOnProd' : plan.summary.delete === 1 ? 'deploy.variant.folder.confirmOne' : 'deploy.variant.folder.confirm', { n: plan.summary.delete, files: filesText(plan.summary.delete) }) : undoing ? t(reapplying ? 'deploy.variant.approveReapply' : 'deploy.variant.approveUndo', { target: approvalTarget })
-						: t('deploy.variant.approve', { changes: changes(plan.files.length), target: approvalTarget })}
+						: t('deploy.variant.approve', { action: serverAction })}
 				</Button>
 			{/if}
 		</div>

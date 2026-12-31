@@ -182,7 +182,7 @@ test('mark whole folders, confirm once, undo; more than 500 files in one click',
 	await press('bilder', 'upload').click();
 	await press('css', 'upload').click();
 	await expect(file('css/styles.css').getByTestId('deploy-action-skip')).toHaveAttribute('aria-pressed', 'true');
-	await expect(transfer).toHaveText('3 Änderungen mit Test synchronisieren');
+	await expect(transfer).toHaveText('3 Dateien auf Test hochladen');
 	await transfer.click();
 	await expect(result.getByRole('status')).toContainText('synchronisiert', { timeout: 120_000 });
 	await settled();

@@ -31,14 +31,14 @@
 		return [...counts.entries()].map(([kind, entry]) => ({ kind, ...entry }));
 	});
 
-	// Match the CSS grid (8 px dots and 3 px gaps); the phone leaves room for the first file.
-	const capacity = $derived(Math.floor((width + 3) / 11) * (compact ? 1 : 5));
+	// Keep three rows on phones and five on wider views, regardless of the number of files.
+	const capacity = $derived(Math.floor((width + 3) / 11) * (compact ? 3 : 5));
 	const dots = $derived.by(() => {
 		if (slots.length <= capacity) return slots.map((slot) => slot.tone);
 		const counts = apportionActionDots(entries.map(({ n }) => n), capacity);
 		return entries.flatMap((entry, i) => Array<ActionSlot['tone']>(counts[i]).fill(entry.tone));
 	});
-	function color(tone: ActionSlot['tone']) { return tone ? `var(--action-${tone})` : 'var(--screen-ink)'; }
+	function color(tone: ActionSlot['tone']) { return tone ? `var(--action-${tone}-on-dark)` : 'var(--screen-ink)'; }
 
 	$effect(() => {
 		const query = matchMedia('(width < 40rem)');
@@ -54,13 +54,18 @@
 		<span class="type-dot shrink-0 text-3xl leading-none tabular-nums sm:block sm:text-5xl">{slots.length}</span>
 		<span class="text-screen-ink-2 text-xs">{t(slots.length === 1 ? 'deploy.variant.screenOne' : 'deploy.variant.screenMany')}</span>
 	</figcaption>
-	{#if slots.length}
-		<div bind:clientWidth={width} class="min-w-0">
-			<div class="grid grid-cols-[repeat(auto-fill,8px)] gap-[3px]" aria-hidden="true">
-				{#each dots as tone}
-					<span class="size-2 rounded-full" style:background-color={color(tone)} data-action-dot={tone ?? 'skip'}></span>
-				{/each}
-			</div>
+	<div class="min-w-0">
+		<div bind:clientWidth={width} class="grid h-[30px] grid-cols-[repeat(auto-fill,8px)] auto-rows-[8px] content-start place-items-center gap-[3px] sm:h-[52px]"
+			data-testid="deploy-action-grid" aria-hidden="true">
+			{#each Array.from({ length: capacity }) as _, index}
+				{#if index < dots.length}
+					<span class="size-2 rounded-full" style:background-color={color(dots[index])} data-action-dot={dots[index] ?? 'skip'}></span>
+				{:else}
+					<span class="bg-screen-dot size-1.5 rounded-full"></span>
+				{/if}
+			{/each}
+		</div>
+		{#if slots.length}
 			<ul class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs" aria-label={t('deploy.variant.action')}>
 				{#each entries as entry (entry.kind)}
 					<li class="inline-flex items-baseline gap-1">
@@ -69,8 +74,8 @@
 					</li>
 				{/each}
 			</ul>
-		</div>
-	{:else}
-		<p class="text-screen-ink-2 text-xs">{t('deploy.variant.none')}</p>
-	{/if}
+		{:else}
+			<p class="text-screen-ink-2 mt-1 text-xs">{t('deploy.variant.none')}</p>
+		{/if}
+	</div>
 </figure>

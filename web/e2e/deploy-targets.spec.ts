@@ -922,8 +922,8 @@ test('real SFTP server: a person with the role Bearbeiten (like Vaty) approves, 
 		await expect(tab.getByTestId('deploy-transfer')).toBeVisible({ timeout: 60_000 });
 		await expect(tab.getByText('Mit deinen Projekt-Rechten kannst du den Stand ansehen')).toHaveCount(0);
 		await expect(tab.getByTestId('deploy-tab-manage')).toHaveCount(0);
-		// Abnahme f-6b118920: „Synchronisieren“ and „Prüfen“ are theirs, in the comparison and on the phone.
-		await expect(tab.getByTestId('deploy-transfer')).toContainText('synchronisieren');
+		// Abnahme f-6b118920: The transfer and check are theirs, in the comparison and on the phone.
+		await expect(tab.getByTestId('deploy-transfer')).toHaveText(/hochladen|synchronisieren/);
 		if (SHOTS) await shotPage(vaty, 'deploy-recht-abgleich', tab.getByTestId('deploy-transfer'));
 	} finally {
 		await vaty.context().close();
