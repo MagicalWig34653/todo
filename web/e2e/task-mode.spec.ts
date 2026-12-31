@@ -4,7 +4,7 @@ import { signedInPage } from './support/session';
 // Card modes (card E0F78191): the holder of the quota starts Zerg on a card and sees it on the board; a second person
 // sees it but cannot end it. Needs a fresh backend database: scripts/web-check.sh task-mode
 // Optional: TASK_MODE_SHOTS=<dir> writes the pictures.
-const SHOTS = process.env.TASK_MODE_SHOTS;
+const SHOTS = process.env.TASK_MODE_SHOTS ?? process.env.E2E_PICTURES;
 const SIZES = { desktop: { width: 1280, height: 860 }, tablet: { width: 820, height: 1180 }, phone: { width: 390, height: 844 } };
 const LIVE = { timeout: 20_000 };
 
