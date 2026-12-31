@@ -79,6 +79,12 @@ test('sign-in, setup, confirm e-mail and the way back from GitHub stand in the d
 	await framed();
 	for (const name of ['Mit Wiederherstellungscode anmelden', 'Ersteinrichtung starten'])
 		await expect(page.getByRole('link', { name })).toHaveAttribute('data-slot', 'button');
+	// No account yet: the first setup is the one main key and stands above the sign-in that cannot work yet.
+	const setup = page.getByRole('link', { name: 'Ersteinrichtung starten' });
+	const passkey = page.getByRole('button', { name: 'Mit Passkey anmelden' });
+	await expect(setup).toHaveClass(/--primary-bottom/);
+	await expect(passkey).not.toHaveClass(/--primary-bottom/);
+	expect((await setup.boundingBox())!.y).toBeLessThan((await passkey.boundingBox())!.y);
 	await check('login');
 
 	await page.goto('/setup');
@@ -105,6 +111,11 @@ test('recovery shows its two steps and a readable error', async () => {
 	await page.getByRole('button', { name: 'Code einlösen' }).click();
 	await expect(page.getByRole('alert')).toBeVisible();
 	await expect(page.getByRole('alert').getByTestId('note-lamp')).toBeVisible();
+	// The message stands at the field, above the key, and the field names it.
+	const field = page.getByLabel('Wiederherstellungscode');
+	await expect(field).toHaveAttribute('aria-invalid', 'true');
+	await expect(field).toHaveAccessibleDescription(/ungültig/);
+	expect((await page.getByRole('alert').boundingBox())!.y).toBeLessThan((await page.getByRole('button', { name: 'Code einlösen' }).boundingBox())!.y);
 	await check('recover-error');
 });
 
@@ -112,6 +123,7 @@ test('setup with a passkey, then the help pages', async () => {
 	removeAuthenticator = await authenticator();
 	await page.goto('/setup#code=' + encodeURIComponent(BOOTSTRAP_TOKEN));
 	await expect(page.getByTestId('setup-code-prefilled').getByTestId('note-lamp')).toHaveAttribute('data-tone', 'ok');
+	await expect(page.getByTestId('setup-code-prefilled')).toHaveText('Der Code aus dem Link ist eingetragen.');
 	await page.getByLabel('Anzeigename').fill('Jonas Berger');
 	await page.getByRole('button', { name: 'Passkey erstellen' }).click();
 	await expect(page.getByTestId('account-menu')).toBeVisible();
@@ -128,6 +140,7 @@ test('setup with a passkey, then the help pages', async () => {
 	await check('help-manual', 'manual-content');
 	await page.goto('/settings/help#about');
 	await expect(page.getByTestId('about-status')).toHaveText('bereit');
+	await expect(page.getByTestId('about')).not.toContainText(/PWA|Commit|Repository/);
 	await check('help-about', 'about');
 	await page.goto('/settings/agent-access#mcp');
 	await page.getByTestId('claude-check').click();

@@ -122,8 +122,11 @@ final class TaskModeTests: XCTestCase {
 
     func testStartingASecondZergMovesTheFirstToFast() async throws {
         try await run { e in
-            _ = try await put(e, e.first, "zerg")
-            _ = try await put(e, e.second, "zerg")
+            let started = try await put(e, e.first, "zerg")
+            XCTAssertNil(started.body["movedToFast"])
+            // The person learns which card lost its place (acceptance finding 6).
+            let moved = try await put(e, e.second, "zerg")
+            XCTAssertEqual((moved.body["movedToFast"] as? [String: Any])?["title"] as? String, "First card")
             let first = try await read(e, e.first)
             let second = try await read(e, e.second)
             XCTAssertEqual(first["mode"] as? String, "fast")

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino API
-  version: 0.3.0
+  version: 0.3.1
   description: 'Implemented health, AuthController and PlanningController API. Other areas are maintained
     in separate contracts/<area>.yaml files.
 
@@ -297,6 +297,8 @@ paths:
       tags:
         - Auth
       description: Requires password login enabled; otherwise 403 password_login_disabled before authentication.
+        Success ends every other session of the account; the presented one stays. OAuth connections and runner devices
+        stay.
       requestBody:
         required: true
         content:

@@ -62,6 +62,8 @@
 	--key-bottom: #eff0f2;
 	--key-rim: #b4b7bd;
 	--key-highlight: #ffffff;
+	/* Red writing on a key: 4.5:1 over the whole key face (the dark key is lighter than the module). */
+	--bad-key: #8c0f20;
 	--primary-top: #38393c;
 	--primary-bottom: #1d1e20;
 	--primary-text: #ffffff;
@@ -152,6 +154,8 @@
 	--key-bottom: #2d2e31;
 	--key-rim: #0a0a0b;
 	--key-highlight: rgb(255 255 255 / 22%);
+	/* Red writing on a key: 4.5:1 over the whole key face (the dark key is lighter than the module). */
+	--bad-key: #ff959a;
 	--primary-top: #ffffff;
 	--primary-bottom: #dcdcd9;
 	--primary-text: #111111;

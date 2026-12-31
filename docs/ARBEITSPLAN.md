@@ -2,7 +2,7 @@
 
 ## Checkpoint 31.12.2026 – Zielwahl und Aktionspunkte im Deploy-Reiter (`5AE9131E`, f-82d7027d)
 
-Nur PWA, Teile 1 bis 3. Umsetzung, lokale Tests und Bilder in Hell und Dunkel geprüft, Bildbefunde zur leeren Aktionsleiste und zum doppelten Hinweis in der Prod-Freigabe behoben. „Neu vorschlagen“ öffnet Prod vorläufig ohne Zielauswahl. Nächster Schritt: Linos Antwort auf 2ABA0BC6 einarbeiten, CI der Stufe `full` auswerten, PR #472 mergen und CI-Bilder an die Karte hängen. Prüfgrenzen in [STATUS](STATUS.md).
+Nur PWA, Teile 1 bis 3. Umsetzung, lokale Tests und Bilder in Hell und Dunkel geprüft, Bildbefunde zur leeren Aktionsleiste und zum doppelten Hinweis in der Prod-Freigabe behoben. Lino hat bestätigt, dass „Neu vorschlagen“ bei Prod ohne Zielauswahl öffnet. CI-Bilder hängen an 5AE9131E. Nächster Schritt: zusammengeführten Stand prüfen, PR #472 mergen und die ungruppierten Aktionspunkte auf 1115D023 zur erneuten Sichtung vorlegen. Prüfgrenzen in [STATUS](STATUS.md).
 
 ## Checkpoint 26.12.2026 – Entscheidungsstapel (`8D7100AF`, f-58d62e49)
 

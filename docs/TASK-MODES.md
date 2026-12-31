@@ -28,5 +28,5 @@ Regeln des Orchestrators bei `zerg`: bis zu 10 Agents, nur für wirklich unabhä
 - `fast`/`normal`: wer die Karte bearbeiten darf (MCP `set_task_mode`, REST `PUT /v1/tasks/{id}/mode`, PWA).
 - `zerg` starten: nur der **Kontingent-Besitzer**, das ist derzeit das älteste Administratorkonto, und nur als angemeldete Person (PWA/App). MCP lehnt ab (`zerg_needs_person`), damit kein Agent Zerg von sich aus setzt.
 - Eine laufende Zerg-Karte ändern oder beenden: nur der Kontingent-Besitzer (auch über dessen MCP-Verbindung).
-- Höchstens eine Zerg-Karte: ein zweiter Start schiebt die erste auf `fast`.
+- Höchstens eine Zerg-Karte: ein zweiter Start schiebt die erste auf `fast`; die Antwort auf diesen Start nennt sie in `movedToFast` (Titel nur, wenn die Person die Karte lesen darf).
 - Erledigte Karten verlieren ihren Modus.

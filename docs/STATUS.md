@@ -6,10 +6,10 @@
 - Zielwahl, Prod-Kennzeichnung und Aktionspunkte umgesetzt. PWA und Browserprüfung, keine API- oder Migrationsänderung.
 - Lokal mit SQLite und Testantworten für GitHub und Dateiserver: `deploy-tab.spec.ts` rot gegen den alten Stand für Aktionslegende und Einstieg mit nur Prod, dann 38/38 Chromium-Fälle grün. Enthält den verlinkten Prod-Vorschlag, Tastaturfokus, Freigabe mit `confirmProd` sowie Bilder bei 390, 820 und 1280 px in Hell und Dunkel.
 - Acht betroffene Vitest-Dateien mit 978 Tests grün. `svelte-check` 0 Fehler und eine bestehende Warnung in `TaskMilestone.svelte`. `deploy-targets` lokal 3 grün; die 12 Fälle mit Testserver und alle 7 Fälle in `waiting-deploys` übersprangen sich ohne SFTP-/FTPS-Testdienst.
-- Vorläufige Regel für „Neu vorschlagen“ nach einem gescheiterten Prod-Lauf (Frage 2ABA0BC6 offen): Der Reiter beginnt ohne Zielauswahl. Der Prod-Vorschlagslink öffnet weiterhin den Verlauf. Browsertest gegen den vorigen Stand rot, danach `scripts/web-check.sh deploy-tab` mit 36/36 Chromium-Fällen grün, zwei optionale Bildläufe ausgelassen. `svelte-check` erneut ohne Fehler.
+- Lino bestätigt die Regel für „Neu vorschlagen“ nach einem gescheiterten Prod-Lauf (Frage 2ABA0BC6 beantwortet): Der Reiter beginnt ohne Zielauswahl. Der Prod-Vorschlagslink öffnet weiterhin den Verlauf. Browsertest gegen den vorigen Stand rot, danach `scripts/web-check.sh deploy-tab` mit 36/36 Chromium-Fällen grün, zwei optionale Bildläufe ausgelassen. `svelte-check` erneut ohne Fehler.
 - Nach Bildsichtung steht der Übertragen-Knopf ohne eigene Karte, solange keine Auswahlmeldung daneben steht. Prüfung bei Rechnerbreite und 390 px. Der Bildlauf erfasst zusätzlich nur Prod ohne Auswahl, Prod-Verlauf und Freigabe und 423 Dateien mit anteiligen Punkten.
 - Zweite Bildsichtung: Der Hinweis zur sofortigen Sichtbarkeit steht in der Prod-Freigabe einmal im roten Band. Darunter bleibt die Zielzeile mit Adresse. Der geänderte Browsertest war mit dem doppelten Satz rot. Das neue Freigabebild bei 390 px geprüft. Danach 38/38 Chromium-Fälle im Deploy-Reiter, 3/3 ohne FTP-Testdienst verfügbare Fälle in `deploy-targets` und 40/40 betroffene Vitest-Fälle grün.
-- [PR #472](https://github.com/MagicalWig34653/todo/pull/472) offen. Nächster Schritt: Linos Entscheidung und PR-CI der Stufe `full`, danach Merge und CI-Bilder für die Karte. Kein Server-Deploy.
+- [PR #472](https://github.com/MagicalWig34653/todo/pull/472) offen. Die 19 Checks für `1bd58398e` waren grün und acht CI-Bilder hängen an 5AE9131E. Nächster Schritt: aktualisierten Stand mit `main` und dem Entscheidungsvermerk durch CI prüfen, mergen und das Punktefeld auf 1115D023 erneut vorlegen. Kein Server-Deploy.
 
 ## 28.12.2026: Entscheidungsstapel auf dem Baustein „sofortige Wirkung“ (`8D7100AF`, f-5b3e9306; PR #424, kein Merge, kein Deploy)
 
@@ -23,6 +23,13 @@
 - Schnittstelle für den Orchestrator (Teil 2, eigener Auftrag, card E0F78191): `docs/TASK-MODES.md`.
 - Geprüft: `TaskModeTests` (erst rot), Nachbartests Swift, `web/e2e/task-mode.spec.ts`, vitest.
 - Offen: Apple-App zeigt und setzt den Modus noch nicht; Orchestrator hält Reihenfolge, Agentenzahl und 50 % noch nicht ein.
+- 31.12. (f-02e63fce, PR #467, gemergt als `61c8ece4`): Befunde der Abnahme behoben: Erklärsatz auch am Handy, kein Sprung beim Laden, verdrängte Zerg-Karte wird genannt (`movedToFast`), Laufstreifen nach Größenwechsel nicht mehr leer, Browser-Nachweis erweitert. Offen: Sortiert das Brett wie im Entwurf? (Rückfrage an Lino). Beobachtet: Der Debug-Server mit SQLite lief im CI-Browserlauf beim häufigen Neuladen einmal in `ConnectionPoolTimeoutError` (Lauf 52882034022, erster Versuch).
+
+## 31.12.2026: Passwortwechsel und Passkey-Widerruf beenden die anderen Sitzungen (Karte `43C53D00`, f-8d4fef5e; Branch `brain/sessions-end-43c53d00`; Server und PWA; kein Deploy)
+
+- `POST /v1/me/password` und `DELETE /v1/me/passkeys/{id}` beenden alle anderen Sitzungen; OAuth-Verbindungen und Rechner bleiben (ADR 0010, Nachtrag). Anmeldungen prüfen den Stand unter der Kontosperre erneut.
+- Tests: `SessionRevocationTests`, `web/e2e/session-revocation.spec.ts`. Keine Migration. Offen: Push-Geräte beendeter App-Sitzungen (siehe ENTSCHEIDUNGEN).
+- 31.12., Befunde der Abnahme (Branch `brain/sessions-end-43c53d00-2`, nur PWA): Zahl der aktiven Passkeys stimmt nach Hinzufügen und Widerrufen, Tasten je Passkey 32 px (Touch 44 px), rote Tastenschrift im Dunkeln ab 4,5:1 (`--bad-key`), Ladeanzeige.
 
 ## 29.12.2026: Breite der Seitenleiste veränderbar (Karte `857461E8`, f-99202a2c; Branch `brain/pwa-sidebar-width`; nur PWA, kein Deploy)
 
@@ -30,6 +37,13 @@
 - Geprüft (lokal): vitest 2853, `svelte-check` ohne Fehler, `sidebar-width` (8 Fälle, auch schmaler ziehen und neu laden) in Chromium, WebKit, Firefox, `sidebar-search`, `component-catalog` ohne die Bildvergleiche. Der neue Katalogblock ist aus den freigegebenen Katalogbildern ausgeblendet (wie der Kartenstapel).
 - Nach der Abnahme (Branch wie oben, neuer PR): `sidebar-rename` war auf `main` rot, weil der Griff im `<nav>` lag und 16 px darüber hinausragte. Er liegt jetzt neben dem `<nav>`; `sidebar-width` prüft Lage und Überlauf. `sidebar-rename` 3/3, `sidebar-width` 8/8 in allen drei Browsern.
 - Offen: an echtem iPad nicht ausprobiert. Nebenbefunde (beide schon vorher): am Handy bricht ein sehr langer Projektname in der Überschrift mitten im Wort um; unter 1280 px ragt die Projektliste 6 px seitlich über die Seitenleiste.
+
+## 31.12.2026: Rechner-Ansicht ohne inaktive Projekte (Karte `E75AC633`, f-50fa3daf; PR #461, gemergt als `0c6a4503`; nur PWA, kein Deploy)
+
+- Stand: Im Flussbild stehen nur Projekte mit laufender oder wartender Arbeit; „Alle Projekte zeigen (n)“ blendet die übrigen ein. Regeln: `docs/MACHINES.md`, Gründe: `docs/ENTSCHEIDUNGEN.md`.
+- Geprüft: `web/e2e/machines.spec.ts` vorher rot (5 statt 4 Projekte), danach grün (11/11); PR-CI `test-scope (full)` grün. Kein TestFlight: die Apple-App hat keine Rechner-Ansicht.
+- Nach der Abnahme (PR #468, gemergt als `475f0892`): Unter „Wartet auf mich“ stehen alle wartenden Projekte im Bild, auch ohne laufende Arbeit; kein Knopf „Alle Projekte zeigen“, wenn er nichts einblenden würde. `machines.spec.ts` vorher rot (wartendes Projekt fehlte), danach 11/11.
+- Offen: Server-Update (Lino). Der Lauf „E2E“ auf `main` war schon vor dieser Änderung rot (`mobile-wide-card`, Deploy-Ansicht).
 
 ## 29.12.2026: Stapel nur noch auf „Für dich“, abschaltbar (Karte `2D66CC0A`, f-1eb28321; Branch `brain/decision-stack-2d66cc0a`, kein Deploy)
 
@@ -85,6 +99,11 @@
 
 
 ## 26.12.2026: Knöpfe wirken sofort, Teil A Web-App (Karte `AC2D6402`, f-a1c8ed67 und f-c7c88788; Branch `brain/resume-f-a1c8ed67`, kein Deploy)
+
+## 31.12.2026: Schnellzeile legt nichts doppelt an (Karte `A6F71955`, f-61692804; Branch `brain/quick-add-once-a6f71955`; nur Test, kein Deploy, kein TestFlight)
+
+- Befund der Karte ist seit AC2D6402 behoben; Beleg `web/e2e/quick-add-once.spec.ts` (Liste und Board am Rechner, Liste bei 390 px; verzögertes und abgelehntes `POST /v1/tasks`).
+- Lokal 6/6 grün gegen `todo-backend:edge`; Gegenprobe mit dem alten Verhalten in Liste und Board rot (zweite Karte).
 
 ## 26.12.2026: Projekt mit Rechner-Vorgeschichte löschen (Karte `E4213909`, f-4de87dd3; Branch `brain/project-delete-e4213909-1226`; kein Deploy, kein Release)
 
@@ -333,6 +352,8 @@
 - Deploy-Seite nutzt nur Katalog-Bausteine mit Punkte-Display; nach dem Maßstab der Board-Politur ohne Orange (nur die Sprechtaste bleibt orange).
 - Prüfungen: `web/e2e/sign-in-help-design.spec.ts`, `web/e2e/deploy-tab.spec.ts`, `web/tests/catalog-rules.test.ts`. CI-Jobs „Sign-in and help pages“ und „Deploy page“ legen die Bilder nur bei rotem Lauf als Artefakte ab (3 Tage).
 - Offen: Linos Blick auf die Bilder. Die Zustimmung beim Verbinden von Claude Code ist weiter die Server-Seite `Sources/TodoKit/OAuth/ConsentPage.swift` (altes Design). `RecoveryIssue.svelte` und `WaitingDeploys.svelte` folgen mit Einstellungen bzw. „Für dich“.
+- Nachgeprüft am 31.12.2026 (f-fda215bc) gegen `main` 458702228: Alle Befunde der Abnahme f-797c2596 sind behoben oder überholt, kein Code geändert. `sign-in-help-design.spec.ts` gegen `todo-backend:sha-4587022` 5/5 grün, gegen die Oberfläche vor PR #286 rot an `auth-casing`. Die neu gestaltete PWA-Route `/consent` steuert der Server nicht an; beim Verbinden erscheint weiter `ConsentPage.swift`.
+- Nach der Abnahme f-fda215bc (31.12.2026) behoben: Haupttaste auf nicht eingerichtetem System, Fehlermeldung am Feld beim Wiederherstellen, Wortlaut zum Code aus dem Link und auf „Über Todolino“. Offen: die alte Zustimmungsseite (Frage ans Brain).
 
 ## 23.12.2026: Ohne Ladezeiten und ohne Springen (Karte `2ECC9F8C`, f-f07ce472, Branch `brain/pwa-instant-2ecc9f8c`; kein Deploy)
 

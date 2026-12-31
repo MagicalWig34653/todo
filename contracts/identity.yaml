@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino Identität
-  version: 1.0.0
+  version: 1.1.0
   description: 'Ergänzung zum bestehenden Auth-Vertrag. Normale Session: Bearer oder
     todo_session-Cookie; Cookie-Schreibzugriffe benötigen application/json und passenden
     Origin. Recovery akzeptiert ausschließlich den getrennten Bearer und erlaubt nur
@@ -139,6 +139,8 @@ paths:
         '429':
           description: Zeitfenster-Budget erschöpft; Retry-After in Sekunden
   /v1/me/passkeys/{id}:
+    description: A revocation (DELETE) also ends every other session of the account; the presented one stays. OAuth
+      connections and runner devices stay. Repeating it on an already revoked passkey ends nothing.
     patch:
       summary: Eigenen Passkey umbenennen
       security:

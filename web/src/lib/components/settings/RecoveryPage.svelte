@@ -3,9 +3,12 @@
 	import { t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import Panel from '../app/Panel.svelte';
+	import { passkeyChanges } from './PasskeysPage.svelte';
 
 	let active = $state<number | null>(null);
 	$effect(() => {
+		// Read again after a passkey was added or revoked on this page.
+		void passkeyChanges.count;
 		attempt(async () => {
 			active = (await api.listPasskeys()).filter((p) => !p.revokedAt).length;
 		});

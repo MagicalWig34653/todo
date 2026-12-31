@@ -15,7 +15,7 @@
 	 * A node is a key: choosing it dims the lines and nodes that have nothing to do with it. Text in every node says what the
 	 * lines say, so the picture is never the only carrier.
 	 */
-	let { figures, sources, targets, links, selected = null, onselect, legend, sourceLabel, targetLabel }: {
+	let { figures, sources, targets, links, selected = null, onselect, legend, sourceLabel, targetLabel, sourceEmpty }: {
 		figures: FlowFigure[];
 		sources: FlowNode[];
 		targets: FlowNode[];
@@ -25,6 +25,8 @@
 		legend: { running: string; waiting: string };
 		sourceLabel: string;
 		targetLabel: string;
+		/** Said in the left column when it has no node, so the dark half does not look broken. */
+		sourceEmpty?: string;
 	} = $props();
 
 	const ICONS = { laptop: Laptop, server: Server, cloud: CloudIcon, unknown: CircleHelp, building: Pencil, checking: CircleCheck, needs_you: UserRound };
@@ -121,6 +123,7 @@
 			<ul class="column" aria-label={sourceLabel}>
 				<li class="column-title text-screen-ink-2 font-mono text-xs" aria-hidden="true">{sourceLabel}</li>
 				{#each sources as item (item.key)}<li>{@render node('left', item)}</li>{/each}
+				{#if !sources.length && sourceEmpty}<li class="text-screen-ink-2 px-1 text-xs">{sourceEmpty}</li>{/if}
 			</ul>
 			<ul class="column column-right" aria-label={targetLabel}>
 				<li class="column-title text-screen-ink-2 font-mono text-xs" aria-hidden="true">{targetLabel}</li>

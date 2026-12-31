@@ -3,6 +3,7 @@
 ## Inhalt
 
 - [Bestätigte Nutzervorgaben](#bestätigte-nutzervorgaben)
+- [Passwortwechsel und Passkey-Widerruf beenden die anderen Sitzungen (31.12.2026, Karte 43C53D00)](#31122026-passwortwechsel-und-passkey-widerruf-beenden-die-anderen-sitzungen-karte-43c53d00)
 - [Fragen und Reviews zum Vorladen ankündigen (27.12.2026, Karte 48E56CE8)](#27122026-fragen-und-reviews-zum-vorladen-ankündigen-karte-48e56ce8)
 - [Arbeitsannahmen, noch keine endgültigen Nutzerentscheidungen](#arbeitsannahmen-noch-keine-endgültigen-nutzerentscheidungen)
 - [Früh zu klären oder technisch zu entscheiden](#früh-zu-klären-oder-technisch-zu-entscheiden)
@@ -1251,7 +1252,7 @@ Ausführlich in [ADR 0056](adr/0056-verbindungen-mit-unterprojekten.md). Selbst 
 - Grund: Ein wartender Deploy wurde übersehen, weil er nur im Projekt stand (Lino 5.12.). Ein zweiter Freigabeweg hätte eigene Rechteprüfungen gebraucht.
 - Nachtrag nach der Abnahme (f-e2a81ec2):
   - Der Eintrag nennt seine Karte(n), sonst die Plan-Notiz. Er ist kurz: Antragsteller steht in der Zusammenfassung vor dem Bestätigen, der ungeprüfte Stand heißt „(ungeprüft)“, gelb und rot bleiben Warnungen (gesperrt, Prod).
-  - Ein gescheiterter Plan sagt, wie ein neuer entsteht: Kommt er aus GitHub oder ist er ein Rückweg, führt ein Knopf in den Deploy-Reiter des Ziels (`?target=<id>` ohne `plan`); hochgeladene Dateien kann nur der Antragsteller neu schicken, dann führt der Knopf zur Karte.
+  - Ein gescheiterter Plan sagt, wie ein neuer entsteht: Kommt er aus GitHub oder ist er ein Rückweg, führt ein Knopf in den Deploy-Reiter des Ziels (`?target=<id>` ohne `plan`). Test öffnet direkt den Abgleich. Bei Prod muss die Person das Ziel selbst auswählen (Linos Entscheidung vom 31.12.2026, Karte 5AE9131E); hochgeladene Dateien kann nur der Antragsteller neu schicken, dann führt der Knopf zur Karte.
   - Der interne Schrittname („Beim Lesen: …“) steht hier nicht; der volle Plan zeigt ihn weiter.
 
 ## Runner-Geräteprüfung an einer Stelle (17.12.2026, Karte 0549D080)
@@ -1585,6 +1586,7 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
   - Nachtrag 30.12. (f-06b4bd04): Die Verbindungszeilen im Kopf haben mindestens 14rem und rutschen sonst in eine eigene Zeile. Grund: Am Tablet neben der Seitenleiste blieben 12 px, der Text brach Buchstabe für Buchstabe um; der Browsertest misst die Breite jetzt auch bei 820 und 1024 px.
   - Nachtrag 30.12. (f-06b4bd04): Am Handy stehen Zahl und Beschriftung des Punkte-Displays in einer Zeile, und der Hinweis zum Holen steht unter der Dateiliste. Die Filter sind dort eine Zeile zum Wischen, Abstände und Punkte-Display flacher. Grund: Die erste Datei lag bei 390 × 844 hinter der unteren Leiste (Abnahme f-3520eeff, B6).
   - Nachtrag 31.12. (Abnahme f-06b4bd04): Ein offener Konflikt zählt in der Aktionsleiste nicht zusätzlich als „übersprungen“, und die Filter zählen wie das Punkte-Display und die Zeilen („Geändert“ ohne Konflikte und gesperrte Dateien; diese stehen unter „Unterschiede“). Der Platzhalter im Zielformular nennt keinen Kunden.
+  - Nachtrag 31.12. (f-fda215bc): Die Filterzeile zum Wischen ist im 375-px-Test (`mobile-wide-card`) als gewollter Streifen geführt (`deploy-filters`); der Test prüft, dass der Streifen im Bild bleibt und „Gleich“ erreichbar ist. Grund: E2E auf `main` war seit dem Umbau rot.
 - Grund: Vorlage v2 (Punkte und Gerät) bei unveränderten Funktionen.
 
 ## 31.12.2026: Prod bewusst wählen und Aktionsfarben im Deploy-Reiter (Karte 5AE9131E, Teile 1–3)
@@ -1592,7 +1594,7 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 - Linos Freigabe vom 30.12.: Test-Ziele stehen vor Prod. Der Reiter beginnt mit einem Test-Ziel oder ohne Auswahl. Ein ausdrücklich verlinkter Prod-Vorschlag öffnet sein Ziel.
 - Prod ist durch Rot, Warndreieck und „Prod“ beziehungsweise „Produktion“ erkennbar. Grund: Das Schreiben wirkt auf das Live-System.
 - Das Punktefeld zeigt gewählte Aktionen in den Farben der Dateischalter und zählt jede abweichende Datei genau einmal. Die beschrifteten Zahlen stehen direkt unter den Punkten. Dies ersetzt die getrennten Balken und doppelten Zahlen aus Karte 1115D023. Auf dem Handy hält eine Punktzeile die Ansicht flach. Verkleinert sich das Feld, steht für jede vorkommende Aktion mindestens ein Punkt.
-- Vorläufig (31.12.2026, Rückmeldung des Brains bis zu Linos Antwort auf Frage 2ABA0BC6): „Neu vorschlagen“ nach einem fehlgeschlagenen Prod-Lauf öffnet den Reiter ohne Zielauswahl. Die Person wählt Prod selbst. Grund: Ein Link auf den Abgleich soll weder Prod vorauswählen noch versehentlich einen Abgleich mit Test starten. Die Entscheidung 6F74579B bleibt bis zur Antwort dokumentiert.
+- Bestätigt von Lino am 31.12.2026 (Frage 2ABA0BC6): „Prod danach selbst auswählen“. Nach einem fehlgeschlagenen Lauf öffnet „Neu vorschlagen“ bei Prod den Reiter ohne Zielauswahl. So startet weder Prod noch Test versehentlich einen Abgleich. Damit gilt der direkte Zielabgleich aus 6F74579B weiterhin für Test-Ziele.
 
 ## 29.12.2026: Zurückgehaltene Dateien stehen schon im Vergleich (Karte FCA347CA)
 
@@ -1636,6 +1638,7 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 ## 22.12.2026: Seiten außerhalb des Arbeitsbereichs im neuen Design (`C6A0549B`)
 
 - Technisch entschieden: Für Anmeldung, Einrichtung, Wiederherstellung und Zustimmung gibt es keine Vorlage v2. Sie nutzen denselben Aufbau wie das Gerät: Gehäuse (`.device`), Punkte-Bildschirm (`surface-screen`) mit dem Logo, darunter ein Modul (`Card`). Kein neuer Schmuck außerhalb des Katalogs.
+- Nachtrag 31.12.2026 (Abnahme f-fda215bc): Solange es noch kein Konto gibt (`bootstrapOpen`), ist „Ersteinrichtung starten“ die Haupttaste und steht über der Passkey-Anmeldung. Grund: Die Anmeldung kann dort noch nicht gelingen. Wiederherstellen zeigt die Meldung in Schritt 1 am Feld.
 
 ## 22.12.2026: Neue Katalogbausteine (Karte 92A55DE9, f-04a811c8)
 
@@ -1958,6 +1961,14 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Der Weg „Claude Code verbinden“ steht nur im leeren Zustand (im Entwurf nicht vorgesehen; ohne ihn gäbe es für neue Konten keinen Hinweis mehr).
 - Nach der Abnahme: „Rechner“ erscheint erst, wenn der Server einen Rechner gemeldet hat; die letzte Antwort wird je Konto im Browser gemerkt. Grund: Wer keinen hat, soll den Namen auch beim Laden und bei einem Fehler nie sehen. Preis: Beim ersten Besuch auf einem Gerät heißt die Seite eines Rechner-Besitzers kurz „Läuft gerade“.
 
+## Rechner-Ansicht ohne inaktive Projekte (31.12.2026, Karte E75AC633, f-50fa3daf)
+
+- **Entscheidung (Lino 30.12.):** Links im Flussbild stehen nur Projekte mit laufender oder wartender Arbeit; ein Knopf blendet die übrigen ein. Ersetzt im Eintrag „Rechner-Ansicht“ und im Inventar, dass auch Projekte ohne Arbeit auf einem Rechner immer im Bild stehen.
+- „(n)“ nennt alle Projekte, die der Knopf danach zeigt, nicht nur die verborgenen. Grund: passt zu „Alle Projekte zeigen“.
+- Der Knopf steht unter dem Flussbild, als stille Taste aus dem Katalog; die Wahl gilt nur, solange die Seite offen ist. Grund: Ausgangslage ist immer die ruhige Ansicht.
+- Ohne laufende Arbeit sagt die linke Spalte „Gerade ist kein Projekt aktiv.“. Grund: eine schwarze Hälfte sieht kaputt aus.
+- Nach der Abnahme: Mit „Wartet auf mich“ blendet das Bild nichts aus; ohne wartendes Projekt steht dort „Gerade wartet kein Projekt auf dich.“. Grund: Lino 30.12. „nichts versteckt, was auf Lino wartet“. Der Knopf fehlt, wenn er am Bild nichts ändern würde.
+
 ## Projekt löschen räumt die Rechner-Vorgeschichte mit ab (26.12.2026, Karte E4213909, f-4de87dd3)
 
 - Entscheidung: Projektlöschen entfernt Aufträge samt Läufen und die Runner-Bindungen des ganzen Teilbaums. Ist ein Auftrag offen (wartet, übernommen, läuft, wartet auf Antwort), wird nichts gelöscht und die Oberfläche nennt den Weg zum Abbrechen (409 `project_has_open_agent_job`). Dieselbe Regel für „offen“ wie beim Papierkorb ([ADR 0054](adr/0054-papierkorb-fuer-karten.md)); ein abgebrochener, vom Rechner noch nicht bestätigter Lauf sperrt nicht, sonst bliebe ein Projekt an einem ausgeschalteten Rechner für immer hängen.
@@ -2093,6 +2104,17 @@ Entscheidungen bei der Umsetzung (Begründung):
 - **Entscheidungen in „Für dich“** bleiben bei `settle.svelte.ts` (Karte 8D7100AF). Der Stapel kann `instant.run` für das Zurücknehmen übernehmen.
 - **Seite neu laden oder schließen:** Eine abgeschickte Änderung kommt trotzdem an (`keepalive`, bis 60 KB gleichzeitig). Solange etwas unterwegs ist oder abgelehnter Text wartet, fragt der Browser vor dem Verlassen nach. Grund: Früher hielt die gesperrte Taste so lange auf; ohne sie brach ein schnelles Neuladen die Speicherung ab (gefunden von `project-head.spec.ts`).
 - **Abgelehnter Text übersteht Neuladen** (27.12., Grund: „Text geht nie verloren“, Safari fragt am iPhone nicht nach): Er liegt je Konto im Speicher des Geräts, bis er gesendet oder verworfen wird; „Abmelden“ löscht ihn.
+
+## 31.12.2026: Passwortwechsel und Passkey-Widerruf beenden die anderen Sitzungen (Karte 43C53D00)
+
+- Entscheidung: Beides löscht alle anderen Sitzungen des Kontos, die eigene bleibt. OAuth-/MCP-Verbindungen und gekoppelte Rechner bleiben und werden in der PWA genannt. Einzelheiten und Gründe: [ADR 0010, Nachtrag](adr/0010-recovery.md).
+- Offen: Registrierte Push-Geräte einer beendeten App-Sitzung bekommen weiter Mitteilungen (wie bisher bei „Alle anderen abmelden“); Geräte sind keiner Sitzung zugeordnet.
+- Offen: `POST /v1/me/password` fragt nicht nach dem alten Passwort, und ein bereits erzeugter Kopplungscode für einen Rechner bleibt bis zum Ablauf (10 Minuten) gültig. Ein Formular zum Passwortändern gibt es in der PWA nicht (Entscheidung beim Brain).
+
+## 31.12.2026: Schnellzeile legt nichts doppelt an (Karte A6F71955, f-61692804)
+
+- **Schon durch AC2D6402 behoben, kein Produktcode:** Die Zeile wird beim Absenden geleert, das zweite Enter trifft ein leeres Feld; bei Ablehnung kommt der Text zurück. Grund gegen eine zusätzliche Sperre: Sie hielte das Tippen des nächsten Titels auf.
+- Kein TestFlight-Build: nur Web und ein Test, die Apple-App ist unverändert.
 
 ## 27.12.2026: Fragen und Reviews zum Vorladen ankündigen (Karte 48E56CE8)
 

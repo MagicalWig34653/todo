@@ -585,7 +585,7 @@ async function deleteTask() {
 						</div>
 					{/if}
 					{#if task && isTask && ctx}
-						{#key task.id}<CardMode {task} onchanged={changed} />{/key}
+						{#key task.id}<CardMode {task} {canEdit} onchanged={changed} />{/key}
 					{/if}
 				{/if}
 
