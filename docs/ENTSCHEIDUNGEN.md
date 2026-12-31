@@ -2102,6 +2102,7 @@ Entscheidungen bei der Umsetzung (Begründung):
 
 - Entscheidung: Beides löscht alle anderen Sitzungen des Kontos, die eigene bleibt. OAuth-/MCP-Verbindungen und gekoppelte Rechner bleiben und werden in der PWA genannt. Einzelheiten und Gründe: [ADR 0010, Nachtrag](adr/0010-recovery.md).
 - Offen: Registrierte Push-Geräte einer beendeten App-Sitzung bekommen weiter Mitteilungen (wie bisher bei „Alle anderen abmelden“); Geräte sind keiner Sitzung zugeordnet.
+- Offen: `POST /v1/me/password` fragt nicht nach dem alten Passwort, und ein bereits erzeugter Kopplungscode für einen Rechner bleibt bis zum Ablauf (10 Minuten) gültig. Ein Formular zum Passwortändern gibt es in der PWA nicht (Entscheidung beim Brain).
 
 ## 31.12.2026: Schnellzeile legt nichts doppelt an (Karte A6F71955, f-61692804)
 
