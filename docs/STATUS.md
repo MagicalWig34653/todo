@@ -86,6 +86,11 @@
 
 ## 26.12.2026: Knöpfe wirken sofort, Teil A Web-App (Karte `AC2D6402`, f-a1c8ed67 und f-c7c88788; Branch `brain/resume-f-a1c8ed67`, kein Deploy)
 
+## 31.12.2026: Schnellzeile legt nichts doppelt an (Karte `A6F71955`, f-61692804; Branch `brain/quick-add-once-a6f71955`; nur Test, kein Deploy, kein TestFlight)
+
+- Befund der Karte ist seit AC2D6402 behoben; Beleg `web/e2e/quick-add-once.spec.ts` (Liste und Board am Rechner, Liste bei 390 px; verzögertes und abgelehntes `POST /v1/tasks`).
+- Lokal 6/6 grün gegen `todo-backend:edge`; Gegenprobe mit dem alten Verhalten in Liste und Board rot (zweite Karte).
+
 ## 26.12.2026: Projekt mit Rechner-Vorgeschichte löschen (Karte `E4213909`, f-4de87dd3; Branch `brain/project-delete-e4213909-1226`; kein Deploy, kein Release)
 
 - Projektlöschen entfernt Aufträge, Läufe und Runner-Bindungen des Teilbaums (`Agents/AgentHistory.swift`, auch vom Papierkorb genutzt); offener Auftrag: 409 `project_has_open_agent_job` mit Klartext in der PWA.
@@ -334,6 +339,7 @@
 - Prüfungen: `web/e2e/sign-in-help-design.spec.ts`, `web/e2e/deploy-tab.spec.ts`, `web/tests/catalog-rules.test.ts`. CI-Jobs „Sign-in and help pages“ und „Deploy page“ legen die Bilder nur bei rotem Lauf als Artefakte ab (3 Tage).
 - Offen: Linos Blick auf die Bilder. Die Zustimmung beim Verbinden von Claude Code ist weiter die Server-Seite `Sources/TodoKit/OAuth/ConsentPage.swift` (altes Design). `RecoveryIssue.svelte` und `WaitingDeploys.svelte` folgen mit Einstellungen bzw. „Für dich“.
 - Nachgeprüft am 31.12.2026 (f-fda215bc) gegen `main` 458702228: Alle Befunde der Abnahme f-797c2596 sind behoben oder überholt, kein Code geändert. `sign-in-help-design.spec.ts` gegen `todo-backend:sha-4587022` 5/5 grün, gegen die Oberfläche vor PR #286 rot an `auth-casing`. Die neu gestaltete PWA-Route `/consent` steuert der Server nicht an; beim Verbinden erscheint weiter `ConsentPage.swift`.
+- Nach der Abnahme f-fda215bc (31.12.2026) behoben: Haupttaste auf nicht eingerichtetem System, Fehlermeldung am Feld beim Wiederherstellen, Wortlaut zum Code aus dem Link und auf „Über Todolino“. Offen: die alte Zustimmungsseite (Frage ans Brain).
 
 ## 23.12.2026: Ohne Ladezeiten und ohne Springen (Karte `2ECC9F8C`, f-f07ce472, Branch `brain/pwa-instant-2ecc9f8c`; kein Deploy)
 

@@ -1681,7 +1681,7 @@ export const de = {
 	'card.side.project': 'Projekt',
 	'card.side.labels': 'Labels',
 	'card.side.dependencies': 'Abhängigkeiten',
-	'setup.codeFromLink': 'Dein Einladungscode wurde aus dem Link übernommen.',
+	'setup.codeFromLink': 'Der Code aus dem Link ist eingetragen.',
 	'cc.review.undo': 'Rückgängig',
 	'cc.review.undoLeft': 'noch {time}',
 	'cc.review.brain': 'Vom Brain empfohlen',

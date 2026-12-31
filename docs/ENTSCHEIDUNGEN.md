@@ -1630,6 +1630,7 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 ## 22.12.2026: Seiten außerhalb des Arbeitsbereichs im neuen Design (`C6A0549B`)
 
 - Technisch entschieden: Für Anmeldung, Einrichtung, Wiederherstellung und Zustimmung gibt es keine Vorlage v2. Sie nutzen denselben Aufbau wie das Gerät: Gehäuse (`.device`), Punkte-Bildschirm (`surface-screen`) mit dem Logo, darunter ein Modul (`Card`). Kein neuer Schmuck außerhalb des Katalogs.
+- Nachtrag 31.12.2026 (Abnahme f-fda215bc): Solange es noch kein Konto gibt (`bootstrapOpen`), ist „Ersteinrichtung starten“ die Haupttaste und steht über der Passkey-Anmeldung. Grund: Die Anmeldung kann dort noch nicht gelingen. Wiederherstellen zeigt die Meldung in Schritt 1 am Feld.
 
 ## 22.12.2026: Neue Katalogbausteine (Karte 92A55DE9, f-04a811c8)
 
@@ -2099,6 +2100,11 @@ Entscheidungen bei der Umsetzung (Begründung):
 
 - Entscheidung: Beides löscht alle anderen Sitzungen des Kontos, die eigene bleibt. OAuth-/MCP-Verbindungen und gekoppelte Rechner bleiben und werden in der PWA genannt. Einzelheiten und Gründe: [ADR 0010, Nachtrag](adr/0010-recovery.md).
 - Offen: Registrierte Push-Geräte einer beendeten App-Sitzung bekommen weiter Mitteilungen (wie bisher bei „Alle anderen abmelden“); Geräte sind keiner Sitzung zugeordnet.
+
+## 31.12.2026: Schnellzeile legt nichts doppelt an (Karte A6F71955, f-61692804)
+
+- **Schon durch AC2D6402 behoben, kein Produktcode:** Die Zeile wird beim Absenden geleert, das zweite Enter trifft ein leeres Feld; bei Ablehnung kommt der Text zurück. Grund gegen eine zusätzliche Sperre: Sie hielte das Tippen des nächsten Titels auf.
+- Kein TestFlight-Build: nur Web und ein Test, die Apple-App ist unverändert.
 
 ## 27.12.2026: Fragen und Reviews zum Vorladen ankündigen (Karte 48E56CE8)
 

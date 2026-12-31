@@ -91,7 +91,8 @@
 	{:else if !bearer}
 		<form class="flex flex-col gap-3" onsubmit={redeem}>
 			<Label for="code">{t('recovery.code')}</Label>
-			<Input id="code" autocomplete="off" bind:value={code} />
+			<Input id="code" autocomplete="off" bind:value={code} aria-invalid={!!error} aria-describedby={error ? 'code-error' : undefined} />
+			{#if error}<AuthNote id="code-error" tone="error" role="alert">{error}</AuthNote>{/if}
 			<Button type="submit" size="lg" class="mt-1" disabled={busy || !code.trim()}>{t('recovery.redeem')}</Button>
 		</form>
 	{:else}
@@ -102,6 +103,7 @@
 		</form>
 	{/if}
 
-	{#if error}<AuthNote tone="error" role="alert">{error}</AuthNote>{/if}
+	<!-- Step 1 shows its message at the field; step 2 has no field the message is about. -->
+	{#if error && bearer}<AuthNote tone="error" role="alert">{error}</AuthNote>{/if}
 	<Button variant={done ? 'default' : 'ghost'} size={done ? 'lg' : 'default'} href="/">{t('recovery.toLogin')}</Button>
 </AuthShell>
