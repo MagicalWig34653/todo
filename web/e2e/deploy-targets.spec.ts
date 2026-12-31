@@ -750,7 +750,7 @@ test('real FTPS server: production uploads only after a person confirms it, and 
 	await expect(first.getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe');
 	await expect(approval()).toHaveCount(0);
 	await reviewPlan(id);
-	await expect(approval()).toContainText('sofort live');
+	await expect(approval().getByTestId('deploy-production-band')).toContainText('Änderungen sind sofort für alle sichtbar');
 	await expect(approval()).toContainText('Live');
 	expect(sh('ls -A /home/deploy/prod-pwa')).toBe('');
 	if (SHOTS) await shotBoth('prod-bestaetigen', approval());

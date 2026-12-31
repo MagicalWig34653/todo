@@ -457,7 +457,7 @@ export const deDeploy = {
 	'deploy.plans.title': 'Verlauf für {name}',
 	'deploy.plans.intro': 'Du und deine Agenten können Synchronisierungen vorschlagen. Prüfe einen Vorschlag, um ihn freizugeben. Vorher sichert Todolino jede Datei, die überschrieben oder gelöscht wird.',
 	'deploy.plans.prod': 'Produktion: Geschrieben wird erst, wenn eine Person hier freigibt und Produktion bestätigt, bei jedem Lauf und auch beim Rückweg. Vorher sichert Todolino jede Datei, die überschrieben oder gelöscht wird.',
-	'deploy.plans.confirmText': 'Ziel „{name}“ ({endpoint}). Die Änderung ist sofort live.',
+	'deploy.plans.confirmText': 'Ziel „{name}“ ({endpoint}).',
 	'deploy.plans.loading': 'Verlauf wird geladen …',
 	'deploy.plans.loadFailed': 'Der Verlauf konnte nicht geladen werden.',
 	'deploy.plans.empty': 'Für dieses Ziel gibt es noch keine Synchronisierungen.',

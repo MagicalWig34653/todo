@@ -866,7 +866,9 @@ test('production uses the dedicated approval view and never submits from the mai
 		const approval = view().getByTestId('deploy-approval');
 		await expect(approval.getByRole('heading')).toHaveText('1 Änderung mit Prod synchronisieren?');
 		await expect(approval.getByRole('heading')).toBeFocused();
-		await expect(approval.getByTestId('deploy-production-band')).toBeVisible();
+		await expect(approval.getByTestId('deploy-production-band')).toContainText('Änderungen sind sofort für alle sichtbar');
+		await expect(approval.getByText(/^Ziel „Prod“/)).toBeVisible();
+		await expect(approval).not.toContainText('Die Änderung ist sofort live.');
 		await expect(approval.getByRole('button', { name: 'Abbrechen' })).toBeVisible();
 		expect(await sentBodies(page, '/request')).toEqual([]);
 		expect(await sentBodies(page, '/approve')).toEqual([]);
