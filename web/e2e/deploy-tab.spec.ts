@@ -142,7 +142,7 @@ test('with a target Deploy is the last tab and compares without a separate dialo
 	await expect(row('about.php')).toContainText('Konflikt');
 	await expect(row('about.php').getByTestId('deploy-action-skip')).toHaveAttribute('aria-pressed', 'true');
 	await expect(row('designer.html').getByTestId('deploy-action-skip')).toHaveAttribute('aria-pressed', 'true');
-	await expect(view().getByTestId('deploy-transfer')).toHaveText('1 Änderung mit Beispiel Test synchronisieren');
+	await expect(view().getByTestId('deploy-transfer')).toHaveText('1 Datei auf Beispiel Test hochladen');
 	await expect(page.getByTestId('deploy-targets-dialog')).toHaveCount(0);
 	await row('about.php').getByTestId('deploy-sync-open').click();
 	await expect(view().getByTestId('deploy-diff')).toContainText('Grün kommt auf den Server');
@@ -547,6 +547,7 @@ test('mixed selection: the pull request exists even when the upload question is 
 	// The pull request is named above the upload question, and the question is about the upload only.
 	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
 	await expect(approval.getByRole('heading')).toHaveText('1 Änderung mit Beispiel Test synchronisieren?');
+	await expect(approval.getByTestId('deploy-approval-confirm')).toHaveText('Freigeben: 1 Änderung mit Beispiel Test synchronisieren');
 	expect(await fetched()).toEqual([{ repository: 'acme/example-site', paths: ['about.php'] }]);
 	// Befund 4: nothing is written without the answer; closing the question rejects only the upload.
 	await approval.getByTestId('deploy-approval-cancel').click();
@@ -710,7 +711,7 @@ test('every message about held, newer and compared files goes away again, also a
 			{ url: `/v1/deploy-plans/${mixedID}/approve`, method: 'POST', json: { ...planFiles('kontakt.php', 'mail.php'), state: 'succeeded', written: ['kontakt.php', 'mail.php'] } }
 		]);
 		await again();
-		await expect(button).toContainText('synchronisieren');
+		await expect(button).toContainText('hochladen');
 		await expect(button).not.toContainText('vergleiche');
 		if (!failing) await picture('comparing-before');
 		await mockServer([
@@ -870,7 +871,7 @@ test('production uses the dedicated approval view and never submits from the mai
 		await expect(transfer.locator('svg')).toBeVisible();
 		await transfer.click();
 		const approval = view().getByTestId('deploy-approval');
-		await expect(approval.getByRole('heading')).toHaveText('1 Änderung mit Prod synchronisieren?');
+		await expect(approval.getByRole('heading')).toHaveText('1 Datei auf Prod hochladen?');
 		await expect(approval.getByRole('heading')).toBeFocused();
 		await expect(approval.getByTestId('deploy-production-band')).toContainText('Änderungen sind sofort für alle sichtbar');
 		await expect(approval.getByText(/^Ziel „Prod“/)).toBeVisible();
@@ -878,7 +879,7 @@ test('production uses the dedicated approval view and never submits from the mai
 		await expect(approval.getByRole('button', { name: 'Abbrechen' })).toBeVisible();
 		expect(await sentBodies(page, '/request')).toEqual([]);
 		expect(await sentBodies(page, '/approve')).toEqual([]);
-		await approval.getByRole('button', { name: 'Freigeben: 1 Änderung mit Prod synchronisieren' }).click();
+		await approval.getByRole('button', { name: 'Freigeben: 1 Datei auf Prod hochladen' }).click();
 		await expect(view().getByTestId('deploy-result')).toContainText('Die geprüften Seiten sind erreichbar.');
 		expect(await sentBodies(page, '/approve')).toEqual([{ overrideDrift: false, confirmProd: true }]);
 		await page.reload();
@@ -992,7 +993,8 @@ test('a pending agent proposal opens the same approval from the comparison and h
 	await expect(history).toContainText('wartet auf Freigabe');
 	await expect(history.getByRole('button', { name: 'Ablehnen' })).toHaveCount(0);
 	await history.getByRole('button', { name: 'Vorschlag prüfen' }).click();
-	await expect(approval.getByRole('heading')).toHaveText('1 Änderung mit Beispiel Test synchronisieren?');
+	await expect(approval.getByRole('heading')).toHaveText('1 Datei auf Beispiel Test hochladen?');
+	await expect(approval.getByTestId('deploy-approval-confirm')).toHaveText('Freigeben: 1 Datei auf Beispiel Test hochladen');
 	await expect(approval.getByRole('button', { name: 'Ablehnen' })).toBeVisible();
 });
 
@@ -1141,7 +1143,7 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await shot('nur-prod-keine-auswahl');
 			await prodPicker.click();
 			await view().getByTestId('deploy-transfer').click();
-			await expect(view().getByRole('button', { name: 'Freigeben: 1 Änderung mit Prod synchronisieren' })).toBeVisible();
+			await expect(view().getByRole('button', { name: 'Freigeben: 1 Datei auf Prod hochladen' })).toBeVisible();
 			await shot('prod-freigabe');
 
 			await page.goto(`${route}?target=${targetID}&plan=${planID}`);
