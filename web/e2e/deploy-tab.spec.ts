@@ -167,6 +167,8 @@ test('the Deploy tab counts the differing files on the dot screen, on a phone wi
 	await mockServer();
 	await page.goto(`/project/${project.id}/deploy`);
 	const screen = view().getByTestId('deploy-screen');
+	const actionBar = view().getByTestId('deploy-action-bar');
+	await expect(actionBar).toHaveCSS('box-shadow', 'none');
 	await expect(screen).toContainText('3');
 	await expect(screen).toContainText('Dateien unterschiedlich');
 	for (const label of ['1 hochladen', '1 noch zu entscheiden', '1 überspringen']) {
@@ -185,6 +187,7 @@ test('the Deploy tab counts the differing files on the dot screen, on a phone wi
 	const size = page.viewportSize()!;
 	await page.setViewportSize({ width: 390, height: 844 });
 	await noOverflow('deploy tab 390');
+	await expect(actionBar).toHaveCSS('box-shadow', 'none');
 	await expect(view().getByTestId('deploy-transfer')).toBeInViewport({ ratio: 1 });
 	await expect(view().getByTestId('deploy-sync-file').first()).toBeInViewport();
 	// Really visible: the fixed bottom bar must not lie over the first file name. Checked 44 px short of the phone height,
@@ -1099,17 +1102,47 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await shot('loeschen-bestaetigen');
 
 			const production = { ...deleted, targetName: 'Prod', stage: 'prod',
-				files: [{ path: 'kontakt.php', serverPath: 'kontakt.php', action: 'upload' }], summary: { upload: 1, delete: 0 } };
+				files: [{ path: 'kontakt.php', serverPath: 'kontakt.php', action: 'upload' }], summary: { upload: 1, delete: 0, unchanged: 0 } };
 			await mockServer([
 				{ url: projectTargets, json: { items: [{ ...original, name: 'Prod', stage: 'prod' }] } },
+				{ url: `${base}/plans`, method: 'GET', json: { items: [
+					{ ...production, state: 'succeeded', createdAt: '2026-12-30T21:40:00Z', written: ['kontakt.php'], findings: [] }
+				] } },
 				{ url: `${base}/plans`, method: 'POST', json: { ok: true, plan: production } },
 				{ url: requestURL, method: 'POST', json: { ...production, state: 'requested' } }
 			]);
 			await page.goto(route);
-			await view().getByRole('button', { name: 'Prod', exact: true }).click();
+			const prodPicker = view().getByRole('button', { name: 'Prod', exact: true });
+			await expect(prodPicker).toHaveAttribute('aria-pressed', 'false');
+			await expect(view().getByTestId('deploy-screen')).toHaveCount(0);
+			await shot('nur-prod-keine-auswahl');
+			await prodPicker.click();
 			await view().getByTestId('deploy-transfer').click();
 			await expect(view().getByRole('button', { name: 'Freigeben: 1 Änderung mit Prod synchronisieren' })).toBeVisible();
 			await shot('prod-freigabe');
+
+			await page.goto(`${route}?target=${targetID}&plan=${planID}`);
+			const prodHistory = view().getByTestId('deploy-plans');
+			await expect(prodHistory.getByTestId('deploy-production-stage').locator('svg')).toBeVisible();
+			await expect(prodHistory.getByTestId('deploy-plan')).toHaveAttribute('aria-current', 'true');
+			await shot('prod-verlauf');
+
+			const numerous = Array.from({ length: 420 }, (_, index) => {
+				const path = `bilder/galerie-${index}.webp`;
+				return { path, serverPath: path, status: 'new', repoSize: 1200 };
+			});
+			await mockServer([{ url: `${base}/compare`, json: compared([...displayFiles, ...numerous]) }]);
+			await page.goto(route);
+			const dots = view().getByTestId('deploy-screen');
+			await expect(dots.getByText('421 hochladen', { exact: true })).toBeVisible();
+			await expect(dots.getByText('1 noch zu entscheiden', { exact: true })).toBeVisible();
+			await expect(dots.getByText('1 überspringen', { exact: true })).toBeVisible();
+			await expect(dots.locator('[data-action-dot="put"]').first()).toBeVisible();
+			await expect(dots.locator('[data-action-dot="conflict"]')).toHaveCount(1);
+			await expect(dots.locator('[data-action-dot="skip"]')).toHaveCount(1);
+			await expect.poll(() => dots.locator('[data-action-dot]').count()).toBeGreaterThan(10);
+			await expect.poll(() => dots.locator('[data-action-dot]').count()).toBeLessThan(423);
+			await shot('aktionspunkte-anteilig');
 
 			await mockServer([{ url: `${base}/plans`, method: 'GET', json: { items: [agentProposal()] } }]);
 			await page.goto(route);

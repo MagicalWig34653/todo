@@ -976,7 +976,8 @@
 		{/if}
 		{#if comparison}
 			{#if showTransfer || selectedOutsideView}
-				<Card class="sticky top-12 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:static sm:px-4" data-testid="deploy-action-bar">
+				<div class={['sticky top-12 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 sm:static',
+					selectedOutsideView && 'surface-module rounded-2xl px-3 py-2.5 sm:px-4']} data-testid="deploy-action-bar">
 					{#if selectedOutsideView}
 						<p class="text-muted-foreground min-w-0 flex-1 text-sm font-medium">{t('deploy.variant.outsideSelection', { n: selectedOutsideView })}</p>
 					{/if}
@@ -987,7 +988,7 @@
 							{#if prodWrite}<TriangleAlert aria-hidden="true" />{:else if fetchOnly}<ArrowLeft aria-hidden="true" class="hidden min-[360px]:inline-block" />{:else}<ArrowRight aria-hidden="true" class="hidden min-[360px]:inline-block" />{/if}{transferring && loading && run ? t('deploy.sync.comparing') : transferring ? t(fetchOnly ? 'deploy.branch.running' : 'deploy.variant.busy') : transferLabel}
 						</Button>
 					{/if}
-				</Card>
+				</div>
 			{/if}
 			{#if !approval}{@render runProgress()}{/if}
 			{#if approval && inline}{@render approvalCard(approval)}{/if}
