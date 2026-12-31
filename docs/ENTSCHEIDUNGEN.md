@@ -1252,7 +1252,7 @@ Ausführlich in [ADR 0056](adr/0056-verbindungen-mit-unterprojekten.md). Selbst 
 - Grund: Ein wartender Deploy wurde übersehen, weil er nur im Projekt stand (Lino 5.12.). Ein zweiter Freigabeweg hätte eigene Rechteprüfungen gebraucht.
 - Nachtrag nach der Abnahme (f-e2a81ec2):
   - Der Eintrag nennt seine Karte(n), sonst die Plan-Notiz. Er ist kurz: Antragsteller steht in der Zusammenfassung vor dem Bestätigen, der ungeprüfte Stand heißt „(ungeprüft)“, gelb und rot bleiben Warnungen (gesperrt, Prod).
-  - Ein gescheiterter Plan sagt, wie ein neuer entsteht: Kommt er aus GitHub oder ist er ein Rückweg, führt ein Knopf in den Deploy-Reiter des Ziels (`?target=<id>` ohne `plan`); hochgeladene Dateien kann nur der Antragsteller neu schicken, dann führt der Knopf zur Karte.
+  - Ein gescheiterter Plan sagt, wie ein neuer entsteht: Kommt er aus GitHub oder ist er ein Rückweg, führt ein Knopf in den Deploy-Reiter des Ziels (`?target=<id>` ohne `plan`). Test öffnet direkt den Abgleich. Bei Prod muss die Person das Ziel selbst auswählen (Linos Entscheidung vom 31.12.2026, Karte 5AE9131E); hochgeladene Dateien kann nur der Antragsteller neu schicken, dann führt der Knopf zur Karte.
   - Der interne Schrittname („Beim Lesen: …“) steht hier nicht; der volle Plan zeigt ihn weiter.
 
 ## Runner-Geräteprüfung an einer Stelle (17.12.2026, Karte 0549D080)
@@ -1588,6 +1588,13 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
   - Nachtrag 31.12. (Abnahme f-06b4bd04): Ein offener Konflikt zählt in der Aktionsleiste nicht zusätzlich als „übersprungen“, und die Filter zählen wie das Punkte-Display und die Zeilen („Geändert“ ohne Konflikte und gesperrte Dateien; diese stehen unter „Unterschiede“). Der Platzhalter im Zielformular nennt keinen Kunden.
   - Nachtrag 31.12. (f-fda215bc): Die Filterzeile zum Wischen ist im 375-px-Test (`mobile-wide-card`) als gewollter Streifen geführt (`deploy-filters`); der Test prüft, dass der Streifen im Bild bleibt und „Gleich“ erreichbar ist. Grund: E2E auf `main` war seit dem Umbau rot.
 - Grund: Vorlage v2 (Punkte und Gerät) bei unveränderten Funktionen.
+
+## 31.12.2026: Prod bewusst wählen und Aktionsfarben im Deploy-Reiter (Karte 5AE9131E, Teile 1–3)
+
+- Linos Freigabe vom 30.12.: Test-Ziele stehen vor Prod. Der Reiter beginnt mit einem Test-Ziel oder ohne Auswahl. Ein ausdrücklich verlinkter Prod-Vorschlag öffnet sein Ziel.
+- Prod ist durch Rot, Warndreieck und „Prod“ beziehungsweise „Produktion“ erkennbar. Grund: Das Schreiben wirkt auf das Live-System.
+- Das Punktefeld zeigt gewählte Aktionen in den Farben der Dateischalter und zählt jede abweichende Datei genau einmal. Die beschrifteten Zahlen stehen direkt unter den Punkten. Dies ersetzt die getrennten Balken und doppelten Zahlen aus Karte 1115D023. Auf dem Handy hält eine Punktzeile die Ansicht flach. Verkleinert sich das Feld, steht für jede vorkommende Aktion mindestens ein Punkt.
+- Bestätigt von Lino am 31.12.2026 (Frage 2ABA0BC6): „Prod danach selbst auswählen“. Nach einem fehlgeschlagenen Lauf öffnet „Neu vorschlagen“ bei Prod den Reiter ohne Zielauswahl. So startet weder Prod noch Test versehentlich einen Abgleich. Damit gilt der direkte Zielabgleich aus 6F74579B weiterhin für Test-Ziele.
 
 ## 29.12.2026: Zurückgehaltene Dateien stehen schon im Vergleich (Karte FCA347CA)
 

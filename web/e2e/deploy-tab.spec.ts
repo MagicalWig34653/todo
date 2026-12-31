@@ -47,11 +47,13 @@ function compared(files: unknown[] = displayFiles) {
 		onDefaultBranch: true, committedAt: '2026-11-29T10:30:00Z' }, files };
 }
 
+const github = { ok: true, repositories: ['acme/example-site'], repository: 'acme/example-site', defaultBranch: 'main', branches: ['main'], more: false };
+
 async function mockServer(extra: MockRule[] = []) {
 	const base = `/v1/deploy-targets/${targetID}`;
 	await setMocks(page, [
 		...extra,
-		{ url: `${base}/github`, json: { ok: true, repositories: ['acme/example-site'], repository: 'acme/example-site', defaultBranch: 'main', branches: ['main'], more: false } },
+		{ url: `${base}/github`, json: github },
 		{ url: `${base}/compare`, json: compared() },
 		{ url: `${base}/diff`, json: { ok: true, path: 'about.php', serverPath: 'about.php', ...about, repoEol: 'lf', serverEol: 'lf', binary: false } }
 	]);
@@ -165,15 +167,27 @@ test('the Deploy tab counts the differing files on the dot screen, on a phone wi
 	await mockServer();
 	await page.goto(`/project/${project.id}/deploy`);
 	const screen = view().getByTestId('deploy-screen');
+	const actionBar = view().getByTestId('deploy-action-bar');
+	await expect(actionBar).toHaveCSS('box-shadow', 'none');
 	await expect(screen).toContainText('3');
 	await expect(screen).toContainText('Dateien unterschiedlich');
-	for (const bar of ['Neu 1', 'Nur Server 1', 'Konflikt 1']) await expect(screen.getByText(bar)).toBeVisible();
-	// The numbers add up: an open conflict is not also a skipped file, and a filter counts what the rows call it.
-	await expect(view().getByTestId('deploy-action-bar').getByText('1 übersprungen', { exact: true })).toBeVisible();
+	for (const label of ['1 hochladen', '1 noch zu entscheiden', '1 überspringen']) {
+		await expect(screen.getByText(label, { exact: true })).toBeVisible();
+		await expect(view().getByTestId('deploy-action-bar').getByText(label, { exact: true })).toHaveCount(0);
+	}
+	const selected = row('kontakt.php').getByTestId('deploy-action-upload');
+	const color = (element: Element) => getComputedStyle(element).color;
+	const dotColor = (element: Element) => getComputedStyle(element).backgroundColor;
+	await expect.poll(() => screen.locator('[data-action-dot="put"]').first().evaluate(dotColor)).toBe(await selected.evaluate(color));
+	await row('designer.html').getByTestId('deploy-action-fetch').click();
+	await expect(screen.getByText('1 holen (nur auf dem Server)', { exact: true })).toBeVisible();
+	await expect(screen.getByText('1 überspringen', { exact: true })).toHaveCount(0);
+	await row('designer.html').getByTestId('deploy-action-skip').click();
 	await expect(view().getByRole('group', { name: 'Dateien filtern' }).getByRole('button', { name: /Geändert/ })).toContainText('0');
 	const size = page.viewportSize()!;
 	await page.setViewportSize({ width: 390, height: 844 });
 	await noOverflow('deploy tab 390');
+	await expect(actionBar).toHaveCSS('box-shadow', 'none');
 	await expect(view().getByTestId('deploy-transfer')).toBeInViewport({ ratio: 1 });
 	await expect(view().getByTestId('deploy-sync-file').first()).toBeInViewport();
 	// Really visible: the fixed bottom bar must not lie over the first file name. Checked 44 px short of the phone height,
@@ -741,6 +755,50 @@ test('on another branch Holen says it works from the default branch only (Befund
 	await expect(view().getByTestId('deploy-fetch-default-only')).toHaveText('Holen ist vom Standard-Branch „main“ aus möglich. Wechsle dazu unter „Stand ändern“.');
 });
 
+test('a project with only production waits for a choice but opens a linked proposal', async () => {
+	const fixture = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Nur Produktion' } })).json();
+	const made = await page.request.post(`/v1/projects/${fixture.id}/deploy-targets`, {
+		...json,
+		data: { name: 'Live', stage: 'prod', protocol: 'ftps', host: '203.0.113.11', username: 'deploy', password: 'prod-fixture' }
+	});
+	expect(made.status()).toBe(201);
+	const productionID = (await made.json()).id;
+	const proposalID = '896443cb-4d70-4c64-b527-ac2dcb554904';
+	const base = `/v1/deploy-targets/${productionID}`;
+	const route = `/project/${fixture.id}/deploy`;
+	await setMocks(page, [
+		{ url: `${base}/github`, json: github },
+		{ url: `${base}/compare`, json: compared(), record: true },
+		{ url: `${base}/plans`, json: { items: [{
+			id: proposalID, targetID: productionID, targetName: 'Live', stage: 'prod', kind: 'upload',
+			state: 'requested', createdAt: '2026-12-30T21:40:00Z',
+			files: [{ action: 'upload', path: 'kontakt.php', serverPath: 'kontakt.php', reason: 'new' }],
+			written: [], findings: [], summary: { upload: 1, delete: 0, unchanged: 0 }, blockers: [], blocked: false
+		}] } }
+	]);
+	await page.goto(route);
+	const production = view().getByRole('button', { name: 'Live · Prod' });
+	await expect(production).toHaveAttribute('aria-pressed', 'false');
+	await expect(view().getByTestId('deploy-screen')).toHaveCount(0);
+	expect(await sentBodies(page, `${base}/compare`)).toEqual([]);
+	await production.focus();
+	await production.press('Enter');
+	await expect(production).toBeFocused();
+	await expect(view().getByTestId('deploy-production-band')).toBeVisible();
+	await expect(view().getByTestId('deploy-screen')).toBeVisible();
+
+	await page.goto(`${route}?target=${productionID}`);
+	await expect(production).toHaveAttribute('aria-pressed', 'false');
+	await expect(view().getByTestId('deploy-screen')).toHaveCount(0);
+
+	await page.goto(`${route}?target=${productionID}&plan=${proposalID}`);
+	const history = view().getByTestId('deploy-plans');
+	await expect(history.getByTestId('deploy-production-stage').locator('svg')).toBeVisible();
+	await expect(history.getByTestId('deploy-plan')).toHaveAttribute('aria-current', 'true');
+	await history.getByTestId('deploy-plans-back').click();
+	await expect(production).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('production uses the dedicated approval view and never submits from the main button', async () => {
 	const previous = targetID;
 	const made = await page.request.post(`/v1/projects/${project.id}/deploy-targets`, {
@@ -758,25 +816,73 @@ test('production uses the dedicated approval view and never submits from the mai
 	};
 	try {
 		await mockServer([
+			{ url: `/v1/deploy-targets/${previous}/github`, json: github },
+			{ url: `/v1/deploy-targets/${previous}/compare`, json: compared() },
 			{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: true, plan } },
 			{ url: `/v1/deploy-plans/${id}/request`, method: 'POST', record: true, json: { ...plan, state: 'requested' } },
 			{ url: `/v1/deploy-plans/${id}/approve`, method: 'POST', record: true,
 				json: { ...plan, state: 'succeeded', written: ['kontakt.php'], healthStatus: 200 } }
 		]);
 		await page.goto(`/project/${project.id}/deploy`);
-		await view().getByRole('button', { name: 'Prod', exact: true }).click();
+		const picker = view().getByRole('group', { name: 'Ziel' });
+		const testTarget = picker.getByRole('button').first();
+		const production = picker.getByRole('button', { name: 'Prod', exact: true });
+		await expect(testTarget).toHaveText(/Test/);
+		await expect(testTarget).toHaveAttribute('aria-pressed', 'true');
+		await expect(production).toHaveAttribute('aria-pressed', 'false');
+		await expect(production.locator('svg')).toBeVisible();
+		const pictures = process.env.E2E_REVIEW_SHOTS;
+		if (pictures && page.context().browser()?.browserType().name() === 'chromium') {
+			mkdirSync(pictures, { recursive: true });
+			const originalSize = page.viewportSize()!;
+			for (const width of [390, 820, 1280]) {
+				await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+				for (const mode of ['light', 'dark'] as const) {
+					await page.goto(`/project/${project.id}/deploy`);
+					await scheme(mode);
+					await expect(testTarget).toHaveAttribute('aria-pressed', 'true');
+					await expect(view().getByTestId('deploy-screen').getByText('1 noch zu entscheiden')).toBeVisible();
+					await waitForStableVisuals(page);
+					await page.screenshot({ path: join(pictures, `test-vorauswahl-${width}-${mode}.png`), animations: 'disabled' });
+					await production.click();
+					await expect(view().getByTestId('deploy-screen').getByText('1 hochladen')).toBeVisible();
+					await expect(production).toHaveAttribute('aria-pressed', 'true');
+					await noOverflow(`production ${width} ${mode}`);
+					expect(await textContrast(production)).toBeGreaterThanOrEqual(4.5);
+					expect(await textContrast(view().getByTestId('deploy-production-band'))).toBeGreaterThanOrEqual(4.5);
+					await waitForStableVisuals(page);
+					await page.screenshot({ path: join(pictures, `prod-aktionspunkte-${width}-${mode}.png`), animations: 'disabled' });
+				}
+			}
+			await page.setViewportSize(originalSize);
+			await page.goto(`/project/${project.id}/deploy`);
+		}
+		await production.click();
+		await expect(view().getByTestId('deploy-production-band')).toContainText('Produktion');
 		const transfer = view().getByTestId('deploy-transfer');
-		await expect(transfer).toHaveText('Synchronisieren · 1 Änderung zur Freigabe');
+		await expect(transfer).toHaveText('1 Datei auf Prod hochladen');
+		await expect(transfer.locator('svg')).toBeVisible();
 		await transfer.click();
 		const approval = view().getByTestId('deploy-approval');
 		await expect(approval.getByRole('heading')).toHaveText('1 Änderung mit Prod synchronisieren?');
 		await expect(approval.getByRole('heading')).toBeFocused();
+		await expect(approval.getByTestId('deploy-production-band')).toContainText('Änderungen sind sofort für alle sichtbar');
+		await expect(approval.getByText(/^Ziel „Prod“/)).toBeVisible();
+		await expect(approval).not.toContainText('Die Änderung ist sofort live.');
 		await expect(approval.getByRole('button', { name: 'Abbrechen' })).toBeVisible();
 		expect(await sentBodies(page, '/request')).toEqual([]);
 		expect(await sentBodies(page, '/approve')).toEqual([]);
 		await approval.getByRole('button', { name: 'Freigeben: 1 Änderung mit Prod synchronisieren' }).click();
 		await expect(view().getByTestId('deploy-result')).toContainText('Die geprüften Seiten sind erreichbar.');
 		expect(await sentBodies(page, '/approve')).toEqual([{ overrideDrift: false, confirmProd: true }]);
+		await page.reload();
+		await expect(testTarget).toHaveAttribute('aria-pressed', 'true');
+		await expect(production).toHaveAttribute('aria-pressed', 'false');
+
+		await page.goto(`/project/${project.id}/deploy?target=${targetID}`);
+		await expect(testTarget).toHaveAttribute('aria-pressed', 'false');
+		await expect(production).toHaveAttribute('aria-pressed', 'false');
+		await expect(view().getByTestId('deploy-screen')).toHaveCount(0);
 	} finally {
 		await page.request.delete(`/v1/deploy-targets/${targetID}`, { ...json, data: {} });
 		targetID = previous;
@@ -998,16 +1104,47 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await shot('loeschen-bestaetigen');
 
 			const production = { ...deleted, targetName: 'Prod', stage: 'prod',
-				files: [{ path: 'kontakt.php', serverPath: 'kontakt.php', action: 'upload' }], summary: { upload: 1, delete: 0 } };
+				files: [{ path: 'kontakt.php', serverPath: 'kontakt.php', action: 'upload' }], summary: { upload: 1, delete: 0, unchanged: 0 } };
 			await mockServer([
 				{ url: projectTargets, json: { items: [{ ...original, name: 'Prod', stage: 'prod' }] } },
+				{ url: `${base}/plans`, method: 'GET', json: { items: [
+					{ ...production, state: 'succeeded', createdAt: '2026-12-30T21:40:00Z', written: ['kontakt.php'], findings: [] }
+				] } },
 				{ url: `${base}/plans`, method: 'POST', json: { ok: true, plan: production } },
 				{ url: requestURL, method: 'POST', json: { ...production, state: 'requested' } }
 			]);
 			await page.goto(route);
+			const prodPicker = view().getByRole('button', { name: 'Prod', exact: true });
+			await expect(prodPicker).toHaveAttribute('aria-pressed', 'false');
+			await expect(view().getByTestId('deploy-screen')).toHaveCount(0);
+			await shot('nur-prod-keine-auswahl');
+			await prodPicker.click();
 			await view().getByTestId('deploy-transfer').click();
 			await expect(view().getByRole('button', { name: 'Freigeben: 1 Änderung mit Prod synchronisieren' })).toBeVisible();
 			await shot('prod-freigabe');
+
+			await page.goto(`${route}?target=${targetID}&plan=${planID}`);
+			const prodHistory = view().getByTestId('deploy-plans');
+			await expect(prodHistory.getByTestId('deploy-production-stage').locator('svg')).toBeVisible();
+			await expect(prodHistory.getByTestId('deploy-plan')).toHaveAttribute('aria-current', 'true');
+			await shot('prod-verlauf');
+
+			const numerous = Array.from({ length: 420 }, (_, index) => {
+				const path = `bilder/galerie-${index}.webp`;
+				return { path, serverPath: path, status: 'new', repoSize: 1200 };
+			});
+			await mockServer([{ url: `${base}/compare`, json: compared([...displayFiles, ...numerous]) }]);
+			await page.goto(route);
+			const dots = view().getByTestId('deploy-screen');
+			await expect(dots.getByText('421 hochladen', { exact: true })).toBeVisible();
+			await expect(dots.getByText('1 noch zu entscheiden', { exact: true })).toBeVisible();
+			await expect(dots.getByText('1 überspringen', { exact: true })).toBeVisible();
+			await expect(dots.locator('[data-action-dot="put"]').first()).toBeVisible();
+			await expect(dots.locator('[data-action-dot="conflict"]')).toHaveCount(1);
+			await expect(dots.locator('[data-action-dot="skip"]')).toHaveCount(1);
+			await expect.poll(() => dots.locator('[data-action-dot]').count()).toBeGreaterThan(10);
+			await expect.poll(() => dots.locator('[data-action-dot]').count()).toBeLessThan(423);
+			await shot('aktionspunkte-anteilig');
 
 			await mockServer([{ url: `${base}/plans`, method: 'GET', json: { items: [agentProposal()] } }]);
 			await page.goto(route);

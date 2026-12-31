@@ -866,12 +866,18 @@ export function shownState(file: { status: string; uploadState?: string; held?: 
 	return state === 'conflict' && inPullRequest ? 'changed' : state;
 }
 
-export type DifferenceKind = 'new' | 'changed' | 'serverOnly' | 'held' | 'conflict';
-
-/** Bars of the dot screen, from the shown states of the differing files; conflicts come last (signal colour). */
-export function differenceBars(states: string[]): { kind: DifferenceKind; n: number }[] {
-	const count = (kind: DifferenceKind) => states.filter((state) => (['older', 'unverified'].includes(state) ? 'changed' : state) === kind).length;
-	return (['new', 'changed', 'serverOnly', 'held', 'conflict'] as const).map((kind) => ({ kind, n: count(kind) })).filter((bar) => bar.n > 0);
+/** Scale to the available dots, representing every non-empty action at least once. */
+export function apportionActionDots(counts: number[], capacity: number): number[] {
+	const total = counts.reduce((sum, count) => sum + count, 0);
+	const budget = Math.max(capacity, counts.length);
+	if (total <= budget) return counts;
+	const weights = counts.map((count) => (count - 1) * (budget - counts.length) / (total - counts.length));
+	const dots = weights.map((weight) => 1 + Math.floor(weight));
+	const spare = budget - dots.reduce((sum, count) => sum + count, 0);
+	const byRemainder = weights.map((weight, i) => ({ i, remainder: weight % 1 }))
+		.sort((a, b) => b.remainder - a.remainder);
+	for (const { i } of byRemainder.slice(0, spare)) dots[i]++;
+	return dots;
 }
 
 export type FileAction = 'upload' | 'overwrite' | 'fetch' | 'delete' | 'skip';

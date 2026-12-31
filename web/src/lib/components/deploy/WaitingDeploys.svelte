@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ProductionMark, { productionButton } from './ProductionMark.svelte';
 	import { onDestroy, tick } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { deployErrorText, stageLabel, type DeployPlan } from '#lib/deploy.js';
@@ -131,7 +132,7 @@
 					tabindex="-1" data-testid="waiting-deploy" data-plan-id={d.planID} data-stage={d.stage} data-step={step?.name ?? 'idle'}>
 					<div class="flex min-w-0 flex-wrap items-center gap-x-2">
 						{#if prod}
-							<span class="bg-destructive text-background inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold uppercase" data-testid="waiting-stage"><TriangleAlert class="size-3.5" aria-hidden="true" />{stageLabel(d.stage)}</span>
+							<ProductionMark testID="waiting-stage" />
 						{:else}
 							<Badge variant="accent" data-testid="waiting-stage">{stageLabel(d.stage)}</Badge>
 						{/if}
@@ -183,7 +184,7 @@
 							<!-- A double click on "Jetzt deployen" must not reach production: locked for a moment, second clicks ignored. -->
 							<div class="flex min-w-0 flex-wrap gap-2">
 								<Button variant="outline" class={touch} data-testid="waiting-cancel" onclick={() => close(d.planID)}>{t('deploy.waiting.cancel')}</Button>
-								<Button variant="destructive" class={touch} data-testid="waiting-prod-go" disabled={!armed} onclick={(e: MouseEvent) => e.detail < 2 && void deploy(d)}>{t('deploy.waiting.prodGo')}</Button>
+								<Button variant="destructive" class={[touch, productionButton]} data-testid="waiting-prod-go" disabled={!armed} onclick={(e: MouseEvent) => e.detail < 2 && void deploy(d)}><TriangleAlert aria-hidden="true" />{t('deploy.waiting.prodGo')}</Button>
 							</div>
 						</div>
 					{:else if step.name === 'reject'}

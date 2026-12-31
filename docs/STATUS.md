@@ -1,5 +1,16 @@
 # Status
 
+## 31.12.2026: Zielwahl und Aktionspunkte im Deploy-Reiter (`5AE9131E`, f-82d7027d)
+
+- Basis `458702228`, Branch `brain/deploy-prod-5ae9131e`. Geprüft: #458 und #460 sind gemergt, kein offener PR für dieselbe Änderung.
+- Zielwahl, Prod-Kennzeichnung und Aktionspunkte umgesetzt. PWA und Browserprüfung, keine API- oder Migrationsänderung.
+- Lokal mit SQLite und Testantworten für GitHub und Dateiserver: `deploy-tab.spec.ts` rot gegen den alten Stand für Aktionslegende und Einstieg mit nur Prod, dann 38/38 Chromium-Fälle grün. Enthält den verlinkten Prod-Vorschlag, Tastaturfokus, Freigabe mit `confirmProd` sowie Bilder bei 390, 820 und 1280 px in Hell und Dunkel.
+- Acht betroffene Vitest-Dateien mit 978 Tests grün. `svelte-check` 0 Fehler und eine bestehende Warnung in `TaskMilestone.svelte`. `deploy-targets` lokal 3 grün; die 12 Fälle mit Testserver und alle 7 Fälle in `waiting-deploys` übersprangen sich ohne SFTP-/FTPS-Testdienst.
+- Lino bestätigt die Regel für „Neu vorschlagen“ nach einem gescheiterten Prod-Lauf (Frage 2ABA0BC6 beantwortet): Der Reiter beginnt ohne Zielauswahl. Der Prod-Vorschlagslink öffnet weiterhin den Verlauf. Browsertest gegen den vorigen Stand rot, danach `scripts/web-check.sh deploy-tab` mit 36/36 Chromium-Fällen grün, zwei optionale Bildläufe ausgelassen. `svelte-check` erneut ohne Fehler.
+- Nach Bildsichtung steht der Übertragen-Knopf ohne eigene Karte, solange keine Auswahlmeldung daneben steht. Prüfung bei Rechnerbreite und 390 px. Der Bildlauf erfasst zusätzlich nur Prod ohne Auswahl, Prod-Verlauf und Freigabe und 423 Dateien mit anteiligen Punkten.
+- Zweite Bildsichtung: Der Hinweis zur sofortigen Sichtbarkeit steht in der Prod-Freigabe einmal im roten Band. Darunter bleibt die Zielzeile mit Adresse. Der geänderte Browsertest war mit dem doppelten Satz rot. Das neue Freigabebild bei 390 px geprüft. Danach 38/38 Chromium-Fälle im Deploy-Reiter, 3/3 ohne FTP-Testdienst verfügbare Fälle in `deploy-targets` und 40/40 betroffene Vitest-Fälle grün.
+- [PR #472](https://github.com/MagicalWig34653/todo/pull/472) offen. Die 19 Checks für `1bd58398e` waren grün und acht CI-Bilder hängen an 5AE9131E. Nächster Schritt: aktualisierten Stand mit `main` und dem Entscheidungsvermerk durch CI prüfen, mergen und das Punktefeld auf 1115D023 erneut vorlegen. Kein Server-Deploy.
+
 ## 28.12.2026: Entscheidungsstapel auf dem Baustein „sofortige Wirkung“ (`8D7100AF`, f-5b3e9306; PR #424, kein Merge, kein Deploy)
 
 - `main` (`133f29cc9`) eingemischt; Handbuch jetzt 1.117.0 (1.116.0 gehört `main`).

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ProductionMark from './ProductionMark.svelte';
 	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { changedAnywayText, doneText, supersededText, transferFailureText, hasOpenRollback, takesBack, isDecidable, isOpenPlan, isWritable, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget, type PulledRefs } from '#lib/deploy.js';
@@ -46,7 +47,7 @@
 	<div><Button size="sm" variant="ghost" data-testid="deploy-plans-back" onclick={onback}><ArrowLeft aria-hidden="true" />{t('deploy.variant.backToCompare')}</Button></div>
 	<div class="flex min-w-0 flex-wrap items-center gap-2">
 		<h3 id="deploy-plans-title" class="min-w-0 font-semibold [overflow-wrap:anywhere]">{t('deploy.plans.title', { name: target.name })}</h3>
-		<Badge variant={target.stage === 'prod' ? 'warning' : 'outline'}>{stageLabel(target.stage)}</Badge>
+		{#if prod}<ProductionMark />{:else}<Badge variant="outline">{stageLabel(target.stage)}</Badge>{/if}
 		<Button size="sm" variant="outline" class="ml-auto" data-testid="deploy-plans-reload" onclick={onreload}>{t('deploy.plans.reload')}</Button>
 	</div>
 	<p class="text-muted-foreground text-sm">{prod ? (writable ? t('deploy.plans.prod') : t('deploy.prod.plain')) : t('deploy.plans.intro')}</p>
@@ -67,6 +68,7 @@
 				<li class={['surface-module flex min-w-0 scroll-mt-20 flex-col gap-2 rounded-2xl p-4 text-sm', plan.id === focusPlan && 'ring-ring ring-2']} use:focus={plan.id === focusPlan} aria-current={plan.id === focusPlan ? 'true' : undefined} data-testid="deploy-plan" data-plan-id={plan.id} data-state={plan.state} data-kind={plan.kind}>
 					<div class="flex min-w-0 flex-wrap items-center gap-2">
 						<span class="font-medium">{t(`deploy.plans.kind.${plan.kind}` as MessageKey)}</span>
+						{#if plan.stage === 'prod' && !prod}<ProductionMark />{/if}
 						<Badge variant={stateVariant(plan.state)} data-testid="deploy-plan-state">{t(plan.state === 'rejected' && plan.ownProposal ? 'deploy.plans.cancelled' : `deploy.plans.state.${plan.state}` as MessageKey)}</Badge>
 						<span class="text-muted-foreground text-xs">{when(plan.createdAt)}</span>
 					</div>
