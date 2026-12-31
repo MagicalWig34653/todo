@@ -91,6 +91,8 @@ export interface TaskModeState {
 	zerg?: ZergReport | null;
 	canChange: boolean;
 	canZerg: boolean;
+	/** Only in the answer to a Zerg start: the card that moved to the fast lane. */
+	movedToFast?: { title?: string };
 }
 export interface Task {
 	createdVia?: Channel | null;

@@ -14,6 +14,8 @@ export const deTaskMode = {
 	'mode.quotaValue': '{used} von 50 %',
 	'mode.reported': 'Stand {time}',
 	'mode.end': 'Zerg beenden',
+	'mode.moved': '„{title}“ war bisher Zerg und steht jetzt auf Schnellspur.',
+	'mode.movedUnknown': 'Die Karte, die bisher Zerg war, steht jetzt auf Schnellspur.',
 	'mode.loadFailed': 'Der Modus lässt sich gerade nicht laden.',
 	'mode.lock.edit': 'Den Modus ändert, wer die Karte bearbeiten darf.',
 	'mode.lock.zerg': 'Zerg beendet nur, wer das Kontingent dafür bereitstellt.'

@@ -34,7 +34,12 @@ struct TaskModeState: Content {
     /// Whether this person may choose a mode here, and whether Zerg is among the choices.
     let canChange: Bool
     let canZerg: Bool
+    /// Only in the answer to a Zerg start: the card that lost its place and moved to the fast lane.
+    var movedToFast: MovedCard? = nil
 }
+
+/// Without a title when the person can no longer read that card.
+struct MovedCard: Content { let title: String? }
 
 struct SetTaskModeRequest: Content { let mode: String }
 
@@ -73,28 +78,34 @@ struct TaskModeService {
         if mode == .zerg || TaskMode.of(task) == .zerg {
             guard try await isHolder() else { throw Abort(.forbidden, reason: "zerg_holder_only") }
         }
+        var moved: MovedCard?
         if mode == .zerg {
             guard asPerson else { throw Abort(.forbidden, reason: "zerg_needs_person") }
-            try await demoteOtherZergs(than: id)
+            moved = try await demoteOtherZergs(than: id)
         }
         if mode != TaskMode.of(task) {
             task.mode = mode == .normal ? nil : mode.rawValue
             task.clearZergReport()
             try await task.save(on: db)
         }
-        return try await state(id)
+        var answer = try await state(id)
+        answer.movedToFast = moved
+        return answer
     }
 
     /// There is one Zerg card at most; the one before moves to the fast lane.
-    private func demoteOtherZergs(than id: UUID) async throws {
+    private func demoteOtherZergs(than id: UUID) async throws -> MovedCard? {
+        var moved: MovedCard?
         for other in try await TodoTask.query(on: db).filter(\.$mode == TaskMode.zerg.rawValue).all() where other.id != id {
             other.mode = TaskMode.fast.rawValue
             other.clearZergReport()
             try await other.save(on: db)
+            moved = MovedCard(title: (try? await ProjectAccess(user: user, db: db).task(other.requireID()))?.title)
         }
         // A card in the trash must not come back as a second Zerg card.
         try await TodoTask.query(on: db).withDeleted().filter(\.$mode == TaskMode.zerg.rawValue).filter(\.$deletedAt != nil)
             .set(\.$mode, to: TaskMode.fast.rawValue).update()
+        return moved
     }
 
     /// Real numbers from the orchestrator, which works with the holder's connection.

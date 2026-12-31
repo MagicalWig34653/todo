@@ -10,12 +10,14 @@
 	import { formatWhen } from '#lib/planning.js';
 
 	/** Mode of a card (contracts/task-modes.yaml): Normal, fast lane or Zerg. The one place where it is chosen. */
-	let { task, onchanged }: { task: Task; onchanged: () => unknown } = $props();
+	let { task, canEdit, onchanged }: { task: Task; canEdit: boolean; onchanged: () => unknown } = $props();
 
 	let known = $state<TaskModeState | null>(null);
 	let busy = $state(false);
 	/** The last read failed: the keys stay locked, so the card says why and offers another try. */
 	let failed = $state(false);
+	/** Kept apart from `known`: the next read no longer says which card moved. */
+	let moved = $state<string>();
 	let tries = $state(0);
 	let charging = $state(false);
 	/** Set for the moment after the start: the purple ground floods in. */
@@ -37,13 +39,19 @@
 
 	const mode = $derived<TaskMode>(known?.mode ?? task.mode ?? 'normal');
 	const zerg = $derived(known ? known.zerg : task.zerg);
+	/** Not answered yet: the keys that may come keep their room, so nothing moves when they do. */
+	const pending = $derived(!known && !failed && canEdit);
 
 	async function set(next: TaskMode) {
 		if (busy) return false;
 		busy = true;
 		let answer: TaskModeState | null = null;
 		const ok = await attempt(async () => (answer = await api.setTaskMode(task.id, next)));
-		if (ok && answer) known = answer;
+		if (ok && answer) {
+			known = answer;
+			const gone = (answer as TaskModeState).movedToFast;
+			moved = gone && (gone.title ? t('mode.moved', { title: gone.title }) : t('mode.movedUnknown'));
+		}
 		busy = false;
 		if (ok) void onchanged();
 		return ok;
@@ -70,12 +78,15 @@
 				agents={zerg?.agents}
 				quotaPercent={zerg?.quotaPercent}
 				note={zerg ? t('mode.reported', { time: formatWhen(zerg.reportedAt) }) : undefined}
+				{moved}
 				lock={known && !known.canChange ? t('mode.lock.zerg') : undefined}
 				busy={busy}
-				onend={known?.canChange ? () => void set('normal') : undefined}
+				onend={known?.canChange || pending ? () => void set('normal') : undefined}
+				{pending}
 			/>
 		{:else}
-			<div class="flex flex-wrap items-center gap-3">
+			<!-- As high as the Zerg key, with or without it. -->
+			<div class="flex min-h-12 flex-wrap items-center gap-3 md:min-h-[3.625rem]">
 				<div class="min-w-0 flex-[1_1_11rem] md:basis-56">
 					<Segmented
 						label={t('mode.label')}
@@ -90,13 +101,12 @@
 						onchange={(next) => void set(next as TaskMode)}
 					/>
 				</div>
-				{#if known?.canZerg}
-					<ZergButton beside class="flex-[0_0_auto] md:flex-[1_1_12rem]" label={t('mode.zergButton')} {charging} disabled={busy || charging} data-testid="zerg-start" onclick={() => void start()} />
+				{#if known?.canZerg || pending}
+					<ZergButton beside class={['flex-[0_0_auto] md:flex-[1_1_8rem]', pending && 'invisible'].filter(Boolean).join(' ')} label={t('mode.zergButton')} {charging} disabled={busy || charging || pending} data-testid="zerg-start" onclick={() => void start()} />
 				{/if}
 			</div>
-			<!-- Phone: one row only, so the description stays on the first screen (card-window-acceptance R2-B5). -->
-			<p class="text-muted-foreground text-sm max-md:hidden">{t(mode === 'fast' ? 'mode.hint.fast' : 'mode.hint.normal')}</p>
-			{#if known && !known.canChange}<LockNote sentence={t('mode.lock.edit')} testid="mode-lock" />{/if}
+			<p class="text-muted-foreground text-sm">{t(mode === 'fast' ? 'mode.hint.fast' : 'mode.hint.normal')}</p>
+			{#if known ? !known.canChange : !canEdit}<LockNote sentence={t('mode.lock.edit')} testid="mode-lock" />{/if}
 		{/if}
 		{#if failed}
 			<Message tone="error" data-testid="mode-failed">
