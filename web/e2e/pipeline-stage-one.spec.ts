@@ -171,6 +171,8 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 		}
 	}
 	await owner.setViewportSize({ width: 1280, height: 900 });
+	// Its work is on no machine, so the picture names it only on demand (card E75AC633).
+	await pipeline.getByRole('button', { name: /^Alle Projekte zeigen/ }).click();
 	const wetter = pipeline.getByRole('button', { name: /^Wetter/ });
 	await wetter.click();
 	await expect(wetter).toHaveAttribute('aria-pressed', 'true');
