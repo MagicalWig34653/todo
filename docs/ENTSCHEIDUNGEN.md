@@ -2107,6 +2107,7 @@ Entscheidungen bei der Umsetzung (Begründung):
 ## 31.12.2026: Telefone, altes Passwort und Kopplungscode nach Sitzungsende (Karte ECA2D9C1)
 
 - Ersetzt die beiden „Offen“-Punkte darüber. Push/VoIP nur an Geräte mit geltender Sitzung; altes Passwort beim Ändern (Formular unter Anmeldung, Lino zu 16365C32); unbenutzte Kopplungscodes verfallen bei Passwort, Passkey-Widerruf, Wiederherstellung. Einzelheiten und Gründe: [ADR 0010, Nachtrag](adr/0010-recovery.md).
+- Kein TestFlight-Build: Die Apple-App ist unverändert (sie registriert sich schon bei jedem Start neu), alles liegt in Server und PWA und wirkt erst mit dem Server-Deploy.
 
 ## 31.12.2026: Schnellzeile legt nichts doppelt an (Karte A6F71955, f-61692804)
 
