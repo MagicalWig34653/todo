@@ -4,7 +4,7 @@
 	import { needsEditText, stageLabel, type DeployTarget } from '#lib/deploy.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
-	import { tick, untrack } from 'svelte';
+	import { tick } from 'svelte';
 	import DeployComparison from './DeployComparison.svelte';
 	import { productionButton } from './ProductionMark.svelte';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -26,10 +26,13 @@
 		project: { ownerName?: string; ownerType?: string };
 	} = $props();
 
-	// A linked plan's target stays chosen after "back to the comparison".
-	let chosenID = $state(untrack(() => historyTarget || startTarget));
+	let chosenID = $state('');
 	const ordered = $derived([...(targets ?? [])].sort((a, b) => Number(a.stage === 'prod') - Number(b.stage === 'prod')));
-	const target = $derived(ordered.find((option) => option.id === (historyTarget || chosenID)) ?? ordered.find((option) => option.stage === 'test'));
+	const linkedTarget = $derived(ordered.find((option) => option.id === startTarget));
+	// A comparison link to production asks for a choice. A link to an existing proposal opens its history.
+	const needsProductionChoice = $derived(linkedTarget?.stage === 'prod' && !focusPlan);
+	const target = $derived(ordered.find((option) => option.id === (historyTarget || chosenID))
+		?? (needsProductionChoice ? undefined : linkedTarget ?? ordered.find((option) => option.stage === 'test')));
 	let picker = $state<HTMLDivElement>();
 
 	async function choose(id: string) {

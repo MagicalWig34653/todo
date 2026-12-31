@@ -1592,7 +1592,7 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 - Linos Freigabe vom 30.12.: Test-Ziele stehen vor Prod. Der Reiter beginnt mit einem Test-Ziel oder ohne Auswahl. Ein ausdrücklich verlinkter Prod-Vorschlag öffnet sein Ziel.
 - Prod ist durch Rot, Warndreieck und „Prod“ beziehungsweise „Produktion“ erkennbar. Grund: Das Schreiben wirkt auf das Live-System.
 - Das Punktefeld zeigt gewählte Aktionen in den Farben der Dateischalter und zählt jede abweichende Datei genau einmal. Die beschrifteten Zahlen stehen direkt unter den Punkten. Dies ersetzt die getrennten Balken und doppelten Zahlen aus Karte 1115D023. Auf dem Handy hält eine Punktzeile die Ansicht flach. Verkleinert sich das Feld, steht für jede vorkommende Aktion mindestens ein Punkt.
-- Für den Sonderfall „Neu vorschlagen“ nach einem bereits fehlgeschlagenen Prod-Lauf ist die Frage auf der Karte offen. Der bestehende direkte Ziel-Link bleibt bis zur Entscheidung erhalten.
+- Vorläufig (31.12.2026, Rückmeldung des Brains bis zu Linos Antwort auf Frage 2ABA0BC6): „Neu vorschlagen“ nach einem fehlgeschlagenen Prod-Lauf öffnet den Reiter ohne Zielauswahl. Die Person wählt Prod selbst. Grund: Ein Link auf den Abgleich soll weder Prod vorauswählen noch versehentlich einen Abgleich mit Test starten. Die Entscheidung 6F74579B bleibt bis zur Antwort dokumentiert.
 
 ## 29.12.2026: Zurückgehaltene Dateien stehen schon im Vergleich (Karte FCA347CA)
 

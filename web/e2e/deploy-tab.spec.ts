@@ -784,6 +784,10 @@ test('a project with only production waits for a choice but opens a linked propo
 	await expect(view().getByTestId('deploy-production-band')).toBeVisible();
 	await expect(view().getByTestId('deploy-screen')).toBeVisible();
 
+	await page.goto(`${route}?target=${productionID}`);
+	await expect(production).toHaveAttribute('aria-pressed', 'false');
+	await expect(view().getByTestId('deploy-screen')).toHaveCount(0);
+
 	await page.goto(`${route}?target=${productionID}&plan=${proposalID}`);
 	const history = view().getByTestId('deploy-plans');
 	await expect(history.getByTestId('deploy-production-stage').locator('svg')).toBeVisible();
@@ -869,6 +873,11 @@ test('production uses the dedicated approval view and never submits from the mai
 		await page.reload();
 		await expect(testTarget).toHaveAttribute('aria-pressed', 'true');
 		await expect(production).toHaveAttribute('aria-pressed', 'false');
+
+		await page.goto(`/project/${project.id}/deploy?target=${targetID}`);
+		await expect(testTarget).toHaveAttribute('aria-pressed', 'false');
+		await expect(production).toHaveAttribute('aria-pressed', 'false');
+		await expect(view().getByTestId('deploy-screen')).toHaveCount(0);
 	} finally {
 		await page.request.delete(`/v1/deploy-targets/${targetID}`, { ...json, data: {} });
 		targetID = previous;
