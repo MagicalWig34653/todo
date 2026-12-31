@@ -1012,7 +1012,7 @@
 			{/if}
 			<div class="flex min-w-0 flex-wrap items-center gap-2">
 				<!-- On a phone one row to swipe: the first file has to stay above the bottom bar. -->
-				<div class="surface-well flex max-w-full flex-wrap gap-1.5 rounded-2xl p-1.5 pb-2 max-sm:flex-nowrap max-sm:overflow-x-auto" role="group" aria-label={t('deploy.sync.filter')}>
+				<div class="surface-well flex max-w-full flex-wrap gap-1.5 rounded-2xl p-1.5 pb-2 max-sm:flex-nowrap max-sm:overflow-x-auto" role="group" aria-label={t('deploy.sync.filter')} data-testid="deploy-filters">
 					{#each filters as option (option)}
 						<Button size="sm" variant={filter === option ? 'secondary' : 'ghost'} class="min-h-9 shrink-0 px-2.5 text-xs"
 								data-testid={`deploy-filter-${option}`} aria-pressed={filter === option} onclick={() => { filter = option; limit = 60; }}>

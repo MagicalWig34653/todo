@@ -131,7 +131,7 @@ test.afterAll(async () => {
  * Measures one view the way it scrolls on the phone: the page, and every wide scroll box (the card window scrolls in its
  * own box, so a too wide card moves inside it, not the page). Everything is scrolled once from top to bottom first, so
  * lazy images and content further down count too. Sideways strips meant to scroll (code blocks, tab bar, thumbnail strip,
- * board lanes) are fine; a wide box that scrolls or cuts its content sideways is not. Logs the measurement per view.
+ * board lanes, the Deploy file filters: decision 30.12., card 1115D023) are fine; a wide box that scrolls or cuts its content sideways is not. Logs the measurement per view.
  */
 async function expectNoSidewaysScroll(where: string) {
 	await page.evaluate(async () => {
@@ -150,7 +150,7 @@ async function expectNoSidewaysScroll(where: string) {
 		const doc = document.documentElement;
 		const width = doc.clientWidth;
 		const name = (el: Element) => `${el.tagName} [${el.getAttribute('data-testid') ?? ''}] ${String(el.getAttribute('class')).slice(0, 60)}`;
-		const meant = (el: Element) => el.matches('pre, [role=tablist], [data-testid=board], [data-testid=cc-board], [data-testid=card-gallery] *');
+		const meant = (el: Element) => el.matches('pre, [role=tablist], [data-testid=board], [data-testid=cc-board], [data-testid=card-gallery] *, [data-testid=deploy-filters]');
 		const held = (el: Element) => {
 			for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
 				if (p.classList.contains('truncate')) return true;
@@ -318,6 +318,13 @@ for (const scheme of ['light', 'dark'] as const) {
 		await openFirstFile(view);
 		await shot('deploy-vergleich', scheme);
 		await expectNoSidewaysScroll('deploy comparison, 335 files');
+		// The filters are one row to swipe: the row stays on the screen and its last filter can be brought into it.
+		const filters = view.getByTestId('deploy-filters');
+		const strip = (await filters.boundingBox())!;
+		expect(strip.x + strip.width, 'filter strip inside the screen').toBeLessThanOrEqual(375);
+		await view.getByTestId('deploy-filter-same').scrollIntoViewIfNeeded();
+		await expect(view.getByTestId('deploy-filter-same')).toBeInViewport({ ratio: 1 });
+		await filters.evaluate((el) => { el.scrollLeft = 0; });
 
 		await view.getByTestId('deploy-sync-open').first().click();
 		await expect(view.getByTestId('deploy-diff')).toBeVisible();
