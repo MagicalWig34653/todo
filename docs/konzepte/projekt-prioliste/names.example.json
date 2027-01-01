@@ -1,0 +1,66 @@
+{
+ "groups": {
+  "first": [
+   "Kundenwebsite",
+   "Newsletter",
+   "Zugangskontrolle"
+  ],
+  "important": [
+   "Heizungssteuerung",
+   "Todolino",
+   "Laborverwaltung",
+   "Karriereseite"
+  ],
+  "background": [
+   "Formular-Dienst",
+   "Wetter-App",
+   "Medikamenten-App"
+  ],
+  "paused": [
+   "Code-Prüfer"
+  ]
+ },
+ "long": {
+  "first": [
+   "Kundenwebsite",
+   "Newsletter",
+   "Zugangskontrolle"
+  ],
+  "important": [
+   "Heizungssteuerung",
+   "Todolino",
+   "Laborverwaltung",
+   "Karriereseite",
+   "Vereinskasse",
+   "Lagerliste",
+   "Zeiterfassung",
+   "Energiebericht",
+   "Spendenportal",
+   "Werkstattbuch"
+  ],
+  "background": [
+   "Formular-Dienst",
+   "Wetter-App",
+   "Medikamenten-App",
+   "Fotoarchiv",
+   "Rezeptbuch",
+   "Fahrtenbuch",
+   "Terminbuchung",
+   "Bibliothek",
+   "Mietverwaltung",
+   "Inventur",
+   "Wartungsplan",
+   "Schichtplan",
+   "Notenheft",
+   "Kantinenplan"
+  ],
+  "paused": [
+   "Code-Prüfer",
+   "Hofladen-Shop",
+   "Gartencafé",
+   "Kursplaner",
+   "Turnierplan",
+   "Pflanzenpass"
+  ]
+ }
+}
