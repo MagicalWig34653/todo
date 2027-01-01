@@ -417,7 +417,7 @@ G() { git -c user.name=t -c user.email=t@example -c init.defaultBranch=deploy "$
 mkdir -p "$g/src"; cp -R "$tmp/tree/deploy" "$tmp/tree/scripts" "$g/src/"; cp "$root/deploy/branch/gitignore" "$g/src/.gitignore"
 ( cd "$g/src" && G init -q && git add -A && G commit -qm one ) 
 git clone -q --depth 1 -b deploy "file://$g/src" "$g/server"
-sed -i.bak 's/^step "Neuestes Image-Tag suchen"/echo MARKER-NEW-VERSION\n&/' "$g/src/deploy/swarm/update.sh"; rm "$g/src/deploy/swarm/update.sh.bak"
+sed -i.bak 's/^dc_check_options$/&\necho MARKER-NEW-VERSION/' "$g/src/deploy/swarm/update.sh"; rm "$g/src/deploy/swarm/update.sh.bak"
 ( cd "$g/src" && G commit -qam two )
 gu() { lrc=0; env -i PATH="$tmp/bin:$PATH" bash "$g/server/deploy/swarm/update.sh" --env-file "$tmp/stack.env" "$@" </dev/null >"$tmp/out" 2>&1 || lrc=$?; }
 fresh; mv "$g/src" "$g/offline"; gu --redeploy --yes

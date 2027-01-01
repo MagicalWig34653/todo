@@ -106,11 +106,12 @@ Produktiv läuft das Backend als Docker-Swarm-Stack mit externer MariaDB. Für d
 git clone --branch deploy --depth 1 https://github.com/MagicalWig34653/todo.git
 cd todo
 deploy/swarm/setup.sh --dry-run          # dann ohne --dry-run; interaktiv oder --non-interactive --answers-file
-# später: git pull --ff-only && deploy/swarm/update.sh
+# später: deploy/swarm/update.sh          (holt die Skripte selbst; zurück: --rollback)
+# nur einmal bei altem update.sh vorher: git pull --ff-only
 ```
 
 - **`deploy`-Branch:** wird von `.github/workflows/deploy-branch.yml` bei jedem relevanten Push auf `main` automatisch fortgeschrieben (nie von Hand ändern). Inhalt: Setup-/Update-/Backup-/Restore-Skripte, Stack-Dateien, `BETRIEB.md`.
-- **`setup.sh` / `update.sh`:** Einstellungen, Secrets, Migration, Rolling Update und Prüfung; `update.sh` nimmt das neueste `sha-<commit>`-Image. Vor einem Update die Datenbank sichern (`scripts/backup-db.sh`).
+- **`setup.sh` / `update.sh`:** Einstellungen, Secrets, Migration, Rolling Update und Prüfung; `update.sh` holt die neuesten Betriebsdateien selbst und nimmt das neueste `sha-<commit>`-Image; `--rollback` geht auf den vorigen Stand zurück (ohne Rückbau der Datenbank), `--redeploy` rollt mit der aktuellen `.env` neu aus. Vor einem Update die Datenbank sichern (`scripts/backup-db.sh`, automatisch mit `DB_CONTAINER`).
 - **Image:** `ghcr.io/magicalwig34653/todo-backend`, Multi-Arch (`linux/amd64`, `linux/arm64`), enthält die PWA. Tags `edge`, `sha-<commit>`, `<version>`.
 - **OAuth-Issuer:** `OAUTH_ISSUER` (sonst abgeleitet aus `RP_ORIGIN`, in Produktion nie localhost) bestimmt die öffentliche Basis-URL der OAuth-/MCP-Discovery (ADR 0016). Nach einem Wechsel müssen sich Clients neu verbinden.
 - **Cleanup und Sync-Aufbewahrung:** `CLEANUP_INTERVAL_MINUTES` (Standard 360, `0` = aus) steuert den periodischen Cleanup-Task der Replikate, `SYNC_RETENTION_DAYS` (Standard 90, `0` = alles behalten) die Aufbewahrung des Sync-Protokolls; Clients mit älterem Cursor erhalten 410 `cursor_expired` und laden neu (ADR 0019).
