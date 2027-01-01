@@ -41,9 +41,23 @@ figure{margin:0}figcaption{font-weight:700;margin-bottom:4px}img{width:100%;disp
 rmSync(tmp);
 
 if (conceptFile) {
+	// The review sheets are too wide for paper: the PDF shows fewer, larger screenshots (all others are at the card).
+	const shot = (name, mm, label) => `<figure style="width:${mm}mm"><figcaption>${label}</figcaption><img src="${pathToFileURL(resolve(shots, `${name}.png`))}"></figure>`;
+	const row = (...figures) => `<div class="row">${figures.join('')}</div>`;
+	// The long phone list in two columns, with a little overlap.
+	const half = (top, label) => `<figure style="width:88mm"><figcaption>${label}</figcaption><div class="half"><img style="${top ? 'top:0' : 'bottom:0'}" src="${pathToFileURL(resolve(shots, 'long-phone-light.png'))}"></div></figure>`;
+	const printed = {
+		rechner: row(shot('drag-desktop-light', 180, 'Rechner, ein Projekt wird gezogen')),
+		tablet: row(shot('drag-tablet-light', 112, 'Tablet, beim Ziehen'), shot('list-phone-light', 66, 'Handy')),
+		'handy-ziehen': row(shot('drag-phone-light', 88, 'Handy, beim Ziehen, hell'), shot('drag-phone-dark', 88, 'dunkel')),
+		'lange-liste': row(half(true, '33 Projekte am Handy, oben'), half(false, 'und unten')),
+		'vorschlag-b': row(shot('flat-desktop-light', 105, 'Vorschlag B am Rechner')),
+		abschnitte: row(shot('moved-group-phone-light', 88, 'Nach Pfeil nach oben aus „Wichtig“'), shot('empty-section-phone-light', 88, '„Pausiert“ ist leer')),
+		'zustaende-hell': row(...[['loading', 'Lädt'], ['empty', 'Keine Projekte'], ['error', 'Speichern schlägt fehl'], ['offline', 'Ohne Verbindung'], ['conflict', 'Woanders geändert']].map(([n, l]) => shot(`${n}-phone-light`, 55, l).replace('<img', '<img class="top"')))
+	};
 	// Just enough Markdown for this one document: headings, lists, tables, images, bold, code.
 	const inline = (s) => s.replace(/[▲▼▸]/g, '<code>$&</code>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-		.replace(/!\[[^\]]*\]\(projekt-prioliste\/([\w-]+)\.jpg\)/g, (_, n) => `<img src="${pathToFileURL(resolve(out, `${n}.jpg`))}">`);
+		.replace(/!\[[^\]]*\]\(projekt-prioliste\/([\w-]+)\.jpg\)/g, (_, n) => printed[n] ?? '');
 	const body = readFileSync(conceptFile, 'utf8').trim().split(/\n\n+/).map((block) => {
 		const lines = block.split('\n');
 		if (block.startsWith('#')) return lines.map((l) => { const [, h, t] = l.match(/^(#+) (.*)/); return `<h${h.length}>${inline(t)}</h${h.length}>`; }).join('');
@@ -52,13 +66,16 @@ if (conceptFile) {
 			const tag = block.startsWith('-') ? 'ul' : 'ol';
 			return `<${tag}>${lines.map((l) => `<li class="${l.startsWith('  ') ? 'sub' : ''}">${inline(l.trim().replace(/^(-|\d+\.) /, ''))}</li>`).join('')}</${tag}>`;
 		}
-		return `<p>${inline(block)}</p>`;
+		return block.startsWith('![') ? inline(block) : `<p>${inline(block)}</p>`;
 	}).join('\n');
 	const file = join(resolve(out), 'concept.html');
 	writeFileSync(file, `<!doctype html><meta charset="utf-8"><style>
 body{font:10.5pt/1.45 'Helvetica Neue',Helvetica,'Arial Unicode MS',sans-serif;color:#111}h1{font-size:19pt}h2{font-size:13.5pt;margin-top:16pt}h3{font-size:11.5pt}
 h1,h2,h3{break-after:avoid}ul,ol{padding-left:16pt}li.sub{margin-left:16pt}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4pt 6pt;text-align:left;vertical-align:top}
-tr,img{break-inside:avoid}code{font:9.5pt Menlo,'Arial Unicode MS',monospace;overflow-wrap:anywhere}img{display:block;max-width:100%;max-height:250mm;border:1px solid #ccc;margin:3pt 0}</style>${body}`);
+tr,img{break-inside:avoid}code{font:9.5pt Menlo,'Arial Unicode MS',monospace;overflow-wrap:anywhere}img{display:block;max-width:100%;max-height:238mm;margin:0 auto;border:1px solid #ccc}
+.row{display:flex;flex-wrap:wrap;gap:4mm;justify-content:center;align-items:flex-start;margin:4pt 0}figure{margin:0;break-inside:avoid}figcaption{font-weight:700;font-size:9pt}
+.row img.top{height:108mm;width:100%;object-fit:cover;object-position:top}
+.half{position:relative;height:225mm;overflow:hidden}.half img{position:absolute;left:0;width:100%;max-height:none}</style>${body}`);
 	const pdf = await browser.newPage();
 	await pdf.goto(pathToFileURL(file).href);
 	await pdf.pdf({ path: join(out, 'projekt-prioliste.pdf'), format: 'A4', margin: { top: '12mm', bottom: '14mm', left: '12mm', right: '12mm' }, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: '<div style="font:8px Helvetica;width:100%;text-align:center"><span class="pageNumber"></span> / <span class="totalPages"></span></div>' });

@@ -139,7 +139,7 @@
 
 ## 22.12.2026: Prioliste der Projekte, Konzept (Karte 2A74BB01)
 
-- Nur Konzept und Mockups auf Branch `brain/project-priority-concept`: `docs/konzepte/projekt-prioliste.md` (Bilder neu erzeugen mit `projekt-prioliste/render.sh` und `compose.mjs`). Nichts gebaut.
+- Nur Konzept und Mockups auf Branch `brain/project-priority-concept`: `docs/konzepte/projekt-prioliste.md` (Bilder neu erzeugen mit `projekt-prioliste/render.sh` und `compose.mjs`). Nichts gebaut. Nach Abnahme 01.01.2027 ergänzt: Bilder zeigen „Zuletzt“ unter der Liste, PDF 10 Seiten mit den Entscheidungen auf Seite 1.
 - 25.12.: Konzept gegen `origin/main` (599424bd) abgeglichen (Seite „Projekte“, Favoriten, Stufe 3 im Startbestand). Damals zeigten die Mockups noch das alte Aussehen.
 - 01.01.2027 (f-1eac1139): Nachforderung der Abnahme erledigt: Mockups in der heutigen App (Handy, Tablet, Rechner, hell/dunkel, Zustände, 33 Projekte), Rückmeldung beim Abschnittswechsel, leere Abschnitte. PDF mit echten Namen nur an der Karte (`orchestrator/runtime/konzepte/f-1eac1139/`).
 - Offen: Linos Konzept-Review mit vier Entscheidungsfragen; **vorher nichts bauen**. Das Konzept liegt als Vorschlag in `main` (PR 240).
