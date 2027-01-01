@@ -215,7 +215,8 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
 		await expect(page.getByTestId('for-you-more')).toBeVisible();
 
 		const home = () => (wide ? page.getByTestId('area-forYou') : page.getByTestId('tab-forYou')).click();
-		const project = () => (wide ? page.locator('#main-nav [data-testid="project-item"]', { hasText: 'Gartenhaus' }).locator('button').first() : page.locator('main [data-testid="project-item"]', { hasText: 'Gartenhaus' }).locator('button').first());
+		// On a phone "Projekte" opens with the priority list, on a wide window the project is in the sidebar.
+		const project = () => (wide ? page.locator('#main-nav [data-testid="project-item"]', { hasText: 'Gartenhaus' }).locator('button').first() : page.locator('main [data-testid="priority-row"]', { hasText: 'Gartenhaus' }).getByTestId('priority-name'));
 		const toProjects = async () => {
 			await (wide ? page.getByTestId('area-projects') : page.getByTestId('tab-projects')).click();
 			await expect(project()).toBeVisible();
