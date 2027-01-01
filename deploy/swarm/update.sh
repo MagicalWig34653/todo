@@ -262,7 +262,7 @@ if [ "$BACKUP" = 1 ]; then
   say "Sicherung der Datenbank nach ${BACKUP_DIR} (abbrechen mit --skip-backup) ..."
   DB_NAME_VALUE="$(env_value DB_NAME)"
   DB_CONTAINER="$DB_CONTAINER_NAME" DB_NAME="${DB_NAME_VALUE:-todo}" "$SCRIPT_DIR/../../scripts/backup-db.sh" "$BACKUP_DIR" \
-    || die "Die Sicherung ist gescheitert; nichts geändert. Ursache oben. Ohne Sicherung weiter: update.sh --skip-backup"
+    || { rm -rf "${BACKUP_DIR:?}"; die "Die Sicherung ist gescheitert; nichts geändert. Ursache oben. Ohne Sicherung weiter: update.sh --skip-backup"; }
 fi
 
 # The tag that was running until now becomes the previous one (a moving tag cannot be gone back to).
