@@ -5,3 +5,4 @@
 deploy/swarm/stack.env
 deploy/swarm/stack.env.bak*
 .env.bak.*
+backups/
