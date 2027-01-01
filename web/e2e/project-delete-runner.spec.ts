@@ -73,6 +73,7 @@ test('while a computer is still working, the project stays and the page says why
 	for (const [device, size] of [['desktop', DESKTOP], ['tablet', TABLET], ['phone', PHONE]] as const) {
 		await page.setViewportSize(size);
 		await page.goto(device === 'phone' ? '/projects' : '/tasks');
+		if (device === 'phone') await page.getByTestId('projects-folders').click();
 		await askToDelete();
 		await item().getByRole('button', { name: 'Löschen', exact: true }).click();
 		await expect(page.getByTestId('notice')).toContainText(REFUSAL);

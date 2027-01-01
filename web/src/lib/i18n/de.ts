@@ -28,6 +28,7 @@ import { deAssistantChat } from './de-assistant-chat.js';
 import { dePhone } from './de-phone.js';
 import { deReactions } from './de-reactions.js';
 import { deSidebar } from './de-sidebar.js';
+import { dePriority } from './de-priority.js';
 
 export const de = {
 	...deDashboard,
@@ -37,6 +38,7 @@ export const de = {
 	...dePhone,
 	...deReactions,
 	...deSidebar,
+	...dePriority,
 	...deVoicePrivacy,
 	...deNotify,
 	...deNotifyProject,
@@ -255,11 +257,8 @@ export const de = {
 	'tasks.list': 'Liste',
 	'tasks.calendar': 'Kalender',
 	'projects.recent': 'Zuletzt',
-	'projects.yours': 'Deine Projekte',
 	'projects.progress': '{done} von {total} erledigt',
 	'projects.noTasks': 'Noch keine Aufgaben',
-	'projects.inSidebar': 'Alle Projekte, Favoriten und Teams stehen links in der Seitenleiste.',
-	'projects.inSidebarCollapsed': 'Alle Projekte, Favoriten und Teams stehen in der Seitenleiste. Die Taste „Seitenleiste einblenden“ holt sie zurück.',
 	'forYou.more': 'Weitere Ansichten',
 	'nav.today': 'Heute',
 	'nav.forYou': 'Für dich',
@@ -845,8 +844,6 @@ export const de = {
 	'projects.menu': 'Projektmenü: {name}',
 	'projects.favorite': 'Zu Favoriten hinzufügen',
 	'projects.unfavorite': 'Aus Favoriten entfernen',
-	'projects.moveUp': 'Nach oben',
-	'projects.moveDown': 'Nach unten',
 	'projects.moveToMenu': 'Verschieben nach …',
 	'project.color.0': 'Rot',
 	'project.color.1': 'Orange',

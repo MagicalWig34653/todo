@@ -7,6 +7,7 @@ Produktname: **Todolino** (technische Namen wie Repository, Module, Image und Do
 ## Produktüberblick
 
 - **Projekte und Aufgaben:** beliebig tiefe Projekthierarchie, jedes Projekt mit eigenen Kanban-Spalten und Darstellung (Liste oder Board), Unteraufgaben, Labels, Fälligkeit und geplante Bearbeitung getrennt, Priorität, Abhängigkeiten, Meilensteine, Wiederholungen, Suche mit gespeicherten Filtern.
+- **Vorrangliste:** eine Liste je Konto mit den Gruppen „Zuerst“, „Wichtig“, „Nebenbei“ und „Pausiert“; Projekte per Ziehen oder Pfeilen ordnen, die Seitenleiste und die Agenten folgen ihr ([Konzept](docs/konzepte/projekt-prioliste.md)).
 - **Zusammenarbeit:** Teams, Projektfreigaben mit vererbten Rechten (lesen, kommentieren, bearbeiten, verwalten), Aufgaben- und Projektkommentare, Aktivitätsfeed, Abnahmekriterien, Anhänge.
 - **Identität:** Passkeys (WebAuthn), mehrere benannte Passkeys, Sessions, Wiederherstellung per Einmalcode, Rate-Limits. Passwort-Login nur optional.
 - **Clients:** PWA (SvelteKit, vom Backend mit ausgeliefert) und SwiftUI-Apps für iOS, iPadOS, macOS und watchOS im [Apple-Repository](https://github.com/MagicalWig34653/todo-apple); beide nutzen dieselbe API und denselben Sync-Feed.
@@ -18,6 +19,10 @@ Produktname: **Todolino** (technische Namen wie Repository, Module, Image und Do
 ## Screenshots
 
 Echte Aufnahmen der PWA (Demo-Daten, Chromium mit virtuellem Passkey). Weitere unter [docs-site/screenshots/](docs-site/screenshots/).
+
+<img src="docs-site/screenshots/vorrang.png" alt="Vorrangliste der Projekte in vier Gruppen, die Seitenleiste in derselben Reihenfolge (Desktop)">
+
+*Vorrangliste der Projekte; die Seitenleiste folgt ihr (Desktop)*
 
 <img src="docs-site/screenshots/projekte-aufgaben.png" alt="Projektbaum mit frei verschachtelten Projekten und Aufgabenliste (Desktop)">
 

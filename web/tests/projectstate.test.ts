@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, createApi, type FetchLike, type Project, type ProjectPrefs } from '../src/lib/api';
-import { buildTree, compareSiblings, planDrop, planStep, siblingsOf } from '../src/lib/projectTree';
+import { buildTree, compareSiblings, planDrop, siblingsOf } from '../src/lib/projectTree';
 import { projectColor } from '../src/lib/boardLogic';
 import {
 	displayChangeToPrefs,
@@ -122,22 +122,17 @@ describe('sibling order and drop planning', () => {
 		// a parent that is not visible counts as top level
 		expect(siblingsOf(projects, null).map((x) => x.id)).toContain('orphan');
 	});
-	it('plans reorders among siblings without re-parenting', () => {
-		expect(planDrop(projects, 'c', 'b', 'before')).toEqual({ parentID: null, index: 0, reparent: false });
-		expect(planDrop(projects, 'b', 'a', 'after')).toEqual({ parentID: null, index: 1, reparent: false });
+	// The order of siblings is the priority list's; dragging in the tree only moves under another parent.
+	it('plans no reorder among siblings', () => {
+		expect(planDrop(projects, 'c', 'b', 'before')).toBeNull();
+		expect(planDrop(projects, 'b', 'a', 'after')).toBeNull();
 		expect(planDrop(projects, 'b', 'b', 'before')).toBeNull();
-		// dropping right where it already is
-		expect(planDrop(projects, 'b', 'a', 'before')).toBeNull();
 	});
 	it('plans moves under another parent and blocks cycles', () => {
 		expect(planDrop(projects, 'c', 'a', 'into')).toEqual({ parentID: 'a', index: 2, reparent: true });
 		expect(planDrop(projects, 'c', 'a1', 'before')).toEqual({ parentID: 'a', index: 0, reparent: true });
 		expect(planDrop(projects, 'a', 'a1', 'into')).toBeNull();
 		expect(planDrop(projects, 'a', 'a2', 'after')).toBeNull();
-	});
-	it('plans menu steps', () => {
-		expect(planStep(projects, 'b', -1)).toBeNull();
-		expect(planStep(projects, 'b', 1)).toEqual({ parentID: null, index: 1, reparent: false });
 	});
 });
 

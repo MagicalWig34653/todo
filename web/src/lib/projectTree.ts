@@ -6,8 +6,11 @@ export interface ProjectNode {
 	children: ProjectNode[];
 }
 
-/** Sibling order of ADR 0012: the viewer's position first (unpositioned last), then createdAt, then id. */
+/** Sibling order: the priority list first, then the viewer's position (ADR 0012), then createdAt, then id. */
 export function compareSiblings(a: Project, b: Project): number {
+	const ra = a.priorityRank ?? Number.POSITIVE_INFINITY;
+	const rb = b.priorityRank ?? Number.POSITIVE_INFINITY;
+	if (ra !== rb) return ra < rb ? -1 : 1;
 	const pa = a.position ?? Number.POSITIVE_INFINITY;
 	const pb = b.position ?? Number.POSITIVE_INFINITY;
 	if (pa !== pb) return pa < pb ? -1 : 1;
@@ -47,7 +50,7 @@ export function siblingsOf(projects: Project[], parentID: string | null, without
 
 export type DropZone = 'before' | 'after' | 'into';
 export interface DropPlan {
-	/** New (or unchanged) parent as the viewer sees it. */
+	/** New parent as the viewer sees it. */
 	parentID: string | null;
 	/** Index among the siblings of that parent, without the moved project. */
 	index: number;
@@ -56,8 +59,9 @@ export interface DropPlan {
 }
 
 /**
- * Where a project lands when dropped on `target` in `zone`. Returns null for impossible drops
- * (onto itself or into its own subtree, which the backend would reject as a cycle) and for no-ops.
+ * Where a project lands when dropped on `target` in `zone`. Only a new parent: the order of siblings is the priority list
+ * and is changed there. Returns null for impossible drops (onto itself or into its own subtree, which the backend would
+ * reject as a cycle) and for drops that keep the parent.
  */
 export function planDrop(projects: Project[], dragID: string, targetID: string, zone: DropZone): DropPlan | null {
 	const drag = projects.find((p) => p.id === dragID);
@@ -65,30 +69,14 @@ export function planDrop(projects: Project[], dragID: string, targetID: string, 
 	if (!drag || !target || dragID === targetID) return null;
 	if (selfAndDescendants(projects, dragID).has(targetID)) return null;
 	const parentID = zone === 'into' ? target.id : visibleParent(projects, target);
+	if (visibleParent(projects, drag) === parentID) return null;
 	const siblings = siblingsOf(projects, parentID, dragID);
 	let index = siblings.length;
 	if (zone !== 'into') {
 		const at = siblings.findIndex((s) => s.id === targetID);
 		index = zone === 'before' ? at : at + 1;
 	}
-	const reparent = visibleParent(projects, drag) !== parentID;
-	if (!reparent) {
-		const current = siblingsOf(projects, parentID).findIndex((s) => s.id === dragID);
-		if (current === index) return null;
-	}
-	return { parentID, index, reparent };
-}
-
-/** Plan for "move up/down" menu items; null at the edges. */
-export function planStep(projects: Project[], id: string, direction: -1 | 1): DropPlan | null {
-	const p = projects.find((x) => x.id === id);
-	if (!p) return null;
-	const parentID = visibleParent(projects, p);
-	const list = siblingsOf(projects, parentID);
-	const at = list.findIndex((s) => s.id === id);
-	const to = at + direction;
-	if (at < 0 || to < 0 || to >= list.length) return null;
-	return { parentID, index: to, reparent: false };
+	return { parentID, index, reparent: true };
 }
 
 /** Projects a card of `currentID` may be moved to: every other one with edit right, as the tree shows them. */

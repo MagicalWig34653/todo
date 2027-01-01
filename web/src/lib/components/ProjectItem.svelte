@@ -3,7 +3,8 @@
 	import { needSentence } from '#lib/lockSentences.js';
 	import { tick } from 'svelte';
 	import type { Project } from '#lib/api.js';
-	import { selfAndDescendants, type ProjectNode, flatten, buildTree, planDrop, planStep, type DropPlan, type DropZone } from '#lib/projectTree.js';
+	import { selfAndDescendants, type ProjectNode, flatten, buildTree, planDrop, visibleParent, type DropPlan, type DropZone } from '#lib/projectTree.js';
+	import { rowOf } from '#lib/priorityList.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { t } from '#lib/i18n/index.js';
@@ -62,8 +63,13 @@
 	/** Disabled menu entries explain which role is missing instead of vanishing. */
 	const needManage = $derived(can(role, 'editProject') ? undefined : needSentence(project, 'manage'));
 	const needOwner = $derived(mine ? undefined : t('share.transferNotAllowed'));
-	const up = $derived(planStep(all, project.id, -1));
-	const down = $derived(planStep(all, project.id, 1));
+	/** Only sub-projects can choose: count like the parent (no row of their own in the priority list) or not. */
+	const subproject = $derived(visibleParent(all, project) !== null);
+	function toggleOwnPlace() {
+		const anchor = rowOf(all, project.id);
+		if (project.priorityInherited && anchor) void workspace.placeProject(project.id, project.priorityGroup!, anchor);
+		else void workspace.placeProject(project.id, null, null);
+	}
 	let zone = $state<DropZone | null>(null);
 	const targets = $derived.by(() => {
 		const blocked = selfAndDescendants(all, project.id);
@@ -275,8 +281,9 @@
 				{#if needManage}<LockNote class="max-w-64 px-2.5 py-1.5" sentence={needManage} testid="project-item-lock" />{/if}
 				<MenuItem disabled={!!needManage} title={needManage} onclick={() => { open('rename'); close(); }}>{t('common.rename')}</MenuItem>
 				<MenuItem disabled={!!needManage} title={needManage} onclick={() => { open('sub'); close(); }}>{t('projects.addSub')}</MenuItem>
-				<MenuItem disabled={!up} testid="project-move-up" onclick={() => { if (up) onreorder(project, up); close(); }}>{t('projects.moveUp')}</MenuItem>
-				<MenuItem disabled={!down} testid="project-move-down" onclick={() => { if (down) onreorder(project, down); close(); }}>{t('projects.moveDown')}</MenuItem>
+				{#if subproject}
+					<MenuItem testid="project-own-place" onclick={() => { toggleOwnPlace(); close(); }}>{project.priorityInherited ? t('priority.ownPlace') : t('priority.likeParent')}</MenuItem>
+				{/if}
 				<MenuItem testid="project-move-to" disabled={!!needManage} title={needManage} onclick={() => { open('move'); close(); }}>{t('projects.moveToMenu')}</MenuItem>
 				<MenuItem onclick={() => { onshare(project); close(); }}>{t('project.share')}</MenuItem>
 				<MenuItem danger disabled={!!needOwner} title={needOwner} onclick={() => { open('delete'); close(); }}>{t('common.delete')}</MenuItem>

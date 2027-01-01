@@ -25,7 +25,10 @@ async function call<T>(page: Page, method: 'post' | 'put' | 'get', url: string, 
 const task = async (p: Page, projectID: string, title: string) => (await call<{ id: string }>(p, 'post', '/v1/tasks', { projectID, title })).id;
 // The sidebar on desktop; on phones the project tree lives in the area "Projekte" (UX step 3, no drawer).
 const sidebar = (p: Page) => p.locator('#main-nav, [data-testid=projects-view]');
-const phoneProjects = (p: Page) => p.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Projekte' }).click();
+const phoneProjects = async (p: Page) => {
+	await p.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Projekte' }).click();
+	await p.getByTestId('projects-folders').click();
+};
 const projectRow = (p: Page, name: string) => sidebar(p).getByRole('button', { name: new RegExp(`^${name}`) });
 
 /** Phone tab "Für dich": the mark sits beside the icon with room to spare, and its warning icon is big enough to read (acceptance round 2). */

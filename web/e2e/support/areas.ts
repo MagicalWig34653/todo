@@ -15,6 +15,8 @@ export async function projectTree(page: Page): Promise<Locator> {
 	await tab.click();
 	const view = page.getByTestId('projects-view');
 	await expect(view).toBeVisible();
+	// The tree stands under "Ordner"; the priority list comes first.
+	await view.getByTestId('projects-folders').click();
 	return view;
 }
 
