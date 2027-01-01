@@ -1446,6 +1446,7 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - `position` der Geschwister wird beim Verschieben mitgeschrieben. Grund: Die Apple-App und alte Clients sortieren danach; so folgen sie ohne Update.
 - Runner-Aufträge bekommen `priorities:write` nicht. Grund: Ein Auftrag soll nicht ändern, was als Nächstes bearbeitet wird.
 - Den Verlauf zeigt nur die Web-App (kein MCP-Werkzeug), wie im Konzept. Der Startbestand aus `BRIEFING.md` wird nicht per Migration eingetragen (öffentliches Repository), sondern nach dem Deploy in der Liste oder per MCP.
+- 01.01.2027: Sieht eine beschränkte Verbindung ein Unterprojekt, aber nicht dessen Oberprojekt, nennt sie trotzdem die geerbte Gruppe. Grund: Es ist der wirksame Vorrang, nach dem gearbeitet wird; Name und Platzzahl verborgener Projekte bleiben unsichtbar.
 
 ## 23.12.2026: PWA liest Kartenlisten schlank (Karte 39D94974, f-8c147932)
 

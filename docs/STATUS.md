@@ -84,6 +84,13 @@
 - Bilder und Soll/Ist: `docs/screenshots/decision-stack/` (`INVENTAR.md`). Der Abnahmebericht f-58d62e49 lag nur auf dem Mac und ist nicht abgearbeitet.
 - Offen: Push/PR/CI (vom Mac), Vergleich mit dem Entwurf (auf der VM nicht lesbar), Vergleichsbilder des Katalogs im festen Image neu erzeugen, Bilder an die Karte hängen.
 
+## 01.01.2027: Vorrangliste der Projekte gebaut (Karte `3A730C9E`, f-a143bf8d; Branch `brain/priority-list-3a730c9e`; Server, MCP, PWA; kein Deploy)
+
+- **Gebaut (Schritte 1–3 aus [Konzept](konzepte/projekt-prioliste.md)):** Liste je Konto mit vier Gruppen unter „Projekte“ (Ziehen, Pfeile, Rückgängig, Verlauf), Seitenleiste in derselben Reihenfolge, Handy mit Umschalter „Vorrang / Ordner“, eigener Platz für Unterprojekte über das Projektmenü.
+- **Für Agenten:** MCP `set_project_priority` mit eigenem Recht `priorities:write` (nicht für Runner-Aufträge), `list_projects` und Aufgabensuche nennen Gruppe und Platz.
+- **Entfallen:** „Nach oben/unten“ im Projektmenü, Umsortieren per Ziehen im Baum (Ziehen dort hängt nur noch um), der Kasten „Deine Projekte“.
+- **Offen:** Schritt 4 (Orchestrator umstellen), Startbestand aus `BRIEFING.md` einmalig eintragen (nach dem Deploy), Verlauf nicht über MCP, Apple-App zeigt die Gruppen nicht.
+
 ## 26.12.2026: „Für dich“ neueste zuerst (Karte `229A5A87`, f-48fa4710; Branch `brain/for-you-newest-first-229a5a87`, kein Deploy)
 
 ## 29.12.2026: Verbindungslimit je FTP-Ziel und rotes `main` (Karte `CD765F30`, f-dab92324; Branch `brain/ftp-connection-limit-cd765f30`, kein Deploy)
