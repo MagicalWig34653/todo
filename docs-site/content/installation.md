@@ -22,12 +22,23 @@ deploy/swarm/setup.sh               # interaktiv; auch --non-interactive --answe
 ## Update
 
 ```sh
-git pull --ff-only
-deploy/swarm/update.sh --dry-run
 deploy/swarm/update.sh
 ```
 
-`update.sh` ermittelt den neuesten `sha-<commit>`-Tag auf GHCR, schreibt ihn in die Env-Datei, führt die Migration mit dem neuen Image aus und startet das Rolling Update. Vorher die Datenbank sichern (`scripts/backup-db.sh`).
+`update.sh` holt zuerst selbst die neuesten Betriebsdateien und startet sich neu; eigene Änderungen bleiben. Dann ermittelt es den neuesten `sha-<commit>`-Tag auf GHCR, schreibt ihn in die Env-Datei, führt die Migration mit dem neuen Image aus und startet das Rolling Update.
+
+Nur bei einer Installation, die noch das alte `update.sh` hat, ist **einmal** vorher `git pull --ff-only` nötig.
+
+Weitere Aufrufe von `update.sh`:
+
+- `--dry-run`: zeigt, was passieren würde
+- `--rollback`: zurück auf den Stand vor dem letzten Update
+- `--redeploy`: denselben Stand mit der aktuellen .env neu ausrollen
+- `--skip-backup`: Update ohne Sicherung und ohne Nachfrage danach
+
+`--rollback` ändert nur das Image; das Datenbankschema bleibt auf dem neueren Stand. Er geht ab dem ersten Update mit dem neuen Skript.
+
+Vor einem Update die Datenbank sichern: Läuft die MariaDB als Container auf demselben Server, in `.env` `DB_CONTAINER=<Name>` setzen, dann sichert `update.sh` selbst nach `backups/`. Sonst mit `scripts/backup-db.sh` von Hand.
 
 ## Wichtige Einstellungen
 
@@ -49,4 +60,4 @@ deploy/swarm/update.sh
 
 ## Was nicht belegt ist
 
-Der Server-Klon des Branches und der Mehrknoten-Betrieb (Rollout und Rollback) sind nicht real getestet, TLS und Reverse Proxy liegen außerhalb des Stacks. Der Stand steht im [Status](status.html).
+Installation, Update und Rollback sind in einem Wegwerf-Swarm mit einem Knoten geprüft. Der Mehrknoten-Betrieb ist nicht real getestet, TLS und Reverse Proxy liegen außerhalb des Stacks. Der Stand steht im [Status](status.html).
