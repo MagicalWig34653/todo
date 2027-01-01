@@ -376,12 +376,14 @@ rm -f "$S/deploy.log" "$tmp/reg.log"; lu "" --rollback --yes
 expect "rollback: previous tag is live again, the other one is now previous" eq "$(envtag)/$(prevtag)/$lrc" "$old_tag/$new_tag/0"
 expect "rollback: no migration" logged deploy.log "skipmig=1"
 expect "rollback: works without the registry" eq "$(nreg)" none
+expect "rollback: the step names fit going back" eq "$(grep -c 'Schritt 1/6: Vorigen Stand nachsehen\|Schritt 5/6: Rolling Update ohne Migration starten' "$tmp/out")" 2
 fresh; lu "" --rollback --yes
 expect "rollback without a previous tag: stops and changes nothing" eq "$lrc/$(envtag)/$([ -e "$S/deploy.log" ] && echo deployed)" "1/$old_tag/"
 expect "rollback without a previous tag: says why" grep -qF "Kein voriger Stand" "$tmp/out"
 fresh "TODO_IMAGE_TAG_PREVIOUS=$new_tag"; lu "" --redeploy --yes
 expect "redeploy: same tag, previous untouched, deployed" eq "$lrc/$(envtag)/$(prevtag)/$(grep -c '^envtag=' "$S/deploy.log")" "0/$old_tag/$new_tag/1"
 expect "redeploy: runs without the registry" eq "$(nreg)" none
+expect "redeploy: the first step does not claim a search" grep -qF "Schritt 1/6: Aktuellen Stand nachsehen" "$tmp/out"
 fresh; sed -i.x '/^TODO_IMAGE_TAG=/d' "$tmp/stack.env"; lu "" --redeploy --yes
 expect "redeploy without a tag in the env file: the stack default edge" eq "$lrc/$(envtag)" "0/edge"
 fresh; lu "" --rollback --redeploy --yes
@@ -406,6 +408,7 @@ expect "--skip-backup: the confirmation no longer asks about a backup" eq "$lrc/
 fresh; lockfix 0 update.sh here lino $$ "$old_tag"
 ( cd "$tmp/tree" && env -i PATH="$tmp/bin:$PATH" STACK=todo TODO_DEPLOY_LOCK_TOKEN=tok-other TODO_SKIP_MIGRATION=1 TODO_IMAGE_TAG="$old_tag" bash scripts/real-swarm-deploy.sh ) >"$tmp/out" 2>&1
 rc=$?
+expect "swarm-deploy.sh: the closing line is German" grep -qF "Migration übersprungen; Rolling Update" "$tmp/out"
 expect "swarm-deploy.sh with TODO_SKIP_MIGRATION: rolls out without a migration" eq "$rc/$(grep -c '_migrate=0\|--replicas 1 todo_migrate' "$S/docker.log")/$(grep -c 'docker stack deploy' "$S/docker.log")" "0/0/1"
 
 # ---- 5. the operating files fetch themselves (branch deploy)
