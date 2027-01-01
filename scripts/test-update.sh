@@ -391,6 +391,10 @@ expect "backup: runs before the tag is written" logged backup.log "backup contai
 expect "backup: before the env file changes" logged backup.log "envtag=$old_tag"
 fresh "DB_CONTAINER=mydb"; echo 1 > "$S/backup_rc"; lu "" --tag "$new_tag" --yes
 expect "backup fails: nothing is deployed, lock released" eq "$([ "$lrc" != 0 ] && echo stopped)/$(envtag)/$([ -e "$S/deploy.log" ] && echo deployed)/$(haslock && echo locked)" "stopped/$old_tag//"
+rm -rf "$tmp/tree/backups"; cp "$tmp/tree/scripts/backup-db.sh" "$tmp/backup-stub"; sed -i.x 's|^exit|mkdir -p "$1"; exit|' "$tmp/tree/scripts/backup-db.sh"
+fresh "DB_CONTAINER=mydb"; echo 1 > "$S/backup_rc"; lu "" --tag "$new_tag" --yes
+expect "backup fails: the half written backup folder is removed" eq "$(ls "$tmp/tree/backups" | wc -l | tr -d ' ')" 0
+cp "$tmp/backup-stub" "$tmp/tree/scripts/backup-db.sh"
 fresh "DB_CONTAINER=mydb"; lu "" --tag "$new_tag" --yes --skip-backup
 expect "--skip-backup: no backup, update runs" eq "$lrc/$(envtag)/$([ -e "$S/backup.log" ] && echo backup)" "0/$new_tag/"
 fresh "DB_CONTAINER=mydb" "TODO_IMAGE_TAG_PREVIOUS=$new_tag"; lu "" --rollback --yes; lu "" --redeploy --yes
