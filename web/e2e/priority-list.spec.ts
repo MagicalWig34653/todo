@@ -220,11 +220,12 @@ test('text at 200 %: everything stays readable and in order, nothing scrolls sid
 	for (const { device, size, css } of cases) {
 		await page.setViewportSize(DESKTOP);
 		await page.goto('/projects');
+		await expect(list().getByTestId('priority-name').first()).toBeVisible();
 		const order = await list().getByTestId('priority-name').locator('> span:first-child').allTextContents();
 		await page.setViewportSize(size);
 		await page.goto('/projects');
 		if (css) await page.addStyleTag({ content: css });
-		await expect(list()).toBeVisible();
+		await expect(list().getByTestId('priority-name')).toHaveCount(order.length);
 		await waitForStableVisuals(page);
 		expect(await list().getByTestId('priority-name').locator('> span:first-child').allTextContents()).toEqual(order);
 		// No sideways scrolling, no name or key cut off at an edge.
