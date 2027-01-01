@@ -96,7 +96,12 @@ test('measure opening a project (desktop and phone, light and dark)', async ({ b
 			await page.waitForTimeout(1500);
 			const t0 = await page.evaluate(() => performance.now());
 			if (name === 'mobile') await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Projekte' }).click();
-			await page.getByTestId('project-item').filter({ hasText: 'Tempoprojekt' }).getByRole('button', { name: /Tempoprojekt/ }).first().click();
+			// A phone opens "Projekte" with the priority list, a wide window has the project in the sidebar.
+			const entry =
+				name === 'mobile'
+					? page.getByTestId('priority-row').filter({ hasText: 'Tempoprojekt' }).getByTestId('priority-name')
+					: page.getByTestId('project-item').filter({ hasText: 'Tempoprojekt' }).getByRole('button', { name: /Tempoprojekt/ });
+			await entry.first().click();
 			await expect(page.getByText('Karte 30', { exact: true })).toBeVisible({ timeout: 60_000 });
 			const openMs = Math.round((await page.evaluate(() => performance.now())) - t0);
 			// Deliberate real performance-observer sampling window (LCP/CLS/INP and late resource entries).

@@ -230,9 +230,9 @@
 						{#each rows as p (p.id)}
 							{@const parent = parentName(p)}
 							<li class={['relative flex min-h-13 items-center gap-1.5 py-1 menu:min-h-11', drag?.id === p.id && 'opacity-30']} data-row={p.id} data-testid="priority-row">
-								{#if line === p.id}<div class="pointer-events-none absolute z-[60] inset-x-0 -top-0.5 h-1 rounded-full bg-(--signal)" data-testid="priority-drop-line"></div>{/if}
-								{#if line === 'end' && p.id === rows.at(-1)?.id}<div class="pointer-events-none absolute z-[60] inset-x-0 -bottom-0.5 h-1 rounded-full bg-(--signal)" data-testid="priority-drop-line"></div>{/if}
-								<Button variant="ghost" size={key} class={['text-muted-foreground w-8 shrink-0 cursor-grab touch-none [@media(pointer:coarse)]:h-11']} tabindex={-1} disabled={!online} aria-label={t('priority.drag', { name: p.name })} onpointerdown={(e: PointerEvent) => lift(e, p.id)}>
+								{#if line === p.id}<div class="pointer-events-none absolute z-[60] inset-x-0 -top-0.5 h-1 rounded-full bg-(--signal) ring-1 ring-foreground/60" data-testid="priority-drop-line"></div>{/if}
+								{#if line === 'end' && p.id === rows.at(-1)?.id}<div class="pointer-events-none absolute z-[60] inset-x-0 -bottom-0.5 h-1 rounded-full bg-(--signal) ring-1 ring-foreground/60" data-testid="priority-drop-line"></div>{/if}
+								<Button variant="ghost" size={key} class={['text-muted-foreground w-8 shrink-0 cursor-grab touch-none [@media(pointer:coarse)]:h-11']} tabindex={-1} disabled={!online} aria-hidden="true" data-testid="priority-grip" onpointerdown={(e: PointerEvent) => lift(e, p.id)}>
 									<GripVertical aria-hidden="true" />
 								</Button>
 								{@render face(p)}
@@ -274,7 +274,7 @@
 </div>
 
 {#if drag && dragged}
-	<div class="surface-module pointer-events-none fixed z-50 flex min-h-13 -rotate-1 items-center gap-1.5 rounded-xl px-1 shadow-2xl ring-2 ring-(--signal)" style:top="{drag.y - drag.offset}px" style:left="{drag.left}px" style:width="{drag.width}px" aria-hidden="true">
+	<div class="surface-module pointer-events-none fixed z-50 flex min-h-13 -rotate-1 items-center gap-1.5 rounded-xl px-1 shadow-2xl ring-2 ring-(--signal)" style:top="{drag.y - drag.offset}px" style:left="{drag.left + drag.width * 0.4}px" style:width="{drag.width * 0.6}px" aria-hidden="true" data-testid="priority-lifted">
 		<span class="text-muted-foreground flex w-8 shrink-0 justify-center"><GripVertical class="size-4" /></span>
 		{@render face(dragged)}
 		<span class="min-w-0 flex-1 px-1 text-sm font-medium [overflow-wrap:anywhere]">{dragged.name}</span>

@@ -15,7 +15,6 @@ export const dePriority = {
 	'priority.hint.paused': 'Ruht.',
 	'priority.emptyGroup': 'Noch nichts hier. Zieh ein Projekt hierher oder nutze die Pfeile.',
 	'priority.empty': 'Noch keine Projekte. Leg eins an, dann kannst du es hier einordnen.',
-	'priority.drag': '{name} ziehen',
 	'priority.up': '{name} nach oben',
 	'priority.down': '{name} nach unten',
 	'priority.inParent': 'in {name}',
