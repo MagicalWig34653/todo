@@ -12,6 +12,7 @@ TODO_STACK	Image und Replikate	text:stackname	todo			31		envOnly	0	Name des Swar
 DB_HOST	Datenbank	text:dbhost				253		envOnly	0	Host der externen MariaDB (von allen Swarm-Knoten erreichbar). Pflicht.
 DB_PORT	Datenbank	int	3306		1	65535		envOnly	0	Port der MariaDB.
 DB_NAME	Datenbank	text:dbident	todo			64		envOnly	0	Name der Datenbank.
+DB_CONTAINER	Datenbank	text:stackname?				128		envOnly	0	Name des MariaDB-Containers auf diesem Server (braucht MARIADB_ROOT_PASSWORD im Container). Gesetzt: update.sh sichert die Datenbank vor jedem Update nach backups/. Leer: vorher selbst sichern.
 DB_USER	Datenbank	text:dbuser	todo			64		envOnly	0	Datenbank-Benutzer. Das Passwort liegt im Swarm-Secret, nie in dieser Datei.
 RP_ID	Anwendung	text:host	localhost			253		envOnly	0	WebAuthn-Domain (nackte Domain, ohne Schema und Port). Eine Änderung macht vorhandene Passkeys unbrauchbar.
 RP_ORIGIN	Anwendung	text:origin	http://localhost:38080			255		envOnly	0	Exakte Browser-Adresse (https://host[:port], ohne Pfad); muss zur Adresse im Browser passen.

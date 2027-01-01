@@ -13,3 +13,4 @@ build/
 __pycache__/
 deploy/swarm/stack.env
 deploy/swarm/stack.env.bak*
+backups/

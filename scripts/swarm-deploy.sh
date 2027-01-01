@@ -105,25 +105,28 @@ elif ! docker service inspect "${STACK}_migrate" >/dev/null 2>&1 || migrate_secr
   # Keep the backend on the image it runs now; it is updated only after the migration succeeded.
   TODO_IMAGE_TAG=$running_tag BACKEND_REPLICAS=$current BACKEND_PINNED_EFFECTIVE_REPLICAS=$current_pinned docker stack deploy --resolve-image never "${compose_args[@]}" "$STACK"
 fi
-old_tasks=$(docker service ps --no-trunc --format '{{.ID}}' "${STACK}_migrate")
-docker service scale "${STACK}_migrate=0" >/dev/null
-migration_running=1
-docker service update --detach --image "$image" --force --replicas 1 "${STACK}_migrate" >/dev/null
-for ((i=0; i<120; i++)); do
-  task=''
-  while IFS= read -r candidate; do
-    if ! grep -Fxq "$candidate" <<< "$old_tasks"; then task=$candidate; break; fi
-  done < <(docker service ps --no-trunc --format '{{.ID}}' "${STACK}_migrate")
-  if [[ -z "$task" ]]; then sleep 2; continue; fi
-  state=$(docker inspect --format '{{.Status.State}}' "$task")
-  case "$state" in
-    complete) migration_running=0; break ;;
-    failed|rejected) migration_running=0; migration_failed_report "$task"; exit 1 ;;
-  esac
-  sleep 2
-done
-[[ $i -lt 120 ]] || { echo 'Die Migration wurde nach 4 Minuten nicht fertig. Prüfen: docker service ps --no-trunc '"${STACK}_migrate"'; danach deploy/swarm/update.sh erneut starten.' >&2; exit 1; }
+# TODO_SKIP_MIGRATION=1 (update.sh --rollback): an older image goes out again, the schema stays as it is.
+if [[ "${TODO_SKIP_MIGRATION:-0}" != 1 ]]; then
+  old_tasks=$(docker service ps --no-trunc --format '{{.ID}}' "${STACK}_migrate")
+  docker service scale "${STACK}_migrate=0" >/dev/null
+  migration_running=1
+  docker service update --detach --image "$image" --force --replicas 1 "${STACK}_migrate" >/dev/null
+  for ((i=0; i<120; i++)); do
+    task=''
+    while IFS= read -r candidate; do
+      if ! grep -Fxq "$candidate" <<< "$old_tasks"; then task=$candidate; break; fi
+    done < <(docker service ps --no-trunc --format '{{.ID}}' "${STACK}_migrate")
+    if [[ -z "$task" ]]; then sleep 2; continue; fi
+    state=$(docker inspect --format '{{.Status.State}}' "$task")
+    case "$state" in
+      complete) migration_running=0; break ;;
+      failed|rejected) migration_running=0; migration_failed_report "$task"; exit 1 ;;
+    esac
+    sleep 2
+  done
+  [[ $i -lt 120 ]] || { echo 'Die Migration wurde nach 4 Minuten nicht fertig. Prüfen: docker service ps --no-trunc '"${STACK}_migrate"'; danach deploy/swarm/update.sh erneut starten.' >&2; exit 1; }
+fi
 BACKEND_REPLICAS=$replicas BACKEND_PINNED_EFFECTIVE_REPLICAS=$pinned_replicas docker stack deploy --resolve-image never "${compose_args[@]}" "$STACK"
 # PINNED_NODE removed: drop the now empty backend-pinned service (stack deploy does not prune).
 placement_pinned_cleanup "$STACK" || exit 2
-echo "Migration complete; rollout started for $replicas replicas${PINNED_NODE:+ (+ $pinned_replicas pinned on $PINNED_NODE)}. Check health before accepting rollout."
+echo "$([[ "${TODO_SKIP_MIGRATION:-0}" == 1 ]] && echo 'Migration skipped' || echo 'Migration complete'); rollout started for $replicas replicas${PINNED_NODE:+ (+ $pinned_replicas pinned on $PINNED_NODE)}. Check health before accepting rollout."

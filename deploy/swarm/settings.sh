@@ -1035,22 +1035,22 @@ $(printf '%s\n' "${CHK_ERR[@]}")"
     return 0
   fi
   [ -x "$UPDATE_SCRIPT" ] || { ui_msg "Anwenden" "$UPDATE_SCRIPT nicht gefunden oder nicht ausführbar."; return 0; }
-  # update.sh ohne --tag fragt die Registry nach dem neuesten Image. Hier soll nur die Konfiguration ausgerollt werden: der Tag bleibt.
+  # update.sh --redeploy: only the configuration is rolled out, the tag stays and no new operating files are fetched.
   tag="$(file_val TODO_IMAGE_TAG)"; tag="${tag:-$STACK_DEFAULT_TAG}"
   wt --title "$(crumb Anwenden)" --cancel-button Zurück --menu "Nichts wird ohne Bestätigung ausgerollt. Image-Tag bleibt: $tag" @H @W 3 \
-    A "Einstellungen ausrollen (update.sh --tag $tag --force)" \
-    D "Trockenlauf anzeigen (update.sh --dry-run, ändert nichts)" || return 0
+    A "Einstellungen ausrollen (update.sh --redeploy)" \
+    D "Trockenlauf anzeigen (update.sh --redeploy --dry-run, ändert nichts)" || return 0
   choice="$WT_OUT"
   case "$choice" in
     A)
       ui_yesno "Ausrollen bestätigen" "update.sh führt aus: Migration der externen Datenbank, danach Rolling Update der API mit den Werten aus $ENV_FILE (Image-Tag bleibt $tag). Ist die Datenbank gesichert (scripts/backup-db.sh)? Jetzt ausrollen?" --defaultno || { ui_msg "Anwenden" "Es wurde nichts ausgerollt. Mit Ja bestätigen oder später erneut Anwenden wählen."; return 0; }
       clear 2>/dev/null || true
-      "$UPDATE_SCRIPT" --env-file "$ENV_FILE" --tag "$tag" --force --yes || echo "update.sh endete mit einem Fehler."
+      "$UPDATE_SCRIPT" --env-file "$ENV_FILE" --redeploy --yes || echo "update.sh endete mit einem Fehler."
       read -r -p "Enter zum Zurückkehren ... " _ || true
       env_load ;;
     D)
       clear 2>/dev/null || true
-      "$UPDATE_SCRIPT" --env-file "$ENV_FILE" --tag "$tag" --force --dry-run || echo "update.sh --dry-run endete mit einem Fehler."
+      "$UPDATE_SCRIPT" --env-file "$ENV_FILE" --redeploy --dry-run || echo "update.sh --dry-run endete mit einem Fehler."
       read -r -p "Enter zum Zurückkehren ... " _ || true ;;
   esac
   return 0

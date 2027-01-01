@@ -424,13 +424,13 @@ check "apply: without confirmation nothing is rolled out" nolines "$WORK/log.rol
 check "apply: the confirmation text names the database backup" grep -q 'Datenbank' "$WORK/log"
 check "apply: a No at the confirmation says that nothing was rolled out" grep -q 'nichts ausgerollt' "$WORK/log"
 menu '0|Anwenden' '0|A' '0|' '1|'
-check "apply: with confirmation update.sh runs with the env file, the current tag and --yes" bash -c "grep -q 'update.sh --env-file $ENVF --tag sha-abc1234 --force --yes' '$WORK/log.rollout'"
+check "apply: with confirmation update.sh runs with the env file, --redeploy (same tag, no fetch) and --yes" bash -c "grep -q 'update.sh --env-file $ENVF --redeploy --yes' '$WORK/log.rollout'"
 check "apply: exactly one roll-out call" eq "$(grep -c . "$WORK/log.rollout")" 1
 menu '0|Anwenden' '0|D' '1|'
 check "apply: the dry run calls update.sh --dry-run" grep -q -- '--dry-run' "$WORK/log.rollout"
 fresh; sed -i.tmp '/^TODO_IMAGE_TAG=/d' "$ENVF"; rm -f "$ENVF.tmp"
 menu '0|Anwenden' '0|A' '0|' '1|'
-check "apply: without TODO_IMAGE_TAG in the file the stack default tag edge is used" grep -q -- '--tag edge ' "$WORK/log.rollout"
+check "apply: without TODO_IMAGE_TAG in the file update.sh picks the stack default (--redeploy)" grep -q -- '--redeploy --yes' "$WORK/log.rollout"
 fresh; printf 'SYNC_RETENTION_DAYS=99999\n' >> "$ENVF"
 menu '0|Anwenden' '0|' '1|'
 check "apply: a file with errors is not rolled out" bash -c "[ ! -s '$WORK/log.rollout' ] && grep -q 'SYNC_RETENTION_DAYS' '$WORK/log'"

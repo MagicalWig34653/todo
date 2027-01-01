@@ -73,7 +73,7 @@ services:
       replicas: ${BACKEND_PINNED_EFFECTIVE_REPLICAS:-1}
       placement:
         constraints:
-          - ${BACKEND_PINNED_CONSTRAINT:?PINNED_NODE ist nicht gesetzt. PINNED_NODE in der Env-Datei eintragen}
+          - ${BACKEND_PINNED_CONSTRAINT:?PINNED_NODE ist nicht gesetzt. PINNED_NODE in die .env eintragen}
 configs:
   healthcheck:
     file: ./healthcheck.sh

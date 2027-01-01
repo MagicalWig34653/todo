@@ -97,4 +97,8 @@ if docker compose version >/dev/null 2>&1; then
   out=$(render PINNED_NODE=node-2 BACKEND_PINNED_PORT=38081)
   grep -A80 '^  backend-pinned:' <<<"$out" | grep -q 'published: "38081"' && ok "compose: pinned port" || bad "compose pinned port"
 else echo "skip docker compose rendering (not installed)"; fi
+# `docker stack deploy` reads a hyphen inside ${VAR:?message} as the start of a default value: the variable is then lost
+# (seen with PINNED_NODE: the constraint of backend-pinned became a piece of the message and the deploy failed).
+if grep -ho '\${[A-Z0-9_]*:?[^}]*-[^}]*}' stack*.yaml; then bad "stack files: a :? message contains a hyphen"
+else ok "stack files: no hyphen in a :? message"; fi
 exit $fail
