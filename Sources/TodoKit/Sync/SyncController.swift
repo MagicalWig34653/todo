@@ -166,6 +166,8 @@ struct SyncController: RouteCollection {
 
         let access = ProjectAccess(user: user, db: req.db)
         var result: [SyncChangeDTO] = []
+        // Places in the priority list are computed once per page, only when it carries projects.
+        var priorities: [UUID: PriorityEntry]?
         for row in rows {
             if row.kind == "delete" || row.kind == "revoke" {
                 let allowed = try await SyncTombstoneAudience.query(on: req.db)
@@ -197,8 +199,9 @@ struct SyncController: RouteCollection {
             do {
                 if row.entityType == "project" {
                     let project = try await access.project(row.entityID)
+                    if priorities == nil { priorities = try await ProjectPriorityService(user: user, db: req.db).entries() }
                     result.append(SyncChangeDTO(seq: row.seq, entityType: "project", entityID: row.entityID,
-                        kind: "upsert", project: try await access.dto(project), task: nil))
+                        kind: "upsert", project: try await access.dto(project, priorities: priorities), task: nil))
                 } else if row.entityType == "label" {
                     guard let label = try await DiscoveryLabel.find(row.entityID, on: req.db), label.ownerID == userID else { continue }
                     result.append(SyncChangeDTO(seq: row.seq, entityType: "label", entityID: row.entityID,

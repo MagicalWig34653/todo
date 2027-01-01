@@ -675,7 +675,7 @@ test('project state on the server: legacy import, favorites, description, colour
 	await page.keyboard.press('Escape');
 });
 
-test('sidebar order: drag and drop, move under a parent, menu alternatives, cycle error', async () => {
+test('sidebar order follows the priority list; move under a parent by drag or menu, cycle error', async () => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	for (const name of ['Alpha', 'Beta', 'Gamma']) {
 		await page.getByTestId('add-project').click();
@@ -695,8 +695,11 @@ test('sidebar order: drag and drop, move under a parent, menu alternatives, cycl
 	const roots = async () => (await rootOrder()).filter((n) => ['Alpha', 'Beta', 'Gamma'].includes(n));
 	expect(await roots()).toEqual(['Alpha', 'Beta', 'Gamma']);
 
-	// Drop on the upper edge of Alpha: Gamma becomes the first of the three.
-	await dragProject(sidebarItem('Gamma'), sidebarItem('Alpha'), 0.12);
+	// The order is the priority list's: two steps up there put Gamma before the others, and the sidebar follows.
+	await page.goto('/projects');
+	const up = page.getByRole('button', { name: 'Gamma nach oben' });
+	await up.click();
+	await up.click();
 	await expect.poll(roots).toEqual(['Gamma', 'Alpha', 'Beta']);
 	const names = () => page.getByTestId('project-item').evaluateAll((els) => els.map((e) => e.querySelector('span.truncate')?.textContent ?? ''));
 	await expect.poll(async () => (await names()).filter((n) => ['Alpha', 'Beta', 'Gamma'].includes(n))).toEqual(['Gamma', 'Alpha', 'Beta']);
@@ -705,21 +708,16 @@ test('sidebar order: drag and drop, move under a parent, menu alternatives, cycl
 	await page.reload();
 	await expect.poll(async () => (await names()).filter((n) => ['Alpha', 'Beta', 'Gamma'].includes(n))).toEqual(['Gamma', 'Alpha', 'Beta']);
 
-	// Menu alternative: move down one place.
-	const open = async (n: string) => {
-		await sidebarItem(n).hover();
-		await sidebarItem(n).getByRole('button', { name: `Projektmenü: ${n}` }).click();
-	};
-	await open('Gamma');
-	await page.getByTestId('project-move-down').click();
-	await expect.poll(roots).toEqual(['Alpha', 'Gamma', 'Beta']);
-
 	// Drop in the middle of a row: Beta becomes a sub-project of Alpha (manage right of the owner).
 	await dragProject(sidebarItem('Beta'), sidebarItem('Alpha'), 0.5);
 	await expect.poll(async () => (await apiProjects()).find((p) => p.name === 'Beta')!.parentID).toBe(await projectID('Alpha'));
 	await expect(sidebarItem('Alpha').getByRole('button', { name: 'Beta', exact: true })).toBeVisible();
 
-	// Menu alternative "Verschieben nach …": back to the top level, then under Gamma.
+	// Menu alternative "Verschieben nach …": under Gamma.
+	const open = async (n: string) => {
+		await sidebarItem(n).hover();
+		await sidebarItem(n).getByRole('button', { name: `Projektmenü: ${n}` }).click();
+	};
 	await open('Beta');
 	await page.getByTestId('project-move-to').click();
 	await page.getByLabel('Verschieben nach').selectOption({ label: 'Gamma' });
@@ -1258,6 +1256,8 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 	await expect(menu).toHaveAttribute('aria-current', 'page');
 	await expect(nav).toBeVisible();
 	await noOverflow('projects');
+	await nav.getByTestId('projects-folders').click();
+	await noOverflow('folders');
 	await nav.getByTestId('project-item').getByRole('button', { name: 'Küche', exact: true }).first().click();
 	await expect(page.getByTestId('task-heading')).toHaveText('Küche');
 	await expect(menu).toHaveAttribute('aria-current', 'page');

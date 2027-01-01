@@ -1,4 +1,6 @@
 import { api, type ChatUnread, type ProjectMode, type ProjectPrefsChange, type CommandSummary, type Label, type Criteria, type Project, type ProjectPrefs, type SavedFilter, type Task, type Team, type TeamMembership } from './api.js';
+import type { PriorityGroup } from './api.js';
+import { applyMove } from './priorityList.js';
 import { directory } from './assignees.svelte.js';
 import { overviewFilters } from './overviewFilters.svelte.js';
 import { applyReadToUnread, forYouTotal, unreadOf } from './chat.js';
@@ -59,6 +61,22 @@ class Workspace {
 		});
 	}
 	refreshProjects = () => this.reloadProjects();
+	/**
+	 * Gives a project its place in the priority list at once (`group: null`: a sub-project counts like its parent again).
+	 * Saves run one after another: every place names its predecessor, which the save before may just have moved.
+	 */
+	placeProject(id: string, group: PriorityGroup | null, after: string | null, onrefused?: (e: unknown) => unknown) {
+		return instant.run<Project[], void>('projects', {
+			what: this.projects.find((p) => p.id === id)?.name ?? '',
+			patch: (shown) => (group ? applyMove(shown, id, group, after) : shown.map((p) => (p.id === id ? { ...p, priorityInherited: true } : p))),
+			queue: 'priority',
+			send: async () => {
+				await api.putProjectPriority(id, group, after);
+			},
+			refresh: [this.refreshProjects],
+			onrefused
+		});
+	}
 	/** All own tasks as the server sent them; a new object whenever they changed. */
 	#tasks = $state.raw<Task[]>([]);
 	#shownTasks = $derived(showTasks(this.#tasks));

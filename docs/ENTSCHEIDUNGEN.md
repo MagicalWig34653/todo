@@ -1437,6 +1437,17 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - 01.01.2027 (f-1eac1139): Konzeptbilder entstehen aus der echten App (`mockup.svelte` ersetzt für einen lokalen Build die Seite „Projekte“, frisches Backend, erfundene Daten). Grund: Handgemaltes HTML zeigte nach dem Designwechsel das falsche Aussehen.
 - 01.01.2027 (f-1eac1139): Der Verlauf unter der Liste heißt „Verlauf der Reihenfolge“, damit er nicht mit der Karte „Zuletzt“ verwechselt wird. Das PDF zeigt eine Auswahl großer Bilder (höchstens 10 Seiten, Entscheidungen vorn); alle Bilder gibt es einzeln an der Karte.
 
+## 01.01.2027: Vorrangliste gebaut (Karte 3A730C9E, f-a143bf8d)
+
+- Lino hat das Konzept am 1.1. angenommen (Review 0484DF5B): Seitenleiste folgt der Liste, vier Abschnitte, eigene Liste je Konto, Unterprojekte wie das Oberprojekt.
+- Nummern laufen durch alle Abschnitte (1 bis n), wie in den Konzeptbildern. Unterprojekte ohne eigenen Platz teilen die Nummer des Oberprojekts.
+- Dritte Spalte `priority_parent_id`: Wird ein Projekt woanders eingehängt, zählt es wieder wie das neue Oberprojekt. Grund: sonst behielte ein verschobenes Projekt still seinen alten Platz.
+- `group: null` gibt den eigenen Platz zurück (Unterprojekt: wie Oberprojekt, sonst Ende von „Nebenbei“). Grund: „eigenen Platz geben“ braucht einen Rückweg.
+- `position` der Geschwister wird beim Verschieben mitgeschrieben. Grund: Die Apple-App und alte Clients sortieren danach; so folgen sie ohne Update.
+- Runner-Aufträge bekommen `priorities:write` nicht. Grund: Ein Auftrag soll nicht ändern, was als Nächstes bearbeitet wird.
+- Den Verlauf zeigt nur die Web-App (kein MCP-Werkzeug), wie im Konzept. Der Startbestand aus `BRIEFING.md` wird nicht per Migration eingetragen (öffentliches Repository), sondern nach dem Deploy in der Liste oder per MCP.
+- 01.01.2027: Sieht eine beschränkte Verbindung ein Unterprojekt, aber nicht dessen Oberprojekt, nennt sie trotzdem die geerbte Gruppe. Grund: Es ist der wirksame Vorrang, nach dem gearbeitet wird; Name und Platzzahl verborgener Projekte bleiben unsichtbar.
+
 ## 23.12.2026: PWA liest Kartenlisten schlank (Karte 39D94974, f-8c147932)
 
 - Die Kartenliste des Kontos lädt ohne Beschreibungen und nur mit den 200 zuletzt geänderten erledigten Karten. Grund: Sie wird bei jedem Öffnen und bei jeder Änderung gelesen und war mit 2600 Karten 3,9 MB groß. Wer alle erledigten Karten braucht (Fortschritt unter „Projekte“, Suche), liest sie selbst.

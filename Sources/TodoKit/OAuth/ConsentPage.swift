@@ -18,6 +18,7 @@ enum ConsentPage {
     static let catalog: [Entry] = [
         Entry(scope: "projects:read", group: "projects", label: "Deine Projekte lesen", write: false, critical: false),
         Entry(scope: "projects:write", group: "projects", label: "Projekte anlegen und ändern (neue Projekte sind automatisch freigegeben)", write: true, critical: false),
+        Entry(scope: "priorities:write", group: "projects", label: "Vorrang deiner Projekte ändern (bestimmt, woran Agenten zuerst arbeiten)", write: true, critical: true),
         Entry(scope: "tasks:read", group: "projects", label: "Aufgaben, Spalten und Planung lesen", write: false, critical: false),
         Entry(scope: "tasks:write", group: "projects", label: "Aufgaben anlegen, ändern und verschieben", write: true, critical: false),
         Entry(scope: "comments:write", group: "comments", label: "Kommentare und Rückfragen schreiben", write: true, critical: false),

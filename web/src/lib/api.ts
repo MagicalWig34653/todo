@@ -44,6 +44,19 @@ export interface Session {
 	user: User;
 }
 export type AgentStartRule = 'owner' | 'manage' | 'edit';
+/** The four groups of the priority list (contracts/project-state.yaml). */
+export type PriorityGroup = 'first' | 'important' | 'background' | 'paused';
+export interface PriorityChange {
+	projectID: string;
+	projectName: string;
+	fromGroup: PriorityGroup;
+	fromRank: number;
+	toGroup: PriorityGroup;
+	toRank: number;
+	actorType: 'person' | 'connection';
+	actorName?: string;
+	createdAt: string;
+}
 export interface Project {
 	id: string;
 	parentID: string | null;
@@ -56,6 +69,10 @@ export interface Project {
 	createdAt?: string;
 	/** The viewer's own order among visible siblings; absent until the viewer reordered. */
 	position?: number;
+	/** Place in the viewer's priority list; a sub-project with `priorityInherited` counts like its parent. */
+	priorityGroup?: PriorityGroup;
+	priorityRank?: number;
+	priorityInherited?: boolean;
 	isFavorite?: boolean;
 	favoritePosition?: number;
 	/** The viewer's effective role, ownership and the owner (contracts/openapi.yaml, sharing.yaml); older servers omit them. */
@@ -1796,6 +1813,11 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 				`/projects/${p.id}/position`,
 				parentID === undefined ? { index } : { index, parentID, version: p.version }
 			),
+
+		/** "Behind `afterProjectID` in `group`"; `group: null` gives a sub-project's own place back. */
+		putProjectPriority: (projectID: string, group: PriorityGroup | null, afterProjectID: string | null) =>
+			request<unknown>('PUT', `/projects/${projectID}/priority`, { group, afterProjectID }),
+		listPriorityChanges: () => request<{ items: PriorityChange[] }>('GET', '/me/priority-changes'),
 
 		// Per-account project state (contracts/project-state.yaml)
 		putFavorite: (projectID: string, index?: number) =>

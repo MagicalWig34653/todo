@@ -127,6 +127,7 @@ struct ProjectStateService: Sendable {
         guard let moved = try await Project.find(projectID, on: db) else { throw Abort(.notFound) }
         guard visibleIDs.contains(projectID) else { return try await access.dto(moved) }
         let states = try await ProjectUserState.states(of: user, on: db)
+        let places = PriorityList(nodes: ProjectPriorityService.nodes(visibleProjects), states: states).entries()
         let effective = effectiveParent(moved, visibleIDs: visibleIDs)
         var siblings = visibleProjects.filter { effectiveParent($0, visibleIDs: visibleIDs) == effective }
         // Stable base order: stored position, then creation time, then ID (the order GET /v1/projects returns).
@@ -137,7 +138,8 @@ struct ProjectStateService: Sendable {
             return a.id!.uuidString < b.id!.uuidString
         }
         siblings.removeAll { $0.id == projectID }
-        siblings.insert(moved, at: min(body.index, siblings.count))
+        let index = min(body.index, siblings.count)
+        siblings.insert(moved, at: index)
         for (i, sibling) in siblings.enumerated() {
             let id = try sibling.requireID()
             let existing = states[id]
@@ -149,6 +151,10 @@ struct ProjectStateService: Sendable {
             // The position is part of the project DTO; sync clients of this account refresh the project.
             try await SyncRecorder.recordUpsert(type: "project", id: id, projectID: id, on: db)
         }
+        // The same move in the priority list, which is the one order (the Apple app only knows positions).
+        try await ProjectPriorityService(user: user, db: db).follow(projectID,
+            previousSibling: index > 0 ? siblings[index - 1].id : nil,
+            nextSibling: index + 1 < siblings.count ? siblings[index + 1].id : nil, previous: places, actor: .person)
         return try await access.dto(moved)
     }
 

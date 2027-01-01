@@ -1,17 +1,52 @@
 openapi: 3.1.0
 info:
   title: Todolino – Projektzustand je Konto, Projektkommentare, Aktivitätsfeed
-  version: 1.1.0
+  version: 1.2.0
   description: 'Persönliche Projektreihenfolge, Favoriten und Anzeigeeinstellungen (je Konto, ADR 0012), Kommentare an
     Projekten und ein aggregierter Aktivitätsfeed. Rechte ausschließlich über ProjectAccess: Lesen = read, Kommentieren =
     comment, Umhängen (neuer Elternknoten) = manage; Unsichtbares 404, zu geringe Rolle 403, veraltete Version/Revision 409.
     Schreibvorgänge nehmen zuerst die Sharing-Graph-Sperre (replikasicher). Projektbeschreibung und -farbe stehen in
     openapi.yaml (Project, CreateProjectRequest, UpdateProjectRequest). Migrationen: AddProjectDetails (vor
-    CreateSyncSchema) und CreateProjectState (am Ende); vor Betrieb `App migrate --yes`.'
+    CreateSyncSchema), CreateProjectState und CreateProjectPriorities (am Ende); vor Betrieb `App migrate --yes`.
+    1.2.0 (Karte 3A730C9E): Vorrangliste je Konto (PUT /v1/projects/{id}/priority, GET /v1/me/priority-changes);
+    PUT …/position wird in die Liste übersetzt.'
 security:
 - bearerAuth: []
 - sessionCookie: []
 paths:
+  /v1/projects/{id}/priority:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: putProjectPriority
+      summary: Projekt in der eigenen Vorrangliste verschieben
+      description: 'Rolle Lesen genügt, die Liste gehört dem Konto. group ist first, important, background, paused oder
+        null; afterProjectID ist das Projekt derselben Gruppe, hinter das es kommt (null = an den Anfang). Beide
+        Schlüssel sind Pflicht. group null gibt den eigenen Platz zurück: ein Unterprojekt zählt wieder wie sein
+        Oberprojekt, ein Projekt ohne Oberprojekt kommt ans Ende von background. Steht der Vorgänger nicht (mehr) in
+        der Gruppe: 409 priority_conflict. Fremde Projekte 404. 400 invalid_priority, invalid_group,
+        invalid_afterProjectID, invalid_after_project. Die Antwort nennt die Plätze aller sichtbaren Projekte;
+        GET /v1/projects liefert priorityGroup, priorityRank (1-basiert über alle Gruppen) und priorityInherited.
+        position der Geschwister folgt der Liste.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [group, afterProjectID]
+              properties:
+                group: {type: [string, 'null'], enum: [first, important, background, paused, null]}
+                afterProjectID: {type: [string, 'null'], format: uuid}
+      responses:
+        '200': {description: Plätze aller sichtbaren Projekte, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, required: [projectID, priorityGroup, priorityRank, priorityInherited], properties: {projectID: {type: string, format: uuid}, priorityGroup: {type: string}, priorityRank: {type: integer}, priorityInherited: {type: boolean}}}}}}}}}
+        '409': {description: priority_conflict}
+  /v1/me/priority-changes:
+    get:
+      operationId: getPriorityChanges
+      summary: Die letzten 20 Änderungen an der eigenen Vorrangliste (nur das eigene Konto)
+      responses:
+        '200': {description: Neueste zuerst, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, required: [projectID, projectName, fromGroup, fromRank, toGroup, toRank, actorType, createdAt], properties: {projectID: {type: string, format: uuid}, projectName: {type: string}, fromGroup: {type: string}, fromRank: {type: integer}, toGroup: {type: string}, toRank: {type: integer}, actorType: {type: string, enum: [person, connection]}, actorName: {type: string}, createdAt: {type: string, format: date-time}}}}}}}}}
   /v1/projects/{id}/position:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, format: uuid}}

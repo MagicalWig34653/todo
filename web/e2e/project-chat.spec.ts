@@ -424,6 +424,7 @@ test('pictures: tab Chat in all states', async () => {
 			await expect(b.getByTestId('chat-for-you')).toBeVisible();
 			await shot(b, 'fuer-dich-summe-und-neue-nachrichten', scheme, size);
 			await b.goto('/projects');
+			if (phone) await b.getByTestId('projects-folders').click();
 			await expect(b.getByTestId('project-chat-new').first()).toBeVisible();
 			await expect.poll(() => b.getByTestId('project-name').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)), { message: 'no project name is cut in the shared rows' }).toEqual([]);
 			await shot(b, 'projektliste-geteilt-lesbar', scheme, size);

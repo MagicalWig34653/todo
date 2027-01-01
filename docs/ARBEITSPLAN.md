@@ -136,6 +136,10 @@ Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/
 - Hellgrau (PR #254) und die orange Sprechtaste mit Handy-Leiste (PR #262) sind eigene PRs; die Übersicht liegt auf `brain/6d4bb1c9-dashboard-build`.
 - Weiter: PR der Übersicht, CI, Merge, E2E auf `main` abwarten; kein Deploy. Offen als Nebenbefund: Werkzeugleiste und Ansichts-Reiter eines Projekts sind am Handy bei 200 % Schrift breiter als 320 px.
 
+## Checkpoint 01.01.2027 – Vorrangliste der Projekte (`3A730C9E`, f-a143bf8d)
+
+Zweig `brain/priority-list-3a730c9e`: Server, Vertrag, Handbuch, PWA, Tests (Stand in [STATUS](STATUS.md)). Weiter nach dem Merge: Deploy macht Lino; danach Startbestand eintragen und Schritt 4 (Orchestrator liest die Liste) als eigener Auftrag.
+
 ## Checkpoint 22.12.2026 – Holen: sofort, ohne Zurücksetzen (`E5A5DEC2`, f-be13c562)
 
 Zweig `brain/deploy-pull-edit-role`: PWA, Server, Vertrag, Handbuch, Tests (Stand in [STATUS](STATUS.md)). Weiter: PR, CI, Merge, E2E auf `main`, Version `v0.10.0` markieren, damit CI das Image baut; Update auf dem Server macht Lino.

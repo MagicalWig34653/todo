@@ -192,6 +192,9 @@ test('phone: tab bar with the areas, no drawer, "Projekte" shows recent projects
 	await tabbar().getByRole('button', { name: 'Projekte' }).click();
 	await expect(page).toHaveURL(/\/projects$/);
 	await expect(page.getByTestId('view-heading')).toHaveText('Projekte');
+	// The priority list comes first; recent projects and the tree stand under "Ordner".
+	await expect(page.getByTestId('priority-list')).toBeVisible();
+	await page.getByTestId('projects-folders').click();
 	const recent = page.getByTestId('projects-recent');
 	await expect(recent.getByRole('button', { name: /^Gartenhaus/ })).toBeVisible();
 	await expect(page.getByRole('region', { name: 'Meine Projekte' }).getByRole('button', { name: /^Steuer/ })).toBeVisible();
