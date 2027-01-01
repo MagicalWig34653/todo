@@ -714,6 +714,10 @@ test('sidebar order follows the priority list; move under a parent by drag or me
 	await expect(sidebarItem('Alpha').getByRole('button', { name: 'Beta', exact: true })).toBeVisible();
 
 	// Menu alternative "Verschieben nach …": under Gamma.
+	const open = async (n: string) => {
+		await sidebarItem(n).hover();
+		await sidebarItem(n).getByRole('button', { name: `Projektmenü: ${n}` }).click();
+	};
 	await open('Beta');
 	await page.getByTestId('project-move-to').click();
 	await page.getByLabel('Verschieben nach').selectOption({ label: 'Gamma' });
