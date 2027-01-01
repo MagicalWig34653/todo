@@ -5,8 +5,22 @@ import { liveRefresh, startLiveRefresh } from './liveRefresh.js';
 import { allowRefetch, serverClock } from './now.js';
 import { forgetView, rememberView, seenView, viewStamp } from './viewCache.js';
 
-/** The same account-scoped response and clock back both Places and Pipeline. */
-export function useSeatsData() {
+let inflight: { stamp: number; read: Promise<SeatsResponse> } | null = null;
+/** Mounted readers; with the last one gone (account change) nothing may be shared any more. */
+let readers = 0;
+/** The rail gauge and an open page ask at the same moment: one request answers both, unless something was written since. */
+function readSeats(stamp: number) {
+	if (inflight?.stamp !== stamp) {
+		const read = api.seats().finally(() => {
+			if (inflight?.read === read) inflight = null;
+		});
+		inflight = { stamp, read };
+	}
+	return inflight.read;
+}
+
+/** The same account-scoped response and clock back Places, Pipeline and the rail gauge. `deferred`: the caller starts the first read. */
+export function useSeatsData({ deferred = false } = {}) {
 	const cached = seenView<{ data: SeatsResponse; at: number }>('seats');
 	const userID = auth.user?.id;
 	let data = $state<SeatsResponse | null>(cached?.data ?? null);
@@ -14,6 +28,8 @@ export function useSeatsData() {
 	let now = $state(Date.now());
 	let loading = $state(!cached);
 	let failed = $state(false);
+	/** An answer has arrived since the view opened; until then a kept empty one proves nothing. */
+	let fresh = $state(false);
 	let active = false;
 	let pending: Promise<void> | null = null;
 	let reload = false;
@@ -24,7 +40,7 @@ export function useSeatsData() {
 	async function fetchSeats() {
 		const stamp = viewStamp();
 		try {
-			const next = await api.seats();
+			const next = await readSeats(stamp);
 			if (!current()) return;
 			if (stamp !== viewStamp()) {
 				reload = true;
@@ -35,6 +51,7 @@ export function useSeatsData() {
 			rememberView('seats', { data: next, at: now }, stamp);
 			data = next;
 			failed = false;
+			fresh = true;
 		} catch (error) {
 			if (!current()) return;
 			if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
@@ -68,7 +85,8 @@ export function useSeatsData() {
 
 	onMount(() => {
 		active = true;
-		void load();
+		readers++;
+		if (!deferred) void load();
 		const unsubscribe = startLiveRefresh(() => {
 			if (allowRefetch(fetchedAt, Date.now(), liveRefresh.mode === 'poll' ? 'poll' : 'live')) return load();
 		});
@@ -77,6 +95,7 @@ export function useSeatsData() {
 			active = false;
 			unsubscribe();
 			clearInterval(ticker);
+			if (--readers === 0) inflight = null;
 		};
 	});
 
@@ -84,6 +103,7 @@ export function useSeatsData() {
 		get data() { return userID === auth.user?.id ? data : null; },
 		get ref() { return ref; },
 		get failed() { return failed; },
+		get fresh() { return fresh; },
 		get loading() { return loading; },
 		load,
 		update

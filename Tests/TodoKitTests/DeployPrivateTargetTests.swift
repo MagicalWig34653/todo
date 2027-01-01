@@ -7,7 +7,7 @@ import XCTVapor
 /// Internal deploy targets (card 209CC3F7, ADR 0039 addenda): since 3.12.2026 (Abnahme f-a5b894fb, Lino 2.12. 22:20) internal
 /// addresses are open to every account. Loopback, link-local, cloud metadata and the server itself stay refused whatever
 /// anybody says. The address is checked at save time and again before every connection. The old release list
-/// `security.deployPrivateTargets` is still accepted (no operator's configuration breaks) but has no effect.
+/// `security.deployPrivateTargets` is gone (card D091535A).
 final class DeployPrivateTargetTests: XCTestCase {
     typealias Obj = [String: Any]
     static let key = "security.deployPrivateTargets"
@@ -63,19 +63,6 @@ final class DeployPrivateTargetTests: XCTestCase {
             XCTAssertEqual(r.body["reason"] as? String, reason, host, file: file, line: line)
         }
 
-        /// Sets (or with nil resets) the allow list as the administrator.
-        @discardableResult
-        func release(_ list: String?, file: StaticString = #filePath, line: UInt = #line) async throws -> Obj {
-            let path = "/v1/admin/settings/\(DeployPrivateTargetTests.key)"
-            let current = try await call(.GET, "/v1/admin/settings")
-            let entry = (current.body["settings"] as? [Obj] ?? []).first { $0["key"] as? String == DeployPrivateTargetTests.key }
-            let version = entry?["version"] as? Int ?? 0
-            let r = try await list == nil ? call(.DELETE, "\(path)?version=\(version)")
-                : call(.PUT, path, ["value": list!, "version": version])
-            XCTAssertEqual(r.status, .ok, "\(r.body)", file: file, line: line)
-            return r.body
-        }
-
         /// Another account that is no administrator.
         func guest() async throws -> (id: String, session: String, project: String) {
             let user = User(displayName: "Gast", isAdmin: false)
@@ -104,31 +91,33 @@ final class DeployPrivateTargetTests: XCTestCase {
         await o.test.shutdown()
     }
 
-    // MARK: The setting
+    // MARK: The removed setting
 
-    func testOnlyAdministratorsSetTheListAndItAcceptsOnlyPrivateHostsAndNetworks() async throws {
+    /// Card D091535A: the release list had no effect and is gone; a value an operator still has stored does not disturb.
+    func testTheReleaseListSettingIsGone() async throws {
         try await fixture { f in
-            let saved = try await f.release(" Intern.Example.org , 10.45.0.0/24,192.168.1.5, fd12:3456::/48 ")
-            XCTAssertEqual(saved["value"] as? String, "intern.example.org,10.45.0.0/24,192.168.1.5,fd12:3456::/48", "\(saved)")
-
-            let guest = try await f.guest()
-            let refused = try await f.call(.PUT, "/v1/admin/settings/\(Self.key)", ["value": "10.0.0.0/8", "version": 1], session: guest.session)
-            XCTAssertEqual(refused.status, .forbidden)
-
-            for entry in ["127.0.0.1", "127.0.0.0/8", "::1", "169.254.169.254", "169.254.0.0/16", "fe80::/10", "0.0.0.0/0", "::/0",
-                          "8.8.8.8", "10.0.0.0/7", "172.0.0.0/8", "10.1.2.3/33", "10.1", "localhost", "a.localhost",
-                          "http://intern.example.org", "intern.example.org:22", "*.example.org", "-x.example.org"] {
-                let r = try await f.call(.PUT, "/v1/admin/settings/\(Self.key)", ["value": "10.45.0.3, \(entry)", "version": 1])
-                XCTAssertEqual(r.status, .unprocessableEntity, "\(entry): \(r.body)")
-                XCTAssertEqual(r.body["key"] as? String, Self.key, entry)
-                XCTAssertTrue((r.body["message"] as? String ?? "").contains(entry.lowercased()), "the message names the entry: \(r.body)")
-            }
+            XCTAssertNil(SettingsRegistry.byKey[Self.key])
+            // What an older version left in the database: the row stays, is not read and blocks nothing.
+            let row = ServerSetting()
+            row.settingKey = Self.key
+            row.value = "10.0.0.0/8"
+            row.secret = false
+            row.updatedAt = Date()
+            row.version = 1
+            try await row.save(on: f.app.db)
+            let list = try await f.call(.GET, "/v1/admin/settings")
+            XCTAssertEqual(list.status, .ok)
+            XCTAssertFalse((list.body["settings"] as? [Obj] ?? []).contains { $0["key"] as? String == Self.key })
+            let put = try await f.call(.PUT, "/v1/admin/settings/\(Self.key)", ["value": "10.0.0.0/8", "version": 0])
+            XCTAssertEqual(put.status, .notFound, "\(put.body)")
+            // Other settings can still be read and changed beside the old row.
+            let other = try await f.call(.GET, "/v1/admin/settings")
+            XCTAssertEqual(other.status, .ok)
+            let kept = try await ServerSetting.query(on: f.app.db).filter(\.$settingKey == Self.key).count()
+            XCTAssertEqual(kept, 1)
         }
     }
 
-    // MARK: Saving
-
-    /// Abnahme f-a5b894fb / Lino 2.12. 22:20: internal addresses count like public ones. No list, no administrator.
     func testEveryAccountSavesInternalTargetsWithoutAnyRelease() async throws {
         let names = ["intern.example.org": ["10.45.0.3"], "other.example.org": ["10.47.0.3"], "public.example.org": ["203.0.113.10"]]
         try await fixture(names) { f in
@@ -145,18 +134,6 @@ final class DeployPrivateTargetTests: XCTestCase {
             // no lock (abnahme f-6b118920, Runde 2): it has its own code, a typo is fixed by the person.
             try await f.expect("unknown.example.org", "deploy_target_unresolvable")
             try await f.expect("127.0.0.1", "deploy_target_loopback", session: guest.session, project: guest.project)
-        }
-    }
-
-    /// The old release list is still accepted but opens nothing more and closes nothing: every internal address is open anyway.
-    func testTheOldReleaseListHasNoEffectAnyMore() async throws {
-        try await fixture(["intern.example.org": ["10.45.0.3"]]) { f in
-            try await f.release("10.46.0.0/24")
-            _ = try await f.created("intern.example.org")
-            _ = try await f.created("10.46.0.5")
-            _ = try await f.created("10.99.0.1")
-            try await f.release(nil)
-            _ = try await f.created("10.46.0.5")
         }
     }
 
@@ -182,7 +159,7 @@ final class DeployPrivateTargetTests: XCTestCase {
 
     // MARK: Always refused
 
-    func testLoopbackLinkLocalAndTheServerItselfStayRefusedWhateverTheListSays() async throws {
+    func testLoopbackLinkLocalAndTheServerItselfStayRefused() async throws {
         let bad: [String: [String]] = [
             "loop.example.org": ["127.0.0.1"], "loop6.example.org": ["::1"], "meta.example.org": ["169.254.169.254"],
             "link6.example.org": ["fe80::1"], "aws6.example.org": ["fd00:ec2::254"], "zero.example.org": ["0.0.0.0"],
@@ -190,9 +167,6 @@ final class DeployPrivateTargetTests: XCTestCase {
             "self.example.org": ["10.45.0.9"], "self6.example.org": ["fd12::9"], "localhost": ["127.0.0.1", "::1"],
         ]
         try await fixture(bad) { f in
-            // Every name is listed, and the widest networks the list accepts.
-            try await f.release(bad.keys.filter { $0 != "localhost" }.sorted().joined(separator: ",")
-                                + ",10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7")
             // The server itself has its own code (abnahme f-6b118920): its operator can open it, nobody can open the rest.
             // Abnahme f-6b118920, Runde 2: each fixed lock names its reason (loopback, metadata, link-local, reserved).
             let codes: [String: String] = [
@@ -233,7 +207,6 @@ final class DeployPrivateTargetTests: XCTestCase {
 
     func testEveryAddressSpellingOfTheServerIsRefused() async throws {
         try await fixture { f in
-            try await f.release("fc00::/7")
             try await f.expect("fd12:0:0:0:0:0:0:9", "deploy_target_own_server")
         }
     }
@@ -342,11 +315,10 @@ final class DeployPrivateTargetTests: XCTestCase {
 
     // MARK: Boundaries
 
-    /// The list is for deploy targets only; the outgoing webhook (ADR 0035) keeps its own block list.
-    func testTheListDoesNotOpenTheWebhook() async throws {
+    /// Internal addresses are open for deploy targets only; the outgoing webhook (ADR 0035) keeps its own block list.
+    func testInternalDeployTargetsDoNotOpenTheWebhook() async throws {
         try await fixture { f in
             f.app.webhookResolver = FixedWebhookResolver(["intern.example.org": "10.45.0.3"], fallback: nil)
-            try await f.release("intern.example.org,10.45.0.0/24")
             for url in ["https://intern.example.org/x", "https://10.45.0.3/x"] {
                 let r = try await f.call(.PUT, "/v1/settings/webhook", ["url": url])
                 XCTAssertEqual(r.body["reason"] as? String, "webhook_url_blocked", "\(url): \(r.body)")

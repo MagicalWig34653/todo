@@ -19,6 +19,6 @@ export async function projectTree(page: Page): Promise<Locator> {
 }
 
 /** Names of the keys in the phone bar from top left to bottom right: talk key, assistant, new task, account, areas, search. */
-export const PHONE_BAR = ['Mit dem Brain sprechen', 'Assistent', 'Neue Aufgabe', 'Einstellungen', 'Übersicht', 'Für dich', 'Aufgaben', 'Projekte', 'Suche'];
+export const PHONE_BAR = ['Mit dem Brain sprechen', 'Assistent', 'Neue Aufgabe', 'Einstellungen', 'Übersicht', 'Für dich', 'Aufgaben', 'Projekte', 'Zeitleiste', 'Suche'];
 export const barNames = (bar: Locator) =>
 	bar.getByRole('button').evaluateAll((keys) => keys.map((k) => k.getAttribute('aria-label') ?? k.lastElementChild?.textContent?.trim()));

@@ -13,9 +13,9 @@
 </script>
 
 {#if info}
-	<span class={['inline-flex items-center gap-1 text-[13px]', tone[info.tone]]} data-testid="build-status" data-status={status}>
+	<span class={['inline-flex items-center gap-1 text-[0.8125rem]', tone[info.tone]]} data-testid="build-status" data-status={status}>
 		{#if info.tone === 'danger'}<CircleX class="size-3.5" aria-hidden="true" />{:else if info.tone === 'ok'}<CircleCheck class="size-3.5" aria-hidden="true" />{:else}<LoaderCircle class="size-3.5" aria-hidden="true" />{/if}
 		{t(info.key)}
 	</span>
 {/if}
-{#if short}<code class="text-muted-foreground font-mono text-[12px]" title={commit} data-testid="build-commit">{short}</code>{/if}
+{#if short}<code class="text-muted-foreground font-mono text-[0.75rem]" title={commit} data-testid="build-commit">{short}</code>{/if}

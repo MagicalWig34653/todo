@@ -24,6 +24,7 @@ struct DeployTargetDTO: Content {
     let authMethod: String
     let hostKey: DeployHostKeyDTO
     let tlsCertificatePinned: Bool
+    let maxConnections: Int?
     let healthURL: String?
     let healthURLs: [String]
     let reviewCardOnFetch: Bool
@@ -37,6 +38,7 @@ struct DeployTargetDTO: Content {
         host = t.host; port = t.port; basePath = t.basePath; username = t.username; authMethod = t.authMethod
         hostKey = DeployHostKeyDTO(confirmed: t.hostKey != nil, type: t.hostKeyType, fingerprint: t.hostKey?.fingerprint)
         tlsCertificatePinned = t.tlsCertificate != nil
+        maxConnections = t.maxConnections
         healthURLs = t.healthURLs
         healthURL = healthURLs.first
         reviewCardOnFetch = t.reviewCardOnFetch ?? true
@@ -48,17 +50,25 @@ struct DeployTargetDTO: Content {
 
 struct DeployTargetsResponse: Content { let items: [DeployTargetDTO] }
 
-/// Agents (MCP): target metadata and the number of HTTP checks, without connection details.
+/// Agents (MCP): the target as its person sees it (ADR 0055), so host, port, path and user, and the number of HTTP checks. The
+/// password and the key never leave the server, for nobody; how the target signs in is left out as well.
 struct DeployTargetSummary: Content, Equatable {
     let id: UUID
     let name: String
     let stage: String
     let `protocol`: String
+    let host: String
+    let port: Int
+    let basePath: String
+    let username: String
     let hostKeyConfirmed: Bool
     let healthCheckCount: Int
+    let maxConnections: Int?
     init(_ t: DeployTarget) throws {
-        id = try t.requireID(); name = t.name; stage = t.stage; self.protocol = t.protocolName; hostKeyConfirmed = t.hostKey != nil
+        id = try t.requireID(); name = t.name; stage = t.stage; self.protocol = t.protocolName
+        host = t.host; port = t.port; basePath = t.basePath; username = t.username; hostKeyConfirmed = t.hostKey != nil
         healthCheckCount = t.healthURLs.count
+        maxConnections = t.maxConnections
     }
 }
 
@@ -98,7 +108,7 @@ struct DeployCompareFile: Content, Equatable {
     var repoModified: String? = nil
     /// When the server file last changed (ISO 8601), when the server says (card EABB035C).
     var serverModified: String? = nil
-    /// `secret_name` | `blocked_path`: never uploaded, fetched, shown or deleted (card EABB035C).
+    /// `secret_name` | `blocked_path` | `secret_content`: never uploaded, fetched, shown or deleted (card EABB035C).
     var held: String? = nil
     /// The upload safety assessment of a differing file, before it is selected in the project tab.
     var uploadState: String? = nil
@@ -114,6 +124,17 @@ extension DeployCompareFile {
     static func heldReason(repo: String, server: String) -> String? {
         if DeployPlanner.isTemporary(repo) || DeployPlanner.isTemporary(server) { return "blocked_path" }
         return DeploySecretGuard.pathReason(server) ?? DeploySecretGuard.pathReason(repo)
+    }
+}
+
+/// Verdicts by git blob id: the same content is downloaded and scanned once, however often it is compared.
+actor DeploySecretVerdicts {
+    static let shared = DeploySecretVerdicts()
+    private var known: [String: Bool] = [:]
+    func verdict(_ key: String) -> Bool? { known[key] }
+    func keep(_ secret: Bool, for key: String) {
+        if known.count >= 20_000 { known.removeAll() }
+        known[key] = secret
     }
 }
 
@@ -155,6 +176,8 @@ struct DeployHostKeyRequest: Content { let fingerprint: String }
 /// Absent = unchanged, `null` = remove, value = set (only for the optional secrets and the certificate).
 enum DeployChange<T: Sendable>: Sendable { case keep, clear, set(T) }
 
+struct DeployConnectionLimitRequest: Decodable { let maxConnections: Int }
+
 struct DeployTargetRequest: Decodable {
     var name: String?
     var stage: String?
@@ -171,9 +194,10 @@ struct DeployTargetRequest: Decodable {
     var reviewCardOnFetch: Bool?
     var healthURLs: [String]?
     var rules: DeployRulesDTO?
+    var maxConnections: DeployChange<Int> = .keep
 
     private enum Keys: String, CodingKey {
-        case name, stage, `protocol`, host, port, basePath, username, password, privateKey, privateKeyPassphrase, tlsCertificate, healthURL, healthURLs, reviewCardOnFetch, rules
+        case name, stage, `protocol`, host, port, basePath, username, password, privateKey, privateKeyPassphrase, tlsCertificate, healthURL, healthURLs, reviewCardOnFetch, rules, maxConnections
     }
 
     init(from decoder: any Decoder) throws {
@@ -196,6 +220,9 @@ struct DeployTargetRequest: Decodable {
         healthURLs = try c.decodeIfPresent([String].self, forKey: .healthURLs)
         reviewCardOnFetch = try c.decodeIfPresent(Bool.self, forKey: .reviewCardOnFetch)
         rules = try c.decodeIfPresent(DeployRulesDTO.self, forKey: .rules)
+        if c.contains(.maxConnections) {
+            maxConnections = try c.decodeNil(forKey: .maxConnections) ? .clear : .set(try c.decode(Int.self, forKey: .maxConnections))
+        }
     }
 }
 
@@ -353,6 +380,14 @@ struct DeployService: Sendable {
         }
         if !protocolValue.usesTLS { certificate = nil }
 
+        var maxConnections = creating ? nil : t.maxConnections
+        switch r.maxConnections {
+        case .keep: break
+        case .clear: maxConnections = nil
+        case .set(let value): maxConnections = try Self.validMaxConnections(value)
+        }
+        if protocolValue == .sftp { maxConnections = nil }
+
         var checks = creating ? [] : t.healthURLs
         switch r.healthURL {
         case .keep: break
@@ -396,9 +431,26 @@ struct DeployService: Sendable {
         }
         t.name = name; t.stage = stage; t.protocolName = proto; t.host = host; t.port = port; t.basePath = basePath
         t.healthURL = healthURL
+        t.maxConnections = maxConnections
         if let value = r.reviewCardOnFetch { t.reviewCardOnFetch = value }
         t.username = username; t.tlsCertificate = certificate; t.rules = try rulesDTO.encoded()
         t.savedBy = try user.requireID()
+    }
+
+    static func validMaxConnections(_ value: Int) throws -> Int {
+        guard (1...DeployLimits.maxConnections).contains(value) else { throw Abort(.badRequest, reason: "deploy_max_connections_invalid") }
+        return value
+    }
+
+    /// The connection limit alone (MCP): endpoint and secrets stay as they are. `nil` removes the limit.
+    func setMaxConnections(_ id: UUID, _ value: Int?) async throws -> DeployTarget {
+        let t = try await target(id, role: .manage)
+        guard t.protocolName != DeployProtocol.sftp.rawValue else { throw Abort(.badRequest, reason: "deploy_protocol_invalid") }
+        t.maxConnections = try value.map(Self.validMaxConnections)
+        t.updatedAt = Date()
+        try await t.save(on: db)
+        app.logger.info("deploy connection limit set", metadata: ["target": .string(id.uuidString)])
+        return t
     }
 
     // MARK: Host key
@@ -425,7 +477,7 @@ struct DeployService: Sendable {
         let secret = try app.requireSettingsRuntime().keyRing.openDeploy(t.secretCiphertext, keyID: t.secretKeyID, targetID: try t.requireID(), endpoint: endpoint)
         return DeployConnection(protocolName: t.protocolName, host: address, port: t.port, basePath: t.basePath, username: t.username,
                                 password: secret.password, privateKey: secret.privateKey, passphrase: secret.passphrase,
-                                hostKey: t.hostKey, tlsCertificate: t.tlsCertificate)
+                                hostKey: t.hostKey, tlsCertificate: t.tlsCertificate, maxConnections: t.maxConnections)
     }
 
     func failure(_ t: DeployTarget, _ code: String, _ action: String) -> String {
@@ -500,10 +552,22 @@ struct DeployService: Sendable {
             let listed = try await app.deployTransport.list(conn)
             let last = try await DeployUploadService(app: app, user: user).knowledge(id, endpoint: DeployUploadService.endpointDigest(t))
             var result = try await Self.compare(repo: manifest ?? source?.files ?? [:], server: listed, rules: rules,
-                                               last: last, since: source?.committedAt) { paths in
+                                               last: last) { paths in
                 try await app.deployTransport.read(conn, paths: paths)
             }
             result.source = source?.info
+            if let source, let head = source.committedAt, var files = result.files {
+                // Card 2A06456E/FCA347CA: a file Todolino never wrote is old when the server copy is not newer than its last commit.
+                let iso = ISO8601DateFormatter()
+                let unknown = files.compactMap { f in
+                    f.uploadState == "conflict" && f.serverSize != nil && f.held == nil && last[f.serverPath] == nil
+                        ? f.serverModified.flatMap(iso.date(from:)).map { (serverPath: f.serverPath, repoPath: f.path, modified: $0) } : nil
+                }
+                let dates = await DeployHistory.fileDates(unknown, client: source.client, commit: source.info.commit, head: head)
+                let old = Set(unknown.filter { file in dates[file.serverPath].map { file.modified <= $0 } ?? false }.map(\.serverPath))
+                for i in files.indices where old.contains(files[i].serverPath) { files[i].uploadState = "older" }
+                result.files = files
+            }
             if let source, var files = result.files {
                 // Card 6D52838B: a conflict whose server content is a version from the history of the commit is an old state.
                 var budget = DeployHistory.compareBytes
@@ -525,6 +589,10 @@ struct DeployService: Sendable {
                     }
                     result.files = files
                 }
+            }
+            if let source, var files = result.files {
+                try await Self.holdSecretContent(&files, source: source)
+                result.files = files
             }
             if let source {
                 let excluded = source.files.keys.filter { rules.isExcluded($0) }
@@ -592,6 +660,38 @@ struct DeployService: Sendable {
         }
     }
 
+    /// Card FCA347CA: what the plan would drop for its content is already held in the compare. Same check, same bounds as a plan;
+    /// a file beyond them or one GitHub does not answer for stays open and the plan names it.
+    private static func holdSecretContent(_ files: inout [DeployCompareFile], source: DeployGitSource) async throws {
+        var budget = DeployUploadLimits.maxContent
+        var open: [(index: Int, blob: String, config: Bool)] = []
+        for (i, file) in files.enumerated() where file.status != "same" && file.held == nil && open.count < DeployUploadLimits.maxPlanFiles {
+            guard let entry = source.files[file.path], file.repoSize != nil, let blob = entry.gitBlob,
+                  entry.size <= min(DeployUploadLimits.maxFile, budget) else { continue }
+            budget -= entry.size
+            open.append((i, blob, DeploySecretGuard.isConfigLike(file.serverPath) || DeploySecretGuard.isConfigLike(file.path)))
+        }
+        let client = source.client
+        for start in stride(from: 0, to: open.count, by: 8) {
+            try Task.checkCancellation()
+            let held = await withTaskGroup(of: (Int, Bool).self) { group in
+                for item in open[start..<min(start + 8, open.count)] {
+                    let paths = (files[item.index].serverPath, files[item.index].path)
+                    group.addTask {
+                        let key = "\(item.blob) \(item.config)"
+                        if let known = await DeploySecretVerdicts.shared.verdict(key) { return (item.index, known) }
+                        guard let data = try? await client.blob(item.blob) else { return (item.index, false) }
+                        let secret = DeploySecretGuard.containsSecret(path: paths.0, data: data) || DeploySecretGuard.containsSecret(path: paths.1, data: data)
+                        await DeploySecretVerdicts.shared.keep(secret, for: key)
+                        return (item.index, secret)
+                    }
+                }
+                return await group.reduce(into: [Int]()) { if $1.1 { $0.append($1.0) } }
+            }
+            for i in held { files[i].held = "secret_content" }
+        }
+    }
+
     static func sha256(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
 
     /// Without line ending differences: CRLF -> LF. Only for text (no NUL byte) up to `textCompareBytes`.
@@ -611,7 +711,7 @@ struct DeployService: Sendable {
     /// Pure compare: repo manifest against the server listing, after rules and mappings. Reads only files whose status
     /// depends on the content (equal size, or a server file that may only differ in line endings).
     static func compare(repo: [String: DeployManifestEntry], server listed: [DeployRemoteFile], rules: DeployRules,
-                        last: [String: DeployManifestState] = [:], since: Date? = nil,
+                        last: [String: DeployManifestState] = [:],
                         read: ([String]) async throws -> [String: Data]) async throws -> DeployCompareResult {
         var wanted: [String: (repoPath: String, entry: DeployManifestEntry)] = [:]   // server path -> repo file
         for (path, entry) in repo where !rules.isExcluded(path) {
@@ -670,8 +770,6 @@ struct DeployService: Sendable {
             default:
                 if let known = last[serverPath] {
                     uploadState = contents[serverPath].map(sha256) == known.sha256 ? "changed" : "conflict"
-                } else if let date = modified[serverPath], let since, date <= since {
-                    uploadState = "older"
                 } else {
                     uploadState = "conflict"
                 }

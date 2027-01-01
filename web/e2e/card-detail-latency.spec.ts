@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { bringUp } from './support/stack';
 
 /** The number inside the attention mark. */
 const markTotal = (text: string | null) => Number(text?.match(/\d+/)?.[0] ?? 0);
@@ -97,7 +98,7 @@ test.beforeAll(async ({ browser }) => {
 		const q = await call<{ id: string }>(anna, 'post', `/v1/tasks/${await task(title)}/questions`, { prompt, options: prompt.replace('?', '').split(' oder ') });
 		await call(anna, 'put', `/v1/questions/${q.id}/assignee`, { assigneeID: annaID });
 	}
-	for (const title of ['Startseite prüfen', 'Impressum prüfen']) await call(anna, 'post', `/v1/tasks/${await task(title)}/review`, { summary: `${title} fertig.`, reviewerID: annaID });
+	for (const title of ['Startseite prüfen', 'Impressum prüfen']) await call(anna, 'post', `/v1/tasks/${await task(title)}/review`, { harmless: true, summary: `${title} fertig.`, reviewerID: annaID });
 	await anna.setViewportSize({ width: 390, height: 844 });
 	await anna.emulateMedia({ reducedMotion: 'reduce' });
 });
@@ -106,7 +107,7 @@ test.afterAll(async () => {
 	await other?.context().close();
 });
 
-const forMe = (text: string) => anna.getByTestId('for-me').getByTestId('for-me-card').filter({ hasText: text });
+const forMe = (text: string) => anna.getByTestId('decision-card').filter({ hasText: text });
 const dialog = () => anna.getByTestId('card-dialog');
 
 type Result = { name: string; goneAt: number; states: boolean[]; counter: string; behind: string; spot?: Spot };
@@ -139,13 +140,12 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 	// "N warten auf dich" is read from the account counters: wait for them, the first number on the page is a rough one.
 	const counters = anna.waitForResponse((r) => r.url().includes('/v1/command-center') && r.ok());
 	await anna.goto('/for-you');
-	await anna.getByTestId('for-you').getByRole('button', { name: 'Nur an mich' }).click();
-	await expect(forMe(text)).toBeVisible();
+	await bringUp(anna, { hasText: text });
 	await counters;
 	await sleep(500);
 	let scope: Locator = forMe(text);
 	if (inWindow) {
-		await forMe(text).getByTestId('card-open').click();
+		await forMe(text).getByTestId('decision-open').click();
 		await expect(dialog().locator(DECIDE)).toBeVisible();
 		scope = dialog().locator(DECIDE);
 	}
@@ -165,7 +165,8 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 	await call(other, 'post', '/v1/tasks', { projectID, title: `Woanders ${Date.now()}` });
 	// The number at "Für dich" follows at once too, not only after the next reload.
 	// At 0 there is no mark at all.
-	const counter = await (before - 1 === 0 ? expect(waiting).toHaveCount(0, { timeout: GONE_WITHIN_MS }) : expect.poll(async () => markTotal(await waiting.textContent({ timeout: 500 }).catch(() => null)), { timeout: GONE_WITHIN_MS }).toBe(before - 1))
+	// In the stack a decision is only sent 8 s after the tap: the account counter follows then, not within a second.
+	const counter = !inWindow ? '–' : await (before - 1 === 0 ? expect(waiting).toHaveCount(0, { timeout: GONE_WITHIN_MS }) : expect.poll(async () => markTotal(await waiting.textContent({ timeout: 500 }).catch(() => null)), { timeout: GONE_WITHIN_MS }).toBe(before - 1))
 		.then(() => `${before} → ${before - 1} in ≤ ${GONE_WITHIN_MS} ms`)
 		.catch(async () => `${before}, nach ${GONE_WITHIN_MS} ms noch „${(await waiting.textContent({ timeout: 500 }).catch(() => ''))?.trim()}“`);
 	await sleep(7000);
@@ -180,7 +181,7 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 	let behind = '';
 	if (inWindow) {
 		// Closing the window: the list behind (not reloaded while the window was open) must not show the entry, not even briefly.
-		await startTrace(anna, '[data-testid=for-me-card]', text);
+		await startTrace(anna, '[data-testid=decision-card]', text);
 		await anna.keyboard.press('Escape');
 		await expect(dialog()).toHaveCount(0);
 		await sleep(6000);
@@ -213,8 +214,7 @@ test('card window: answering a question closes it at once', async () => {
 test('card window: handing a question over shows the new person at once', async () => {
 	await anna.unrouteAll({ behavior: 'ignoreErrors' });
 	await anna.goto('/for-you');
-	await anna.getByTestId('for-you').getByRole('button', { name: 'Nur an mich' }).click();
-	await forMe('Früh oder Spät?').getByTestId('card-open').click();
+	await (await bringUp(anna, { hasText: 'Früh oder Spät?' })).getByTestId('decision-open').click();
 	const decide = dialog().locator(DECIDE);
 	await expect(decide.getByTestId('handover-line')).toContainText('Anna Latenz');
 	const log: string[] = [];
@@ -252,19 +252,12 @@ test('card window: accepting a review closes it at once', async () => {
 	);
 });
 
-test('list: answering a question removes it at once', async () => {
-	await measure('Liste: Frage beantworten', 'Rot oder Gelb?', false, '[data-testid=for-me-card]', 'Rot oder Gelb?', (s) => s.getByRole('button', { name: 'Rot', exact: true }).click());
+test('stack: answering a question removes it at once', async () => {
+	await measure('Stapel: Frage beantworten', 'Rot oder Gelb?', false, '[data-testid=decision-card]', 'Rot oder Gelb?', (s) => s.getByRole('button', { name: 'Rot', exact: true }).click());
 });
 
-test('list: accepting a review removes it at once', async () => {
-	await measure('Liste: Review freigeben', 'Impressum prüfen', false, '[data-testid=for-me-card]', 'Impressum prüfen', (s) => s.getByTestId('review-accept').click());
-});
-
-test('list: handing a question over removes it at once', async () => {
-	await measure('Liste: Frage weitergeben', 'Hell oder Dunkel?', false, '[data-testid=for-me-card]', 'Hell oder Dunkel?', async (s) => {
-		await s.getByRole('button', { name: 'Jemand anderem geben', exact: true }).click();
-		await s.getByRole('combobox', { name: 'Wem geben?' }).selectOption({ label: 'Ben Latenz' });
-	});
+test('stack: accepting a review removes it at once', async () => {
+	await measure('Stapel: Review freigeben', 'Impressum prüfen', false, '[data-testid=decision-card]', 'Impressum prüfen', (s) => s.getByTestId('decision-yes').click());
 });
 
 test('every action: gone within a second, never back, counter follows, list behind agrees', () => {
@@ -276,7 +269,7 @@ test('every action: gone within a second, never back, counter follows, list behi
 			)
 			.join('\n')
 	);
-	expect(results).toHaveLength(6);
+	expect(results).toHaveLength(5);
 	for (const r of results) {
 		expect.soft(r.goneAt, `${r.name}: tap → gone in ms`).toBeLessThanOrEqual(GONE_WITHIN_MS);
 		expect.soft(r.states, `${r.name}: on screen over time`).toEqual([true, false]);

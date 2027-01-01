@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { bringUp, SENT } from './support/stack';
 
 // Card 2ECC9F8C: an answer counts from the tap on. While the server still works, no view offers the question again, and a
 // reload afterwards does not start from the old counter.
@@ -15,7 +16,7 @@ test.beforeAll(async ({ browser }) => {
 	project = (await (await page.request.post('/v1/projects', { ...json, data: { name: 'Flugprojekt' } })).json()).id;
 	for (const name of ['A', 'B', 'C']) {
 		const task = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: project, title: `Flugaufgabe ${name}` } })).json()).id;
-		expect((await page.request.post(`/v1/tasks/${task}/questions`, { ...json, data: { prompt: `Flugfrage ${name}?`, options: ['Ja', 'Nein'] } })).status()).toBe(201);
+		expect((await page.request.post(`/v1/tasks/${task}/questions`, { ...json, data: { prompt: `Flugfrage ${name}?`, options: ['Ja', 'Nein'], harmless: true } })).status()).toBe(201);
 	}
 });
 test.afterAll(async () => {
@@ -33,8 +34,7 @@ test('while the answer is on its way no other view offers the question, and a re
 	await page.getByTestId('area-home').click();
 	await expect(page.getByTestId('dashboard')).toBeVisible();
 	await page.getByTestId('area-forYou').click();
-	const card = page.getByTestId('needs-card').filter({ hasText: 'Flugfrage A?' });
-	await expect(card).toBeVisible();
+	const card = await bringUp(page, { hasText: 'Flugfrage A?' });
 
 	let release!: () => void;
 	const held = new Promise<void>((r) => (release = r));
@@ -42,7 +42,9 @@ test('while the answer is on its way no other view offers the question, and a re
 		await held;
 		await route.continue();
 	});
-	await card.getByRole('button', { name: 'Ja', exact: true }).click();
+	const sent = page.waitForRequest('**/v1/questions/*/answer', SENT);
+	await card.getByTestId('decision-yes').click();
+	await sent;
 	await expect(mark()).toHaveAttribute('data-count', '2');
 
 	await page.getByTestId('area-now').click();
@@ -111,19 +113,22 @@ const serverCount = async () => {
 };
 
 test('a review accepted and a question answered after a reload are each counted once', async () => {
+	// Two decisions that wait 8 s each before they are sent.
+	test.setTimeout(90_000);
 	second = (await (await page.request.post('/v1/projects', { ...json, data: { name: 'Zweitprojekt' } })).json()).id;
 	for (const name of ['D', 'E', 'F', 'G']) {
 		const task = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: second, title: `Flugaufgabe ${name}` } })).json()).id;
-		expect((await page.request.post(`/v1/tasks/${task}/questions`, { ...json, data: { prompt: `Flugfrage ${name}?`, options: ['Ja', 'Nein'] } })).status()).toBe(201);
+		expect((await page.request.post(`/v1/tasks/${task}/questions`, { ...json, data: { prompt: `Flugfrage ${name}?`, options: ['Ja', 'Nein'], harmless: true } })).status()).toBe(201);
 	}
 	const reviewed = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: second, title: 'Fluganstrich' } })).json()).id;
-	expect((await page.request.post(`/v1/tasks/${reviewed}/review`, { ...json, data: { summary: 'Anstrich ist fertig.', agentName: 'Claude Code' } })).status()).toBeLessThan(300);
+	expect((await page.request.post(`/v1/tasks/${reviewed}/review`, { ...json, data: { harmless: true, summary: 'Anstrich ist fertig.', agentName: 'Claude Code' } })).status()).toBeLessThan(300);
 
 	await page.goto('/for-you');
 	await expect(secondMark()).toHaveAttribute('data-count', '5');
 	await slow();
 	await recordMarks();
-	await page.getByTestId('needs-card').filter({ hasText: 'Fluganstrich' }).getByTestId('review-accept').click();
+	await (await bringUp(page, { hasText: 'Fluganstrich' })).getByTestId('decision-yes').click();
+	// Leaving the view sends what still waits.
 	await page.getByTestId('area-now').click();
 	await page.waitForTimeout(9000);
 	expect(await serverCount()).toBe(4);
@@ -141,7 +146,9 @@ test('a review accepted and a question answered after a reload are each counted 
 	await expect(secondMark()).toHaveAttribute('data-count', '4');
 	await asked;
 	await recordMarks();
-	await page.getByTestId('needs-card').filter({ hasText: 'Flugfrage D?' }).getByRole('button', { name: 'Ja', exact: true }).click();
+	const answerSent = page.waitForResponse((r) => r.url().includes('/answer'), SENT);
+	await (await bringUp(page, { hasText: 'Flugfrage D?' })).getByTestId('decision-yes').click();
+	await answerSent;
 	await page.waitForTimeout(9000);
 	expect(await serverCount()).toBe(3);
 	expect(await marks()).toEqual([4, 3]);
@@ -164,7 +171,7 @@ test('"Antworten" opens a filled window, and the answer replaces the question at
 test('a refused answer says which answer to which question was not saved', async () => {
 	await page.goto('/for-you');
 	await page.route('**/v1/questions/*/answer', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":true,"reason":"x"}' }));
-	await page.getByTestId('needs-card').filter({ hasText: 'Flugfrage F?' }).getByRole('button', { name: 'Nein', exact: true }).click();
+	await (await bringUp(page, { hasText: 'Flugfrage F?' })).getByTestId('decision-no').click();
 	await expect(page.getByText(/Deine Antwort „Nein“ auf „Flugfrage F\?“ wurde nicht gespeichert/).first()).toBeVisible({ timeout: 15_000 });
 });
 
@@ -172,11 +179,16 @@ test('a refused answer says which answer to which question was not saved', async
 // `read`: the window has been open long enough for its chats to be there. A quick tap meets them still loading.
 for (const [name, size, question, read] of [
 	['desktop', { width: 1280, height: 900 }, 'Flugfrage G?', true],
-	['phone, answered at once', { width: 390, height: 844 }, 'Flugfrage E?', false]
+	['phone, answered at once', { width: 390, height: 844 }, 'Flugfrage H?', false]
 ] as const) {
 	test(`the question window does not move when the server confirms the answer (${name})`, async () => {
 		await page.setViewportSize(size);
 		await page.unroute('**/v1/questions/*/answer');
+		// A question of its own: an answer sent by an earlier test stays saved, also when that test left the page at once.
+		if (question === 'Flugfrage H?') {
+			const task = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: second, title: 'Flugaufgabe H' } })).json()).id;
+			expect((await page.request.post(`/v1/tasks/${task}/questions`, { ...json, data: { prompt: question, options: ['Ja', 'Nein'] } })).status()).toBe(201);
+		}
 		await page.goto('/now');
 		await page.waitForTimeout(12_000);
 		await page.getByTestId('now-view').getByTestId('now-waiting-item').filter({ hasText: question }).first().getByRole('button', { name: 'Antworten' }).click();

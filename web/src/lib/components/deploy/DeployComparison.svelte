@@ -6,13 +6,15 @@
 </script>
 
 <script lang="ts">
+	import { workspace } from '#lib/workspace.svelte.js';
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { onDestroy, onMount, tick, type Snippet } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import {
 		blockerText, reproposeRef, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, pendingLockText, planSource, transferFailureText,
-		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget, takesBack, differenceBars, shownState, actionSlots, buildTree, treeRows, localFolders, foldersAbove, startsOpen, folderSlots, folderValue, folderPick, deletionGroups,
-		type ActionSlot, type DifferenceKind, type FileAction as Action, type FolderLeaf, type TreeDir } from '#lib/deploy.js';
+		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget, takesBack, shownState, actionSlots, buildTree, treeRows, localFolders, foldersAbove, startsOpen, folderSlots, folderValue, folderPick, deletionGroups,
+		type ActionSlot, type FileAction as Action, type FolderLeaf, type TreeDir } from '#lib/deploy.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { branchPullable, fetchToBranch, type BranchOutcome } from '#lib/deployBranch.js';
 	import { buildPath } from '#lib/routing.js';
@@ -22,7 +24,9 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
-	import { DotDisplay } from '#lib/components/ui/dot-display/index.js';
+	import DeployActionDots from './DeployActionDots.svelte';
+	import ProductionMark, { productionButton } from './ProductionMark.svelte';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
@@ -37,7 +41,7 @@
 	import Settings from '@lucide/svelte/icons/settings';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
-	let { target, targetPicker, canEdit, canDeploy, canManage, onmanage, onhistory, historyOpen, focusPlan }: {
+	let { target, targetPicker, canEdit, canDeploy, canManage, onmanage, onhistory, historyOpen, focusPlan, lockedReason }: {
 		target: DeployTarget;
 		targetPicker: Snippet<[boolean]>;
 		canEdit: boolean;
@@ -47,6 +51,7 @@
 		onmanage: () => void;
 		onhistory: () => void;
 		historyOpen: boolean;
+		lockedReason: string;
 		focusPlan?: string;
 	} = $props();
 
@@ -83,23 +88,24 @@
 	/** How far a run in several passes has come. */
 	let progress = $state<{ done: number; total: number } | null>(null);
 	let transferError = $state('');
+	/** Card FCA347CA: files the plan held back; the offer stands only as long as its message does. */
+	let dropped = $state<{ message: string; files: DeployPlan['findings'] } | null>(null);
 	/** Holen reports on its own: the upload that follows must not overwrite its message. */
 	let fetchError = $state('');
 	let verificationStale = $state(false);
 	let run = $state<DeployPlan | null>(null);
 	let pull = $state<BranchOutcome | null>(null);
-	let approval = $state<{ plan: DeployPlan; overwrite: boolean; draft: boolean; own: boolean; restoresRemoved: boolean } | null>(null);
+	let approval = $state<{ plan: DeployPlan; overwrite: boolean; draft: boolean; own: boolean; restoresRemoved: boolean; includesFetch: boolean } | null>(null);
 	let plans = $state<DeployPlan[]>([]);
 	let plansStatus = $state<'loading' | 'failed' | 'ready'>('loading');
 	let plansMessage = $state('');
 	let plansLoad = 0;
 	const pending = $derived(plans.filter((plan) => plan.state === 'requested'));
-	// Filled, unlike the plain destructive key: writing to production must stand out.
-	const warningButton = 'bg-none bg-destructive text-background hover:text-background dark:text-background';
 	let approvalHeading = $state<HTMLHeadingElement>();
 	let mainButton = $state<HTMLButtonElement | null>(null);
 	let sourceSettings = $state<HTMLDetailsElement | null>(null);
 
+	const project = $derived(workspace.projects.find((p) => p.id === target.projectID));
 	const writeEnabled = $derived(canDeploy && isWritable(target));
 	const healthURLs = $derived(target.healthURLs ?? (target.healthURL ? [target.healthURL] : []));
 	const comparedMinutes = $derived(Math.floor(Math.max(0, clock - comparedAt) / 60000));
@@ -123,21 +129,11 @@
 	let githubOff = $state('');
 	// A conflict whose server side is already in a pull request is handled there, not open here.
 	const conflicts = $derived(files.filter((file) => stateOf(file) === 'conflict' && action(file) === 'skip' && !prOf(file)).length);
-	const barLabels: Record<DifferenceKind, MessageKey> = {
-		new: 'deploy.variant.bar.new', changed: 'deploy.variant.bar.changed', serverOnly: 'deploy.variant.bar.serverOnly',
-		held: 'deploy.variant.bar.held', conflict: 'deploy.variant.bar.conflict'
-	};
-	/** One bar of dots per kind of difference, counted the way the rows below name them. */
-	const screen = $derived.by(() => {
-		const states = files.filter((file) => belongs(file, 'different')).map((file) => shownState(file, !!prOf(file)));
-		const bars = differenceBars(states).map((bar) => ({ ...bar, label: `${t(barLabels[bar.kind])} ${bar.n}` }));
-		return {
-			total: states.length,
-			labels: bars.map((bar) => bar.label),
-			series: bars.flatMap(({ n }) => [n, n, n, 0]).slice(0, -1),
-			highlight: bars.at(-1)?.kind === 'conflict' ? 3 : 0
-		};
-	});
+	const chosenSlots = $derived(files.filter((file) => belongs(file, 'different')).map((file) => {
+		const value = action(file);
+		const slots = slotsOf(file, value === 'fetch');
+		return slots.find((slot) => slot?.value === value) ?? slots[1];
+	}));
 	const chosenUploads = $derived(new Set(uploads.map(key)));
 	// A file in a closed folder is in view: the folder row shows what is chosen for it.
 	const byKey = $derived(new Map(visible.map((file) => [key(file), file])));
@@ -157,7 +153,6 @@
 	/** A delete a person just chose is asked above the list, where the choice was made. */
 	const inline = $derived(!!approval?.draft && approval.plan.summary.delete > 0 && !approval.plan.blocked && !historyOpen);
 	const busy = $derived(transferring || !!approval);
-	const skippedCount = $derived(files.filter((file) => stateOf(file) !== 'same' && action(file) === 'skip').length);
 	const siteLink = $derived(run?.failedHealthURL ?? healthURLs[0]);
 	const missingByFile = $derived.by(() => {
 		const missing = new Map<string, string[]>();
@@ -181,11 +176,13 @@
 	const missingPath = $derived(missingByFile.values().next().value?.[0]);
 	const count = $derived(uploads.length + deletes.length + fetches.length);
 	const prodWrite = $derived(target.stage === 'prod' && uploads.length + deletes.length > 0);
+	const showTransfer = $derived((canDeploy || fetches.length > 0) && !(count && dropped && dropped.message === transferError));
 	// Abnahme R1, Befund 5: a pure fetch names its effect, a pull request, nothing written to the server.
+	const transferTarget = $derived(transferTargetName(target.name, target.stage));
 	const transferLabel = $derived(count === 0 ? t('deploy.variant.noTransfer')
 		: count === fetches.length ? t('deploy.variant.fetchOnly', { changes: changes(count) })
-		: fetches.length && !prodWrite ? t('deploy.variant.transferMixed', { changes: changes(count - fetches.length), target: target.name, fetches: changes(fetches.length) })
-		: t(prodWrite ? 'deploy.variant.release' : 'deploy.variant.transfer', { changes: changes(count), target: target.name }));
+		: fetches.length ? t('deploy.variant.transferMixed', { changes: changes(count - fetches.length), target: transferTarget, fetches: changes(fetches.length) })
+		: serverActionLabel(count, transferTarget, count === uploads.length));
 	// Abnahme R3, Befund 3: a mark from the server may belong to a pull request closed without merging, so fetching again stays
 	// offered ("← Erneut holen"); the server refuses it while that pull request is open. Fetched in this view: not again.
 	const canFetch = (file: CompareFile) => branchPullable(file) && !!source?.onDefaultBranch && !inPr[key(file)] && !githubOff;
@@ -198,8 +195,10 @@
 	function belongs(file: CompareFile, which: Filter) {
 		const state = file.uploadState ?? file.status;
 		if (which === 'different') return state !== 'same';
-		if (which === 'changed') return ['changed', 'older', 'conflict', 'unverified'].includes(state);
-		return state === which;
+		if (which === 'same') return state === 'same';
+		// As the dot screen counts and the rows name them: a conflict or a locked file is neither new, changed nor server-only.
+		const kind = shownState(file, !!prOf(file));
+		return which === 'changed' ? ['changed', 'older', 'unverified'].includes(kind) : kind === which;
 	}
 	function changes(n: number) { return t(n === 1 ? 'deploy.variant.changesOne' : 'deploy.variant.changesMany', { n }); }
 	const stateOf = (file: CompareFile) => file.held ? 'held' : file.uploadState ?? file.status;
@@ -223,7 +222,7 @@
 	}
 
 	/** The places of the slider of one file; a folder asks without what is already in a pull request. */
-	function slotsOf(file: CompareFile, fetchable = canFetch(file)): [ActionSlot | null, ActionSlot, ActionSlot | null] {
+	function slotsOf(file: CompareFile, fetchable: boolean = canFetch(file)): [ActionSlot | null, ActionSlot, ActionSlot | null] {
 		return actionSlots({ state: stateOf(file), serverOnly: file.status === 'serverOnly', inPullRequest: !!prOf(file), write: writeEnabled, fetch: fetchable });
 	}
 	const leafOf = (file: CompareFile): FolderLeaf => ({
@@ -244,7 +243,15 @@
 	const fmtTotal = (size: number) => size >= 1024 * 1024
 		? `${(size / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`
 		: fmtSize(size);
-	const filesText = (n: number) => t(n === 1 ? 'deploy.variant.folder.filesOne' : 'deploy.variant.folder.files', { n });
+	function filesText(n: number) { return t(n === 1 ? 'deploy.variant.folder.filesOne' : 'deploy.variant.folder.files', { n }); }
+	function transferTargetName(name: string, stage: DeployPlan['stage']) {
+		const prod = t('deploy.stage.prod');
+		return stage === 'prod' && name !== prod ? `${name} · ${prod}` : name;
+	}
+	function serverActionLabel(count: number, target: string, onlyUploads: boolean) {
+		return onlyUploads ? t('deploy.variant.uploadToTarget', { files: filesText(count), target })
+			: t('deploy.variant.transfer', { changes: changes(count), target });
+	}
 
 	function cancelComparison() {
 		activeComparison?.abort();
@@ -510,12 +517,21 @@
 		}
 	}
 
-	async function showApproval(plan: DeployPlan, options: { overwrite?: boolean; draft?: boolean; restoresRemoved?: boolean } = {}) {
-		const { overwrite = false, draft = false, restoresRemoved = false } = options;
+	async function showApproval(plan: DeployPlan, options: { overwrite?: boolean; draft?: boolean; restoresRemoved?: boolean; includesFetch?: boolean } = {}) {
+		const { overwrite = false, draft = false, restoresRemoved = false, includesFetch = false } = options;
 		transferError = '';
-		approval = { plan, overwrite, draft, own: draft || plan.ownProposal === true, restoresRemoved };
+		approval = { plan, overwrite, draft, own: draft || plan.ownProposal === true, restoresRemoved, includesFetch };
 		await tick();
 		approvalHeading?.focus();
+	}
+
+	const heldReasonKey = (reason: string): MessageKey => (reason === 'blocked_path' ? 'deploy.variant.pathReason' : 'deploy.variant.secretReason');
+
+	/** Marks the files the plan dropped as held: the list shows them so and they are not chosen any more. */
+	function holdBack(dropped: DeployPlan['findings']) {
+		const reasons = new Map(dropped.map((file) => [file.serverPath, file.reason]));
+		if (!comparison?.files) return;
+		comparison.files = comparison.files.map((file) => (reasons.has(key(file)) ? { ...file, held: reasons.get(key(file)) } : file));
 	}
 
 	async function transfer() {
@@ -523,6 +539,7 @@
 		transferring = true;
 		transferError = '';
 		fetchError = '';
+		dropped = null;
 		run = null;
 		pull = null;
 		/** Next to a Holen the message must say which of the two failed. */
@@ -551,6 +568,14 @@
 				transferError = uploadFailed(transferError);
 				return;
 			}
+			const left = [...selected.keys()].filter((path) => !plan.files.some((file) => file.serverPath === path));
+			const named = left.length ? plan.findings.filter((finding) => left.includes(finding.serverPath)) : [];
+			if (named.length && named.length === left.length) {
+				transferError = uploadFailed(t('deploy.variant.dropped'));
+				dropped = { message: transferError, files: named };
+				holdBack(named);
+				return;
+			}
 			if (plan.files.length !== selected.size || plan.files.some((file) => selected.get(file.serverPath) !== file.action)) {
 				transferError = uploadFailed(t('deploy.variant.skipped'));
 				return;
@@ -558,7 +583,7 @@
 			const draft = { ...plan, state: 'planned' };
 			// Befund 4: an upload next to a fetch asks first; nothing preselected is written silently.
 			if (plan.stage === 'prod' || target.stage === 'prod' || deletes.length || overrides.size || toFetch.files.length) {
-				await showApproval(draft, { overwrite: plan.blocked, draft: true });
+				await showApproval(draft, { overwrite: plan.blocked, draft: true, includesFetch: withFetch });
 			} else {
 				await approve(draft, false);
 				await readPlans();
@@ -729,11 +754,14 @@
 	{@const origin = planSource(plan)}
 	{@const gone = plan.kind === 'upload' && plan.summary.delete > 0 ? deletionGroups(files, plan.files.filter((file) => file.action === 'delete').map((file) => file.serverPath)) : []}
 	{@const onlyDeletes = gone.length > 0 && !plan.summary.upload}
+	{@const approvalTarget = transferTargetName(plan.targetName, plan.stage)}
+	{@const onlyUploads = plan.summary.upload > 0 && !plan.summary.delete && !asked.includesFetch}
+	{@const serverAction = serverActionLabel(plan.files.length, approvalTarget, onlyUploads)}
 	<Card class="flex flex-col gap-4 p-4 sm:p-5" data-testid="deploy-approval">
 		<h2 bind:this={approvalHeading} tabindex="-1" class="text-xl font-semibold">
 			{onlyDeletes ? t(plan.summary.delete === 1 ? 'deploy.variant.folder.askOne' : 'deploy.variant.folder.ask', { n: plan.summary.delete })
 				: undoing ? t(reapplying ? 'deploy.variant.reapplyQuestion' : 'deploy.variant.undoQuestion', { target: plan.targetName })
-				: t('deploy.variant.question', { changes: changes(plan.files.length), target: plan.targetName })}
+				: t('deploy.variant.question', { action: serverAction })}
 		</h2>
 		{#if gone.length}
 			{#if !onlyDeletes}<p class="text-destructive text-sm font-medium">{t('deploy.variant.deleteConfirm')}</p>{/if}
@@ -748,6 +776,7 @@
 			<p class="text-destructive text-sm">{t('deploy.variant.restoreWarning')}</p>
 		{/if}
 		{#if plan.stage === 'prod'}
+			<ProductionMark band />
 			<p class="text-sm font-semibold [overflow-wrap:anywhere]">{t('deploy.plans.confirmText', { name: target.name, endpoint: endpointLabel(target) })}</p>
 		{/if}
 		{#if !asked.own && (plan.requestedBy ?? plan.createdBy)}
@@ -803,9 +832,10 @@
 				{t(asked.draft ? 'common.cancel' : asked.own ? 'deploy.plans.withdraw' : 'deploy.plans.reject')}</Button>
 			{#if mayConfirm}
 				<Button variant={red ? 'destructive' : 'default'} disabled={transferring || (plan.blocked && !asked.overwrite)}
-					class={['h-auto min-h-9 max-w-full whitespace-normal px-3 py-2 [overflow-wrap:anywhere]', red && !plan.summary.delete && warningButton]} data-testid="deploy-approval-confirm" onclick={() => void settleApproval('approve')}>
-					{transferring ? t('deploy.variant.busy') : onlyDeletes ? t(plan.summary.delete === 1 ? 'deploy.variant.folder.confirmOne' : 'deploy.variant.folder.confirm', { n: plan.summary.delete }) : undoing ? t(reapplying ? 'deploy.variant.approveReapply' : 'deploy.variant.approveUndo', { target: plan.targetName })
-						: t('deploy.variant.approve', { changes: changes(plan.files.length), target: plan.targetName })}
+					class={['h-auto min-h-9 max-w-full whitespace-normal px-3 py-2 [overflow-wrap:anywhere]', (plan.stage === 'prod' || (red && !plan.summary.delete)) && productionButton]} data-testid="deploy-approval-confirm" onclick={() => void settleApproval('approve')}>
+					{#if plan.stage === 'prod'}<TriangleAlert aria-hidden="true" />{/if}
+					{transferring ? t('deploy.variant.busy') : onlyDeletes ? t(plan.stage === 'prod' ? 'deploy.variant.deleteOnProd' : plan.summary.delete === 1 ? 'deploy.variant.folder.confirmOne' : 'deploy.variant.folder.confirm', { n: plan.summary.delete, files: filesText(plan.summary.delete) }) : undoing ? t(reapplying ? 'deploy.variant.approveReapply' : 'deploy.variant.approveUndo', { target: approvalTarget })
+						: t('deploy.variant.approve', { action: serverAction })}
 				</Button>
 			{/if}
 		</div>
@@ -815,17 +845,18 @@
 {#if approval && !inline}
 	{@render fetchOutcome()}
 	{@render approvalCard(approval)}
-{:else if historyOpen}
+{:else if historyOpen && canEdit}
 	{#if transferError}<p class="text-destructive mb-3 text-sm" role="alert">{transferError}</p>{/if}
 	<DeployPlans {target} {focusPlan} {canDeploy} {plans} status={plansStatus} busy={transferring} message={plansMessage}
 		onback={toggleHistory} onreload={() => void readPlans()} onreview={(plan) => void showApproval(plan)} onrollback={(plan) => void undo(plan, true)}
 		pulled={inPr} onfetch={canEdit ? (chosen, from) => void fetchFromPlan(chosen, from) : undefined}
 		onrepropose={canEdit ? (plan) => void repropose(plan) : undefined} />
 {:else}
-	<div class="flex min-w-0 flex-col gap-3">
-		<Card class="flex flex-wrap items-center gap-3 px-3 py-3 sm:px-4">
+	<div class="flex min-w-0 flex-col gap-3 max-sm:gap-2">
+		{#if target.stage === 'prod'}<ProductionMark band />{/if}
+		<Card class="flex flex-wrap items-center gap-3 px-3 py-3 max-sm:gap-x-2 max-sm:gap-y-1 max-sm:py-2 sm:px-4">
 			{@render targetPicker(busy)}
-			<div class="min-w-0 flex-1 text-sm [overflow-wrap:anywhere] max-sm:basis-full">
+			<div class="min-w-0 flex-[1_1_14rem] text-sm [overflow-wrap:anywhere] max-sm:basis-full">
 				{#if comparison}
 					<p class="flex items-center gap-2 font-semibold"><span class="bg-success-fill size-2 shrink-0 rounded-full" aria-hidden="true"></span>
 						{t('deploy.variant.connection', { host: target.host + (target.basePath ? `/${target.basePath.replace(/^\//, '')}` : '') })}
@@ -850,10 +881,7 @@
 		</Card>
 
 		{#if canEdit && plansStatus === 'failed'}
-			<div class="flex flex-wrap items-center gap-2 text-sm" role="status">
-				<p>{t('deploy.plans.loadFailed')}</p>
-				<Button size="sm" variant="outline" onclick={() => void readPlans()}>{t('deploy.plans.reload')}</Button>
-			</div>
+			<LoadFailed text={t('deploy.plans.loadFailed')} onretry={readPlans} />
 		{/if}
 		{#if pending.length}
 			<Card role="region" class="p-4" aria-labelledby="deploy-pending-title" data-testid="deploy-pending">
@@ -871,11 +899,13 @@
 						</li>
 					{/each}
 				</ul>
-				{#if !canDeploy}<p class="text-muted-foreground text-sm">{t('deploy.plans.needsDeploy')}</p>{/if}
 			</Card>
 		{/if}
 		{#if !canEdit}
-			<p class="text-muted-foreground text-sm">{t('deploy.variant.readOnly')}</p>
+			<Card class="flex flex-col items-start gap-2 px-3 py-3 sm:px-4" data-testid="deploy-locked">
+				<Button size="sm" disabled aria-describedby="deploy-locked-reason">{t('deploy.locked.button')}</Button>
+				<p id="deploy-locked-reason" class="text-sm [overflow-wrap:anywhere]">{lockedReason}</p>
+			</Card>
 		{/if}
 		{#if canEdit && loading}
 			<Card class="flex flex-wrap items-center gap-3" data-testid="deploy-compare-loading">
@@ -901,6 +931,20 @@
 		{#if transferError}
 			<div class="border-destructive/40 bg-destructive/5 rounded-2xl border px-4 py-3 text-sm" data-testid="deploy-transfer-error" role="alert">
 				<p class="font-medium text-destructive [overflow-wrap:anywhere]">{transferError}</p>
+				{#if dropped?.message === transferError}
+					<ul class="mt-2 space-y-1">
+						{#each dropped.files as file (file.serverPath)}
+							<li class="[overflow-wrap:anywhere]"><span class="font-medium">{file.serverPath}</span>: {t(heldReasonKey(file.reason))}</li>
+						{/each}
+					</ul>
+					{#if count}
+						<Button class={['mt-3 h-auto min-h-10 max-w-full whitespace-normal max-sm:w-full', prodWrite && productionButton]} variant={prodWrite ? 'destructive' : 'default'} disabled={busy || loading}
+							data-testid="deploy-leave-out" onclick={() => void transfer()}>
+							{#if prodWrite}<TriangleAlert aria-hidden="true" />{/if}
+							{t(prodWrite ? 'deploy.variant.leaveOutProd' : 'deploy.variant.leaveOut')}
+						</Button>
+					{/if}
+				{/if}
 			</div>
 		{/if}
 		{@render fetchOutcome()}
@@ -941,29 +985,26 @@
 			</Card>
 		{/if}
 		{#if comparison}
-			<Card class="sticky top-12 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:static sm:px-4" data-testid="deploy-action-bar">
-				<div class="text-muted-foreground flex min-w-0 flex-1 flex-wrap gap-x-3 gap-y-1 text-sm">
-					{#if uploads.length}<span>{t('deploy.variant.uploadCount', { n: uploads.length })}</span>{/if}
-					{#if deletes.length}<span class="text-destructive">{t('deploy.variant.deleteCount', { n: deletes.length })}</span>{/if}
-					{#if fetches.length}<span>{t('deploy.variant.fetchCount', { n: fetches.length })}</span>{/if}
-					{#if conflicts}<span class="text-warning">{t(conflicts === 1 ? 'deploy.variant.conflictOne' : 'deploy.variant.conflicts', { n: conflicts })}</span>{/if}
-					{#if skippedCount}<span>{t('deploy.variant.skippedCount', { n: skippedCount })}</span>{/if}
-					{#if selectedOutsideView}<span class="font-medium">{t('deploy.variant.outsideSelection', { n: selectedOutsideView })}</span>{/if}
+			{#if showTransfer || selectedOutsideView}
+				<div class={['sticky top-12 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 sm:static',
+					selectedOutsideView && 'surface-module rounded-2xl px-3 py-2.5 sm:px-4']} data-testid="deploy-action-bar">
+					{#if selectedOutsideView}
+						<p class="text-muted-foreground min-w-0 flex-1 text-sm font-medium">{t('deploy.variant.outsideSelection', { n: selectedOutsideView })}</p>
+					{/if}
+					<!-- While the message about dropped files asks, its button is the one way on. -->
+					{#if showTransfer}
+						<Button bind:ref={mainButton} variant={prodWrite ? 'destructive' : 'default'} disabled={!count || busy || loading || !!compareError || !!missingPath || verificationStale}
+							class={['ml-auto max-sm:w-full h-auto min-h-10 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]', prodWrite && productionButton]} data-testid="deploy-transfer" onclick={() => void transfer()}>
+							{#if prodWrite}<TriangleAlert aria-hidden="true" />{:else if fetchOnly}<ArrowLeft aria-hidden="true" class="hidden min-[360px]:inline-block" />{:else}<ArrowRight aria-hidden="true" class="hidden min-[360px]:inline-block" />{/if}{transferring && loading && run ? t('deploy.sync.comparing') : transferring ? t(fetchOnly ? 'deploy.branch.running' : 'deploy.variant.busy') : transferLabel}
+						</Button>
+					{/if}
 				</div>
-				{#if canDeploy || fetches.length}
-					<Button bind:ref={mainButton} variant={prodWrite ? 'destructive' : 'default'} disabled={!count || busy || loading || !!compareError || !!missingPath || verificationStale}
-						class={['max-sm:w-full h-auto min-h-10 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]', prodWrite && warningButton]} data-testid="deploy-transfer" onclick={() => void transfer()}>
-						{#if fetchOnly}<ArrowLeft aria-hidden="true" class="hidden min-[360px]:inline-block" />{:else}<ArrowRight aria-hidden="true" class="hidden min-[360px]:inline-block" />{/if}{transferring ? t(fetchOnly ? 'deploy.branch.running' : 'deploy.variant.busy') : transferLabel}
-					</Button>
-				{/if}
-			</Card>
+			{/if}
 			{#if !approval}{@render runProgress()}{/if}
 			{#if approval && inline}{@render approvalCard(approval)}{/if}
-			<DotDisplay class="max-sm:[&_canvas]:hidden max-sm:[&_figcaption>span:first-child]:text-4xl" data-testid="deploy-screen" series={screen.series} labels={screen.labels}
-				highlight={screen.highlight} value={screen.total} empty={t('deploy.variant.none')}
-				label={t(screen.total === 1 ? 'deploy.variant.screenOne' : 'deploy.variant.screenMany')} />
+			<DeployActionDots slots={chosenSlots} />
 			{#if fetchDefaultOnly}<p class="text-muted-foreground text-sm" data-testid="deploy-fetch-default-only">{t('deploy.variant.prUnavailable', { branch: source?.defaultBranch ?? 'main' })}</p>{/if}
-			{#if fetchHint}<p class="text-muted-foreground text-sm" data-testid="deploy-fetch-hint">{t('deploy.variant.fetchHint')}</p>{/if}
+			{#if fetchHint}<p class="text-muted-foreground text-sm max-sm:order-last" data-testid="deploy-fetch-hint">{t('deploy.variant.fetchHint')}</p>{/if}
 			{#if missingPath}<p class="text-destructive text-sm [overflow-wrap:anywhere]" role="alert">{t('deploy.variant.missingDependency', { path: missingPath })}</p>{/if}
 			{#if writeEnabled && healthURLs.length === 0}
 				<p class="text-muted-foreground text-sm">{t('deploy.variant.missingHealth')}</p>
@@ -973,9 +1014,10 @@
 				<p class="text-muted-foreground text-sm">{t('deploy.prod.plain')}</p>
 			{/if}
 			<div class="flex min-w-0 flex-wrap items-center gap-2">
-				<div class="surface-well flex flex-wrap gap-1.5 rounded-2xl p-1.5 pb-2" role="group" aria-label={t('deploy.sync.filter')}>
+				<!-- On a phone one row to swipe: the first file has to stay above the bottom bar. -->
+				<div class="surface-well flex max-w-full flex-wrap gap-1.5 rounded-2xl p-1.5 pb-2 max-sm:flex-nowrap max-sm:overflow-x-auto" role="group" aria-label={t('deploy.sync.filter')} data-testid="deploy-filters">
 					{#each filters as option (option)}
-						<Button size="sm" variant={filter === option ? 'secondary' : 'ghost'} class="min-h-9 px-2.5 text-xs"
+						<Button size="sm" variant={filter === option ? 'secondary' : 'ghost'} class="min-h-9 shrink-0 px-2.5 text-xs"
 								data-testid={`deploy-filter-${option}`} aria-pressed={filter === option} onclick={() => { filter = option; limit = 60; }}>
 							{#if filter === option}<Check class="size-3" aria-hidden="true" />{/if}
 							{t(`deploy.variant.${option}`)} <span class="text-muted-foreground tabular-nums">{files.filter((file) => belongs(file, option)).length}</span>
@@ -1018,7 +1060,10 @@
 								{#if file.status === 'serverOnly'}<p class="text-muted-foreground text-xs">{t('deploy.variant.folder.absentLocally')}</p>{/if}
 							{:else}
 								<span class="block text-sm font-medium [overflow-wrap:anywhere]">{row.node.name}</span>
-								<p class="text-muted-foreground text-xs">{t(file.held === 'secret_name' ? 'deploy.variant.secretReason' : 'deploy.variant.pathReason')}</p>
+								<p class="text-muted-foreground text-xs">{t(heldReasonKey(file.held))}</p>
+							{/if}
+							{#if state === 'conflict' && file.repoModified && file.serverModified && new Date(file.serverModified) > new Date(file.repoModified)}
+								<p class="text-muted-foreground text-xs" data-testid="deploy-server-newer">{t('deploy.variant.serverNewer')}</p>
 							{/if}
 							{#if file.path && file.serverPath && file.path !== file.serverPath}<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">{t('deploy.variant.folder.repoPath', { path: file.path })}</p>{/if}
 							{#if needed?.length}<p class={['mt-1 text-xs [overflow-wrap:anywhere]', missingByFile.has(key(file)) ? 'text-destructive' : 'text-muted-foreground']}>{t('deploy.variant.requiresPaths', { paths: needed.join(', ') })}</p>{/if}

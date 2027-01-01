@@ -233,6 +233,7 @@ struct SeatsService: Sendable {
             seat.verdict = verdict(o["verdict"])
             seat.waitingFor = try waitingFor(o["waitingFor"])
             seat.history = history(o["history"])
+            seat.machine = try? MachineService.machineKey(o["machine"])
             seat.trail = pipelineTrail(o["trail"])
             seat.rework = pipelineRework(o["rework"])
             switch o["tags"] {
@@ -416,6 +417,7 @@ struct SeatsService: Sendable {
                 e.priorityLabel = try text(o["priorityLabel"], max: 40)
                 e.model = try text(o["model"], max: 60)
                 e.reviewer = try text(o["reviewer"], max: 60)
+                e.machine = try? MachineService.machineKey(o["machine"])
                 e.station = pipelineStation(o["station"])
                 e.trail = pipelineTrail(o["trail"])
                 e.rework = pipelineRework(o["rework"])

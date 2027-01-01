@@ -11,6 +11,17 @@ final class DeployWriteDeniedTests: XCTestCase {
     static let sshLogin = "Failed to create file system: NewFs: couldn't connect SSH: ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain"
     static let ftpLogin = "Failed to create file system: NewFs: 530 Login authentication failed"
 
+    /// Card CD765F30: a full server is not a wrong password.
+    func testAFullServerIsToldApartFromARefusedLogin() {
+        for text in ["NewFs: failed to make FTP connection to \"host:21\": 421 Too many connections (1) from this IP",
+                     "couldn't connect: 530 Sorry, the maximum number of clients (5) from your host are already connected.",
+                     "< 530 Too many users, try again later", "421 1 users (the maximum) are already logged in"] {
+            XCTAssertEqual(RcloneDeployTransport.classify(text), "deploy_too_many_connections", text)
+        }
+        XCTAssertEqual(RcloneDeployTransport.classify("NewFs: 530 Login authentication failed"), "deploy_auth_failed")
+        XCTAssertEqual(RcloneDeployTransport.classify("NewFs: 530 Login incorrect."), "deploy_auth_failed")
+    }
+
     func testPermissionDeniedWhileWritingIsItsOwnCodeAndNoLoginFailure() {
         for text in [Self.sftpCopy, Self.ftpStore] {
             XCTAssertEqual(RcloneDeployTransport.classify(text, writing: true), "deploy_write_denied", text)

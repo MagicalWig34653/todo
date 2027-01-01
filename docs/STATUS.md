@@ -1,12 +1,141 @@
 # Status
 
-## 24.12.2026: Board abnahmereif, Belege von main (Karte `9E99565E`, f-c71c2de7, PR #321; kein Deploy)
+## 31.12.2026: Zielwahl und Aktionspunkte im Deploy-Reiter (`5AE9131E`, f-82d7027d)
 
-- Abnahme f-c71c2de7: Kopfzeile bei „nur lesen“ nennt nichts Wartendes mehr; leeres Board bietet „Erste Aufgabe anlegen“.
-- Behoben: Wort unter der Sprechtaste („Kein Anruf“/„Anruflimit“), Projektname und „⋯“ am schmalen Handy, gekürzter Projektname in der Seitenleiste am Tablet.
-- `board-v2` E2E nimmt die Zustände (Laden, Fehler, leer, volle Spalte, nur lesen) an Rechner und Handy, hell und dunkel auf.
-- Bilder und Abweichungsliste: `orchestrator/berichte/todolino-board-abnahme-c71c2de7/`. Die Vergleichsbilder mit den Daten des Entwurfs erzeugt `board-draft-pictures.spec.ts` von dort (nicht Teil von main, Lauf über `e2e.yml` von einem kurzlebigen Branch).
-- Offen: Linos Ja zu den Punkten „bewusst anders“; Server-Deploy.
+- Basis `458702228`, Branch `brain/deploy-prod-5ae9131e`. Geprüft: #458 und #460 sind gemergt, kein offener PR für dieselbe Änderung.
+- Zielwahl, Prod-Kennzeichnung und Aktionspunkte umgesetzt. PWA und Browserprüfung, keine API- oder Migrationsänderung.
+- Lokal mit SQLite und Testantworten für GitHub und Dateiserver: `deploy-tab.spec.ts` rot gegen den alten Stand für Aktionslegende und Einstieg mit nur Prod, dann 38/38 Chromium-Fälle grün. Enthält den verlinkten Prod-Vorschlag, Tastaturfokus, Freigabe mit `confirmProd` sowie Bilder bei 390, 820 und 1280 px in Hell und Dunkel.
+- Acht betroffene Vitest-Dateien mit 978 Tests grün. `svelte-check` 0 Fehler und eine bestehende Warnung in `TaskMilestone.svelte`. `deploy-targets` lokal 3 grün; die 12 Fälle mit Testserver und alle 7 Fälle in `waiting-deploys` übersprangen sich ohne SFTP-/FTPS-Testdienst.
+- Lino bestätigt die Regel für „Neu vorschlagen“ nach einem gescheiterten Prod-Lauf (Frage 2ABA0BC6 beantwortet): Der Reiter beginnt ohne Zielauswahl. Der Prod-Vorschlagslink öffnet weiterhin den Verlauf. Browsertest gegen den vorigen Stand rot, danach `scripts/web-check.sh deploy-tab` mit 36/36 Chromium-Fällen grün, zwei optionale Bildläufe ausgelassen. `svelte-check` erneut ohne Fehler.
+- Nach Bildsichtung steht der Übertragen-Knopf ohne eigene Karte, solange keine Auswahlmeldung daneben steht. Prüfung bei Rechnerbreite und 390 px. Der Bildlauf erfasst zusätzlich nur Prod ohne Auswahl, Prod-Verlauf und Freigabe und 423 Dateien mit anteiligen Punkten.
+- Zweite Bildsichtung: Der Hinweis zur sofortigen Sichtbarkeit steht in der Prod-Freigabe einmal im roten Band. Darunter bleibt die Zielzeile mit Adresse. Der geänderte Browsertest war mit dem doppelten Satz rot. Das neue Freigabebild bei 390 px geprüft. Danach 38/38 Chromium-Fälle im Deploy-Reiter, 3/3 ohne FTP-Testdienst verfügbare Fälle in `deploy-targets` und 40/40 betroffene Vitest-Fälle grün.
+- [PR #472](https://github.com/MagicalWig34653/todo/pull/472) offen. Die 19 Checks für `1bd58398e` waren grün und acht CI-Bilder hängen an 5AE9131E. Nächster Schritt: aktualisierten Stand mit `main` und dem Entscheidungsvermerk durch CI prüfen, mergen und das Punktefeld auf 1115D023 erneut vorlegen. Kein Server-Deploy.
+
+### Nachprüfung f-82d7027d
+
+- Die schwächere rote App-Farbe für helle Flächen wird im schwarzen Punktefeld durch die Rotvariante des Entwurfs ersetzt. Die Legende nutzt dieselben Werte. Rot auf dem hellsten Rand des Feldes kommt rechnerisch auf 5,84 : 1. Holen erscheint gelb, offene Konflikte orange. Schalter und Feld beziehen die Bedeutung aus denselben Aktionen.
+- Im Inventar ist das Freigabebild des geprüften Stands wieder mit der richtigen Anhang-ID belegt. Der Browsertest war gegen den alten Stand rot (Rot war `rgb(176, 18, 38)` statt `rgb(255, 90, 102)`). Der erste Gegenlauf bestätigte Rot und Gelb, prüfte Orange aber vor dem Zurücksetzen des Konflikts. Testreihenfolge korrigiert, erneuter Gegen- und Bildlauf für Holen, Löschen und Überschreiben in Hell und Dunkel wartet auf einen Testplatz.
+- Wortwahl gemäß Entwurf vom 30.12. bestätigt und umgesetzt. Reine Uploads heißen am Knopf, in der Frage und in der Freigabe „hochladen“. Bei gemischter Auswahl bleibt der bisherige Begriff auch nach dem Holen in der Freigabe erhalten. Der Folge-PR #476 enthält Wortlaut und Kontrast. Linos Nachforderung auf 1115D023 ergänzt ein Raster mit fester Höhe pro Ansicht, auch bei wenigen oder keinen Unterschieden. Aktueller Browserlauf ausstehend.
+- f-800b0611: Die roten Prüfungen von #476 hatten zwei Ursachen. Die `--action-*-on-dark`-Werte fehlten in `.dark` (vitest `dark mode tokens`), und `Live · Prod` traf im Browsertest auch den Hochladen-Knopf (jetzt `exact`). Lokal 2878 vitest-Tests grün, svelte-check ohne Fehler.
+- f-800b0611: PR #476 ist auf `main` (`968704892`), CI-Stufe full: 17 Jobs grün, 2 planmäßig übersprungen. Neue CI-Bilder aus Lauf 52953282045 (hell und dunkel, 390 und 1280 px) gehen über das Brain an 1115D023 mit neuem Review. Kein TestFlight-Build: Die Änderung betrifft nur die PWA. Teil 4 bleibt offen, kein Server-Deploy.
+
+## 28.12.2026: Entscheidungsstapel auf dem Baustein „sofortige Wirkung“ (`8D7100AF`, f-5b3e9306; PR #424, kein Merge, kein Deploy)
+
+- `main` (`133f29cc9`) eingemischt; Handbuch jetzt 1.117.0 (1.116.0 gehört `main`).
+- Der Stapel sendet über `web/src/lib/instant.svelte.ts`; abgelehnter Antworttext bleibt auch nach dem Neuladen im Feld.
+- Belege: `decision-stack.spec.ts` 12 grün, `check` 0 Fehler, vitest grün; eine verlorene Antwort heißt „Unklar, ob …“, nicht „nicht gespeichert“; Bilder `abgelehnt-*.png`.
+
+## 30.12.2026: Kartenmodi Normal, Schnellspur, Zerg, Teil 1 (Karte `E0F78191`, f-b30de762; Branch `brain/card-mode-e0f78191`; Server, MCP, PWA; kein Deploy)
+
+- Stand: Modus an der Karte (Kartenfenster), Zerg-Aussehen auf dem Board mit Animation, Marke in Listen; REST `GET/PUT /v1/tasks/{id}/mode`, MCP `get_task_modes`, `set_task_mode`, `report_zerg` (Handbuch 1.122.0). Migration `AddTaskMode`.
+- Schnittstelle für den Orchestrator (Teil 2, eigener Auftrag, card E0F78191): `docs/TASK-MODES.md`.
+- Geprüft: `TaskModeTests` (erst rot), Nachbartests Swift, `web/e2e/task-mode.spec.ts`, vitest.
+- Offen: Apple-App zeigt und setzt den Modus noch nicht; Orchestrator hält Reihenfolge, Agentenzahl und 50 % noch nicht ein.
+- 31.12. (f-02e63fce, PR #467, gemergt als `61c8ece4`): Befunde der Abnahme behoben: Erklärsatz auch am Handy, kein Sprung beim Laden, verdrängte Zerg-Karte wird genannt (`movedToFast`), Laufstreifen nach Größenwechsel nicht mehr leer, Browser-Nachweis erweitert. Offen: Sortiert das Brett wie im Entwurf? (Rückfrage an Lino). Beobachtet: Der Debug-Server mit SQLite lief im CI-Browserlauf beim häufigen Neuladen einmal in `ConnectionPoolTimeoutError` (Lauf 52882034022, erster Versuch).
+
+## 31.12.2026: Passwortwechsel und Passkey-Widerruf beenden die anderen Sitzungen (Karte `43C53D00`, f-8d4fef5e; Branch `brain/sessions-end-43c53d00`; Server und PWA; kein Deploy)
+
+- `POST /v1/me/password` und `DELETE /v1/me/passkeys/{id}` beenden alle anderen Sitzungen; OAuth-Verbindungen und Rechner bleiben (ADR 0010, Nachtrag). Anmeldungen prüfen den Stand unter der Kontosperre erneut.
+- Tests: `SessionRevocationTests`, `web/e2e/session-revocation.spec.ts`. Keine Migration. Offen: Push-Geräte beendeter App-Sitzungen (siehe ENTSCHEIDUNGEN).
+- 31.12., Befunde der Abnahme (Branch `brain/sessions-end-43c53d00-2`, nur PWA): Zahl der aktiven Passkeys stimmt nach Hinzufügen und Widerrufen, Tasten je Passkey 32 px (Touch 44 px), rote Tastenschrift im Dunkeln ab 4,5:1 (`--bad-key`), Ladeanzeige.
+
+## 29.12.2026: Breite der Seitenleiste veränderbar (Karte `857461E8`, f-99202a2c; Branch `brain/pwa-sidebar-width`; nur PWA, kein Deploy)
+
+- Stand: Rand der Seitenleiste ziehen (Maus, Touch), Tastatur, Grenzen, Doppelklick auf Standard, Wert bleibt auf dem Gerät. Schmale Ansicht pixelgleich. Regeln: `docs/ENTSCHEIDUNGEN.md` (29.12.).
+- Geprüft (lokal): vitest 2853, `svelte-check` ohne Fehler, `sidebar-width` (8 Fälle, auch schmaler ziehen und neu laden) in Chromium, WebKit, Firefox, `sidebar-search`, `component-catalog` ohne die Bildvergleiche. Der neue Katalogblock ist aus den freigegebenen Katalogbildern ausgeblendet (wie der Kartenstapel).
+- Nach der Abnahme (Branch wie oben, neuer PR): `sidebar-rename` war auf `main` rot, weil der Griff im `<nav>` lag und 16 px darüber hinausragte. Er liegt jetzt neben dem `<nav>`; `sidebar-width` prüft Lage und Überlauf. `sidebar-rename` 3/3, `sidebar-width` 8/8 in allen drei Browsern.
+- Offen: an echtem iPad nicht ausprobiert. Nebenbefunde (beide schon vorher): am Handy bricht ein sehr langer Projektname in der Überschrift mitten im Wort um; unter 1280 px ragt die Projektliste 6 px seitlich über die Seitenleiste.
+
+## 31.12.2026: Rechner-Ansicht ohne inaktive Projekte (Karte `E75AC633`, f-50fa3daf; PR #461, gemergt als `0c6a4503`; nur PWA, kein Deploy)
+
+- Stand: Im Flussbild stehen nur Projekte mit laufender oder wartender Arbeit; „Alle Projekte zeigen (n)“ blendet die übrigen ein. Regeln: `docs/MACHINES.md`, Gründe: `docs/ENTSCHEIDUNGEN.md`.
+- Geprüft: `web/e2e/machines.spec.ts` vorher rot (5 statt 4 Projekte), danach grün (11/11); PR-CI `test-scope (full)` grün. Kein TestFlight: die Apple-App hat keine Rechner-Ansicht.
+- Nach der Abnahme (PR #468, gemergt als `475f0892`): Unter „Wartet auf mich“ stehen alle wartenden Projekte im Bild, auch ohne laufende Arbeit; kein Knopf „Alle Projekte zeigen“, wenn er nichts einblenden würde. `machines.spec.ts` vorher rot (wartendes Projekt fehlte), danach 11/11.
+- Offen: Server-Update (Lino). Der Lauf „E2E“ auf `main` war schon vor dieser Änderung rot (`mobile-wide-card`, Deploy-Ansicht).
+
+## 29.12.2026: Stapel nur noch auf „Für dich“, abschaltbar (Karte `2D66CC0A`, f-1eb28321; Branch `brain/decision-stack-2d66cc0a`, kein Deploy)
+
+- Server: `forYou.decisionStack` am Konto (Standard an), per REST und MCP; Handbuch 1.119.0, `oauth-mcp` 1.55.0.
+- PWA: Schalter „Als Stapel“ auf „Für dich“; aus zeigt die frühere Liste. Projekt-Überblick wieder mit den Reitern „Offene Fragen“ und „Reviews“ samt Sammelfreigabe; `ProjectDecisionStack` ist gelöscht. Regeln: `docs/ENTSCHEIDUNGEN.md` (2D66CC0A).
+- Nicht Teil davon: iPhone-App (Karte `082982D7`). Wirkt erst nach Linos Deploy.
+- Nachtrag: PR #446 ist gemergt (`38cfaf8aa`), Image `sha-38cfaf8`. Der volle Browser-Lauf auf main lief ins Zeitlimit; er ist jetzt auf 5 Runner verteilt, `deletion-bundles` und `ui-nav` sind an die neue Oberfläche angepasst. Der volle Lauf auf main ist mit `d1e9ea7` grün (52575741347).
+- Nachtrag Selbstabnahme (30.12.): Lässt sich die Liste der Fragen oder Reviews nicht laden, steht dort eine Meldung mit „Erneut versuchen“ statt endloser Platzhalter. Bei 200 % Schrift am Handy steht das Auswahlkästchen über der Review-Karte, und „Freigeben“ bleibt in der Karte (Test: `decision-switch.spec.ts`).
+
+## 27.12.2026: Entscheidungsstapel, zweite Runde (Karte `8D7100AF`, f-5b3e9306; Branch `brain/decision-stack-8d7100af`, PR #424, kein Merge, kein Deploy)
+
+- `main` eingemischt; Handbuch 1.117.0, `oauth-mcp` 1.53.0.
+- Wischen nur noch mit `harmless: true` des fragenden Agents, sonst nur Antippen; Empfehlung nur, wenn genannt; Lösch-, Rollen- und Zugriffsanfragen auch im Projekt-Stapel und per MCP.
+- Oberfläche nach dem Entwurf: Bild, Tasten, „Rückgängig“/„Antworten“, „Danach“, „Gerade entschieden“; Wischen mit dem Finger auch auf Text und Bild; am Handy erste Karte ohne Scrollen; Board-Karten entscheiden nichts mehr; Bild öffnet den vorhandenen Anhang-Betrachter.
+- Offen für Lino: Sammelfreigabe in der Web-App ist weg (REST und MCP bleiben).
+- Nach der Abnahme behoben: ein „Rückgängig“, neutraler Sperrsatz, Tasten am Rechner ohne Scrollen, verständliches „Danach“, Meldung am Handy oben. CI fährt die geänderten Browser-Specs gegen den Server des Branches (`web-e2e-branch`).
+- Unveränderte Specs rund um „Für dich“ und Überblick lokal nachgefahren (`timeline` einmal mit gesperrter SQLite-Datei, `overview-filter` einmal wackelig, dann grün).
+- Entscheidungen: `docs/ENTSCHEIDUNGEN.md`; Bilder: `docs/screenshots/decision-stack/`.
+
+## 26.12.2026: Entscheidungsstapel in Server und PWA (Karte `8D7100AF`, f-58d62e49; Branch `brain/decision-stack-8d7100af`, kein Deploy)
+
+- Server: `GET /v1/decision-stack` und MCP `get_decision_stack` (Handbuch 1.117.0); Vertrag `contracts/decision-stack.yaml`, auch für die iPhone-App.
+- PWA: ein Stapel in „Für dich“ (alles) und im Projekt-Überblick unter „Entscheiden“ (nur das Projekt); Regeln in `docs/ENTSCHEIDUNGEN.md` und `docs/GESTALTUNG.md` (`swipe-deck`).
+- Weggefallen: die alten Listen samt Sammelfreigabe in der Web-App (REST und MCP bleiben) – Frage an Lino.
+- Tests: `DecisionStackTests`, `web/tests/decisionStack.test.ts`, `web/e2e/decision-stack.spec.ts`.
+- Stand 26.12. 23:55 UTC: `npm run check` 0 Fehler, vitest 2703 grün, Swift-Auswahl (Stapel, Feed, Zuweisung, MCP-Lauftoken, Verträge, Handbuch) grün.
+- Browser-Tests (Chromium, SQLite, lokal auf der VM): `decision-stack` 7 von 7 grün; die angepassten Dateien grün, ein Teil davon nur vor den letzten Stapel-Korrekturen gelaufen.
+- Rot, auf main (`2ac9e797`) ebenso: `card-detail` (Label-Auswahl doppelt), `speed` („Start“ beim ersten Aufruf), `nav-denksekunde` (wackelt); die Tests danach in diesen Dateien liefen nicht.
+- Stand 27.12. 07:35 UTC: Zustände leer, Laden, Fehler, nur Lesen (`decision-stack-states.spec.ts`, 4 grün) und `decision-stack.spec.ts` 7 grün; behoben: Laden und Fehler waren in „Für dich“ unsichtbar.
+- Bilder und Soll/Ist: `docs/screenshots/decision-stack/` (`INVENTAR.md`). Der Abnahmebericht f-58d62e49 lag nur auf dem Mac und ist nicht abgearbeitet.
+- Offen: Push/PR/CI (vom Mac), Vergleich mit dem Entwurf (auf der VM nicht lesbar), Vergleichsbilder des Katalogs im festen Image neu erzeugen, Bilder an die Karte hängen.
+
+## 26.12.2026: „Für dich“ neueste zuerst (Karte `229A5A87`, f-48fa4710; Branch `brain/for-you-newest-first-229a5a87`, kein Deploy)
+
+## 29.12.2026: Verbindungslimit je FTP-Ziel und rotes `main` (Karte `CD765F30`, f-dab92324; Branch `brain/ftp-connection-limit-cd765f30`, kein Deploy)
+
+- Optional „Verbindungen gleichzeitig“ je FTP-/FTPS-Ziel (PWA, API, MCP `set_deploy_target_connections`), Code `deploy_too_many_connections`; Migration `AddDeployTargetMaxConnections`.
+- Geprüft lokal: FTP-Testserver mit einer Verbindung (Server- und Browsertest), Vertrag, Web-Tests. `deploy-folders` läuft gegen die gebaute PWA.
+- Nachforderung der Abnahme: Die Meldung nennt andere offene FTP-Programme und hat bei Limit 1 noch einen Schritt.
+- **CI prüft das Limit nicht:** Ohne FTP-Testserver überspringen sich die beiden Server-Tests und der Browsertest dort; belegt ist es nur lokal (`scripts/test-deploy-servers.sh`, `scripts/deploy-pwa-e2e.sh`).
+- Offen: Ursache des Neulade-Hängers nur eingegrenzt (Vite-Entwicklungsserver), nicht nachgestellt.
+
+## 30.12.2026: „Läuft gerade“ für Konten ohne eigenen Rechner (`9584F344`, f-6849e409)
+
+- Wer keinen eigenen Rechner hat, sieht unter `/machines` „Läuft gerade“ (nur lesbare Projekte, ohne Rechner- und Kontonamen); Server `GET /v1/running-work`, MCP `get_running_work` (Handbuch 1.121.0).
+- Geprüft: Rechte-Tests erst rot, dann grün (`RunningWorkTests`), `web/e2e/running.spec.ts` (voll, leer, Fehler, 200 % Text). Kein Server-Deploy; Details: `docs/MACHINES.md`, `docs/ENTSCHEIDUNGEN.md`.
+
+## 27.12.2026: iPhone-Vorladesignal für Fragen und Reviews (`48E56CE8`, f-de4f7d27)
+
+- Server in `brain/push-prefetch-48e56ce8`: `aps.content-available: 1` bei `question` und `review` für C7C51871. Sichtbarer Alert, Texte und `showContent` wie bisher. Additiver APNs-Vertrag 1.9.0, siehe ADR 0021. Keine Migration und kein Deploy.
+- Der Versandtest `PushTests.testQuestionAndReviewReachCollaboratorsButNotTheirAuthor` war zuerst rot, weil das Feld in beiden Nutzlasten fehlte (1 Test, 2 erwartete Fehler). Mit der Änderung sind lokal 67 Tests auf SQLite grün (`PushTests|SecurityAlarmTests|ProjectNotifyTests|AssignmentViewDataTests`). YAML und `git diff --check` sind grün.
+- Stand: Code `a2b13bc95`, `main` aus PR #433 ohne Überschneidung im Server eingearbeitet. [PR #434](https://github.com/MagicalWig34653/todo/pull/434) dokumentiert den Linux-Prüfstand und die Übernahme nach `main`. Die ersten beiden gezielten MariaDB-Läufe erreichten beim Kompilieren das Speicherlimit der Test-VM. App-Test und Messung folgen mit C7C51871.
+
+
+## 26.12.2026: Knöpfe wirken sofort, Teil A Web-App (Karte `AC2D6402`, f-a1c8ed67 und f-c7c88788; Branch `brain/resume-f-a1c8ed67`, kein Deploy)
+
+## 31.12.2026: Schnellzeile legt nichts doppelt an (Karte `A6F71955`, f-61692804; Branch `brain/quick-add-once-a6f71955`; nur Test, kein Deploy, kein TestFlight)
+
+- Befund der Karte ist seit AC2D6402 behoben; Beleg `web/e2e/quick-add-once.spec.ts` (Liste und Board am Rechner, Liste bei 390 px; verzögertes und abgelehntes `POST /v1/tasks`).
+- Lokal 6/6 grün gegen `todo-backend:edge`; Gegenprobe mit dem alten Verhalten in Liste und Board rot (zweite Karte).
+
+## 26.12.2026: Projekt mit Rechner-Vorgeschichte löschen (Karte `E4213909`, f-4de87dd3; Branch `brain/project-delete-e4213909-1226`; kein Deploy, kein Release)
+
+- Projektlöschen entfernt Aufträge, Läufe und Runner-Bindungen des Teilbaums (`Agents/AgentHistory.swift`, auch vom Papierkorb genutzt); offener Auftrag: 409 `project_has_open_agent_job` mit Klartext in der PWA.
+- Lokal: `ProjectDeletionAgentHistoryTests` rot (15 Fehler, FK) dann grün, mit `TrashTests`, `PlanningTests`, `AgentBindingRevokeTests` 16/16; vitest 2758/2758; E2E `project-delete-runner` 2/2.
+- Nachbesserung nach Abnahme (27.12.): Ein unter „Für dich“ bestätigter Löschantrag nennt bei offenem Auftrag jetzt Grund und Weg (vorher „Der Grund ist nicht bekannt“); Test `projectDeleteConfirm` rot dann grün, E2E 3/3 mit Tablet-Bildern.
+
+## 26.12.2026: Leere Kacheln der Startseite ohne grauen Kasten (Karte `20955E30`, f-a6225a2f; Branch `brain/start-empty-tiles-20955e30-1226`; nur PWA, kein Deploy, kein TestFlight)
+
+- Linos Wahl „Ohne Kasten“ (26.12.): „Für dich“ und „Ablauf“ zeigen leer nur den Satz; Hinweis in „Auslastung“ kürzer („Rechner unter Agenten koppeln.“).
+- Code: `EmptyState` hat `plain`; Tests: `web/tests/start-empty-tiles.test.ts`, `web/e2e/dashboard.spec.ts` (Handy: Kachel unter 110 px).
+- Kein TestFlight-Build: nur Web. Die Apple-App (`origin/main` `ad926fb`) hat keine Startseite mit diesen Kacheln.
+- Nachweis mit Inhalt (27.12., PR #421, nur Testcode): am Handy leer 88 px, mit Inhalt „Für dich“ 232 px und „Ablauf“ 540 px; Browser-Lauf 52053156550 grün, 11 Tests. Offen als Beobachtung: Der Lade-Platzhalter ist 144 px hoch, auf einem leeren Konto wird die Kachel nach dem Laden also 56 px niedriger.
+
+## 26.12.2026: Rechner-Ansicht (Karte `4DB2D02B`, f-2c7639a8; Branch `brain/rechner-ansicht-4db2d02b-1226`; kein Deploy, kein TestFlight)
+
+- Seite „Rechner“ (`/machines`) ersetzt die Pipeline-Übersicht; neue Werkzeuge `report_machines`/`get_machines`, Scope `machines:write`, `report_seats` mit `machine`. Beschreibung und Inventar: `docs/MACHINES.md`.
+- Offen: sendendes Skript im Orchestrator (eigener Auftrag); bis dahin zeigt die Seite „unbekannt“.
+
+## 25.12.2026: Zeitleiste lesen in der PWA (Karte `3FA84340`, f-280a3157, PR #354, Branch `brain/3fa84340-1225`; kein Deploy, kein TestFlight)
+
+- Neuer Bereich „Zeitleiste“ (`/timeline`): Desktop-Diagramm, Handy-Liste auf einer Zeitachse, Detail mit −/+ je Tag für Beginn und Fälligkeit; Daten aus Schritt 7, keine Backend-Änderung.
+- Code: `web/src/lib/timeline.ts`, `web/src/lib/components/timeline/`; Tests: `web/tests/timeline.test.ts`, `web/e2e/timeline.spec.ts` (läuft in Actions, `e2e.yml` mit `web=branch`).
+- Offen (spätere Schritte): Ziehen, Verbinden, Tastatur, Rückgängig, Nachfolger mitschieben, gespeicherte Ansichten; Einzelheiten in `docs/ENTSCHEIDUNGEN.md`. Die SwiftUI-App bekommt die Zeitleiste nach der PWA.
 
 ## 22.12.2026: Prioliste der Projekte, Konzept (Karte 2A74BB01)
 
@@ -20,6 +149,72 @@
 - Nachweis: `ProfilePictureTests`, `web/tests/avatarCrop.test.ts`, `web/e2e/profile-picture.spec.ts` (CI).
 - Offen: grüne CI, Abnahme der Bilder, Aufnahme ins nächste Release; Deploy bei Lino.
 
+## 25.12.2026: Verbindungen mit Unterprojekten (Karte `BBD9F607`, f-e0fe1901; Branch `brain/oauth-subprojects-bbd9f607-1225`, kein Deploy)
+
+- Haken „mit Unterprojekten“ auf der Zustimmungsseite, unter „Verbundene Apps“ und in `set_connection_projects`; spätere Unterprojekte gehören dazu, abgewählte nie (ADR 0056, Handbuch 1.118.0, Migration `AddSelectionSubtrees`).
+- Ein Satz vor „Erlauben“ sagt, was gilt. „Alle meine“ zählt verwaltete Teamprojekte mit; Server-Verwaltung wird nur Server-Admins angeboten.
+- Nicht freigegebenes Projekt: Assistenten bekommen `project_not_released` statt `not_found`, wenn die Person es lesen kann.
+- Rot belegt (26.12., Tests aus `98de2038a` gegen `Sources` von `8e17b6548`, `swift test --filter ConnectionSubprojectsTests`): u. a. `testNewSubprojectIsReachedWithoutAnyFurtherStep` und `testDeselectedSubprojectNeverComesBack` scheitern; `testForeignProjectsStayInvisible` ist schon dort grün, es sichert eine bestehende Grenze.
+- Grün (26.12., `a4aae46f9`): 509 Tests, 10 übersprungen, 0 Fehler (alle geänderten Testdateien und alles zu OAuth, Verbindungen, Gruppen, Vollmacht und MCP).
+- MariaDB und Browser (`scripts/connection-subprojects-e2e.sh`): Migration und 7 von 7 Abläufen grün; Bilder für Handy, Tablet und Rechner, hell und dunkel. In der CI: Job „Connections with sub-projects“.
+- Nach der Abnahme (26.12.): Speichern ohne `selection` (heutige Apple-App) behält Haken und Ausschlüsse (`testARequestWithoutASelectionKeepsTheTickAndWhatIsDeselected`); „Erlauben“ ist ohne Auswahl gesperrt.
+- Zweite Nachbesserung (26.12., f-8df9135d): Auch mit Regel (Ausschluss, Gruppe, „alle außer“) nimmt das Speichern aus der Apple-App abgewählte Projekte unter einem Haken wirklich weg, selbst angelegte ebenso, auch nach Moduswechsel und bei wiederholter Anfrage. Folge in der heutigen Apple-App: Unter „alle außer“ hebt Abhaken einen solchen Ausschluss nicht auf, das geht über „ausgewählt“ oder die PWA. Rot `4ea1f61c0`, `ade05e4b2`, `497d1e449` und `05321f8e9`, zuletzt `f15dcb744`; Tests `ConnectionSubprojectsTests/testAnOlderClient…` und `…/testRemovingA…`.
+- Offen: Deploy bei Lino. Die Apple-App zeigt den Haken nicht, und ihre Vorschau rechnet ohne ihn: Sie nennt Unterprojekte als entfernt, die nach dem Speichern freigegeben bleiben. Am Server geht das nicht: Die Vorschau-Anfrage der App nennt weder Verbindung noch Haken, und dieselbe Anfrage gilt für Vollmachten, die keinen Haken kennen. Die App muss `subtreeProjectIDs` mitschicken (Karte `2A72D814`); dann stimmt die Vorschau mit dem Speichern überein (`testThePreviewMatchesTheSave`).
+
+## 25.12.2026: Papierkorb für Karten (Karte `837D3736`, f-92e0f662; Branch `brain/card-trash-837d3736-1225`, kein Deploy)
+
+- Server, PWA-Seite „Papierkorb“, MCP `list_trash`/`restore_task` ([ADR 0054](adr/0054-papierkorb-fuer-karten.md)). Tests: `Tests/TodoKitTests/TrashTests.swift`, `web/tests/trash.test.ts`, `web/e2e/trash.spec.ts`.
+- Offen: Papierkorb in der Apple-App.
+
+## 25.12.2026: Mehr sehen ab „Lesen“ (Karte `837D3736`, f-28a92c53; Branch `brain/visibility-837d3736-1226`, kein Deploy)
+
+- Läufe, Pipeline, „Wer hat Zugriff“ ab „Lesen“; Rückfragen und Reviews aus Läufen nach Projektrolle; Deploy-Ziel für Verbindungen ([ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md), Handbuch 1.110.0).
+- Nach der Abnahme (26.12.2026): Antwortmöglichkeiten von Läufen verdeckt, unabhängig gegengelesen, Ladefehler an Karte und im Teilen-Fenster sichtbar, ohne passende Rolle Text statt Knöpfe. Migration `MaskRunnerTextsOnCards` bereinigt ältere Karten beim nächsten Start.
+- Tests: `VisibilityOpeningsTests`, `DeployTargetTests`, `web/e2e/visibility.spec.ts` (CI, mit Bildern; Rollen Lesen, Kommentieren, Bearbeiten und die Zustände leer, ladend, Fehler).
+- Offen: Rückfragen und Reviews ohne benannte Person zählen auch bei Lesenden unter „Für dich“ (älteres Verhalten).
+- Offen: Die Apple-App blendet das Übergeben von Fragen und Reviews aus Läufen noch aus und zeigt „Wer hat Zugriff“ nicht ab „Lesen“ (nicht geprüft, dort nichts geändert).
+
+## 25.12.2026: Alte Reiter durch den Schieber ersetzt (Karte `7A066404`, f-ba27e8f0; Branch `brain/overview-tabs-7a066404-1225` auf PR #356, nur PWA, kein Deploy, kein TestFlight)
+
+- Überblick (vier Reiter, „Agent-Briefing“, „Kanban/Liste“), Reiter der Karte und Abschnitte unter „Aufgaben“ sind `ui/segmented`; `ui/tabs` entfernt; doppelte Zahlen weg.
+- Nachweis: `web/tests/segmented-thumb.test.ts`, `web/e2e/overview-tabs.spec.ts`.
+- Offen: Linos Antwort, ob „Kanban/Liste“ neben „Board · Liste“ bleiben soll; iPhone-App ist eine eigene Karte.
+- Stand 26.12.: `main` mit #356 eingeholt. Abnahme-Befunde behoben: Zahl im Reiter „Reviews“ nur einmal, seitliches Überlaufen am Handy durch den gleitenden Schieber-Knopf (`overflow-x-clip`), Zähler-Kontrast. macOS-Katalogbilder sind veraltet. Merge von PR #366 nach grüner CI samt Browser-Lauf (`e2e.yml`, `web=branch`).
+
+## 29.12.2026: Deploy hält Zugangsdaten sichtbar zurück (Karte `FCA347CA`, f-f7981b2c; Fehler 1 von 2; kein Deploy)
+
+- Vergleich meldet `held: secret_content`; fällt eine Datei erst beim Plan heraus, „Ohne diese Dateien hochladen“ (`contracts/deploy.yaml` 1.29.0). Wirkt erst nach einem Server-Deploy.
+- Fehler 2 (Branch `brain/deploy-newer-server-files-fca347ca`): „älter“ nur noch gegen den letzten Commit der Datei oder ihre Git-Geschichte, sonst Konflikt (`contracts/deploy.yaml` 1.30.0). Die Konfliktzeile nennt „Auf dem Server nach dem letzten Stand im Repo geändert.“; echter Durchlauf (SFTP, Git-Test-Doppel) lokal grün.
+
+## 25.12.2026: Politur der übrigen Seiten (Karte `3B035C44`, f-4349bb37; PR #368 in `main` als `5d55791a`, kein Deploy)
+
+- Orange nur noch auf der Sprechtaste, Kästchen/Auswahl/Schalter aus dem Katalog, „Labels“, Platzhalter statt Ladesätze,
+  flache Kästen als Module. Geprüft: vitest, svelte-check, `tests/polish-rest.test.ts`; Bilder über `e2e/polish-pages.spec.ts` (nur auf Abruf, nicht im vollen E2E-Lauf:
+  `e2e.yml` mit `specs=polish-pages:chromium`). Nach der Abnahme (26.12.): ein Fehlerbaustein für alle Ladefehler, Suche mit Platzhalter und Meldung am Ort, Übersicht
+  ohne Markdown-Zeichen, Kalender ohne falsche Null. Der offene Punkt „Leerzustand beim Laden“ (Teams, Brain, Kosten, Pipeline)
+  ist erledigt: alle vier zeigen beim ersten Laden Platzhalter; bei späteren Besuchen steht die gemerkte letzte Antwort.
+- Nachprüfung (26.12.): „Berechtigungen & Zugriff“ unter „Teams & Freigaben“ sagt jetzt erst etwas, wenn alles geladen ist (vorher „Keine verbunden“
+  beim Laden und bei Fehlern). Alle Ladefehler der PWA nutzen denselben Baustein, die allgemeine Meldung darüber entfällt, der Kalender zeigt beim
+  ersten Laden einen Platzhalter. Offen: Projektlisten-Titel in Geist gehört zum Board (`9E99565E`).
+
+## 26.12.2026: Drei Teststufen (Karte `DCDF05FC`, f-92414061, Branch `brain/test-levels-dcdf05fc`; kein Deploy)
+
+- In `main`: PR #390 (`5b62414b7`, voller PR-Lauf 51921462971, 48 min mit Warteschlange) und PR #394 (`dc4d04966`, Browser-Testreihe folgt dem Image).
+- Gemessen: Doku PR #391 (Lauf 51926741424, 3 min mit Warteschlange); klein Probe-PR #392, nicht zusammengeführt (Lauf 51926749973: Backend-Klasse 263 s, Browser-Spec 99 s, PWA 74 s; mit Warteschlange 29 min). Im ersten Versuch hing der Checkout auf GitHub 908 s.
+- Stufenauswahl `scripts/test_level.py` (Tests `scripts/test-test-level.py`), Sammel-Job `test-scope (…)`, `nightly.yml`, `:edge`/`:latest` nur aus vollem Lauf. Begründung: `docs/ENTSCHEIDUNGEN.md`.
+- Nachtlauf von Hand 51935447696 (mit #394): voller CI-Lauf 51935508739 grün, 56 min mit Warteschlange. Tags belegt: `7609f2f57` nur `sha-` (Lauf 51927232550), voller Stand `13d82757b` `:edge`, `:latest`, `sha-` (Lauf 51941065854).
+- Sporadisch rot im vollen Lauf (je ein späterer Lauf grün): `deploy-folders.spec.ts` (`page.reload` über 60 s, Lauf 51929405448) und der Job „Project site“ (Firefox lädt `assets/icon.svg` nicht, Lauf 51938337685). Ein roter voller Lauf hält `:edge`/`:latest` an.
+- Bei vielen Merges verdrängt ein neuer Image-Lauf den wartenden; dann zieht erst der Nachtlauf `:edge` nach.
+- Offen: `docs/BETRIEB.md` und `deploy/swarm/config-help.tsv` sagen noch „edge folgt jedem Build von main“; jetzt nur volle Stände (Änderung dort gleicht den Zweig `deploy` ab, deshalb nicht mitgemacht).
+
+## 26.12.2026: Voller CI-Lauf kürzer (Karte `DCDF05FC`, f-179f8d12; PR #412 in `main`, `2775c70c6`; kein Release, kein Deploy)
+
+- Gemessen: vorher Median 74 Job-Minuten aus 30 vollen Läufen (Lauf 51994424426 mit gleichem Teststand: 76, längster Job 11,4 min); nachher Lauf 52000715292: 47 Job-Minuten, längster Job 7,6 min.
+- Gleicher Bestand: 1947 Backend-Tests (1902 grün, 45 übersprungen wie vorher, Namen und Ergebnisse identisch), 31 Browser-Tests im Backend-E2E-Job.
+- Ziel „halbe Rechenzeit“ (37 min) nicht erreicht. Größte Reste: Browser-Specs im Backend-E2E (5,2 min) und auf der Deploy-Seite (4 min), Bauen 5,5 min, zwei Testteile 12 min.
+- „Deploy folders“ fiel im Lauf einmal mit `page.reload` über 60 s um (bekannt sporadisch), Wiederholung grün.
+- `scripts/ci-test-times.txt` hält die Sekunden je Testklasse; bei schiefen Teilen neu aus den Job-Logs erzeugen.
+
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
 
 - Ordnerzeilen mit Schieber in der Deploy-Ansicht; Server: Durchgänge ab 500 Dateien, leere Ordner werden entfernt (Vertrag `contracts/deploy.yaml` 1.26.0).
@@ -27,11 +222,71 @@
 - Nachbesserung nach Abnahme (Branch `brain/deploy-folders-fix-95f4a4b2`): kein Regler bei gemischtem Ordner, keine wirkungslosen Tasten, Startzustand und Handyzeilen wie im Entwurf, FTPS-Test `testFTPSRemovesOnlyEmptyFolders` (`scripts/test-deploy-servers.sh`).
 - Offen: Aufnahme ins nächste Release; Server-Deploy bei Lino.
 
+## 25.12.2026: Kachel „Auslastung“ mit Platzhalter (Karte `673E095E`, f-669502b9, Branch `brain/load-tile-placeholder-673e095e-1225`; nur PWA, kein Deploy, kein TestFlight)
+
+- `DashboardView.svelte` und `SystemStatusBar.svelte`; Tests `web/tests/load-tile-placeholder.test.ts` (rot auf altem Code, dann grün) und in `web/e2e/dashboard.spec.ts` (Höhe beim Laden = geladen, ±2 px, breit/Handy, hell/dunkel). Entscheidung siehe `ENTSCHEIDUNGEN.md` vom 25.12.
+
+## 25.12.2026: HIG-Blocker und hohe Punkte (Karte `17A4E197`, f-75d3aafc; PR #356 und todo-apple #190, kein Deploy, kein TestFlight)
+
+- Umgesetzt: Titel im Graph am Tablet; gestapelte Umschalter, Karten-Kopf, Kartentitel und Profil bei 200 % Schrift; kein Ersatzwert und kein Leer-Text beim Laden/Fehler (Karte, Teams, Pipeline); Kosten mit nächstem Schritt. iPhone (#190, Entwurf): harte Unterkante unter der Sprechtaste.
+- Nach der Abnahme nachgebessert: Umschalter wachsen mit der Schrift, Aufgaben-Reiter brechen um, weitere Ansichten passen bei 200 %, Ladefehler nur einmal gemeldet, Platzhalter beim Laden der Karte, Pipeline ohne Leer-Text beim Laden.
+- Geprüft: svelte-check 0 Fehler, vitest 2587/2587. `web/e2e/hig-blockers.spec.ts` (15 Ansichten bei 200 %) mit `costs`, `card-open-requests`, `list-polish` grün (Lauf 51787214365, Bilder hell und dunkel). Der Zeittest `attentionProjects.test.ts` fiel zweimal einmalig um und lief einzeln grün.
+- iPhone: #190 bleibt Entwurf; die UI-Läufe haben Fehler, die schon vor der Änderung da waren. `BarReadabilityUITests` belegt nur die Erreichbarkeit, die harte Unterkante zeigen die Vorher/Nachher-Bilder.
+- Offen: Prüfung am echten Handy; #190 und TestFlight; Frage zu echtem Kontolöschen (heute nur Sperren und Anonymisieren).
+
+## 25.12.2026: Punkte-Anzeige baut sich nicht mehr bei jeder Aktualisierung auf (Karte `7BFF59C3`, f-b98a6367, Branch `brain/dot-replay-7bff59c3-1225`; nur PWA, kein Deploy, kein TestFlight)
+
+- Überblick und Deploy: Aufbau nur beim ersten Anzeigen und beim Zeitraumwechsel; Regel in `docs/entscheidungen.md`. `dial` und `DotMeter` haben keine Aufbau-Animation.
+- Nachweis: `web/tests/dot-display-replay.test.ts` (gegen den alten Stand 4/4 rot), Browsertest in `web/e2e/dashboard.spec.ts`.
+
+## 26.12.2026: Sicherheitsalarme als Alarm und zeitkritisch (Karte `6B3F41C9`, f-9f44d66b; Branch `brain/critical-alerts-6b3f41c9`, PR #372; kein Deploy)
+
+- Gebaut: `ask_question` mit `alarm` (REST, MCP, Handbuch 1.112.0), Kennzeichen „Sicherheitsalarm“ in der PWA (Liste, Karte, Karten-Chat, „Jetzt“) und in der App, Push mit `interruption-level: time-sensitive` nur aus eigener Verbindung. Kritische Meldungen (Schalter, Gerätefeld, Apple-Anleitung) sind entfernt.
+- Folgeschritt nach Server-Update: `"alarm": True` in `tools/intrusion_watch.py` (orchestrator, Karte `39CAE039`).
+
+## 25.12.2026: „Jetzt“ – Plätze im Raster, freie Zahl oben (Karte `811C8548`, f-2eae9940, Branch `brain/jetzt-grid-811c8548-1225`; nur PWA, kein Deploy, kein TestFlight)
+
+- Gebaut nach Review 945B318B; Einzelheiten in `PWA-JETZT.md`. Prüfungen: svelte-check, vitest 2599, `now-seats-layout.test.ts` erst rot; Browser-Tests grün bei GitHub (Lauf 51804968250 auf c954db12: alle Dateien außer dem neuen Test; 51812930813 auf 556298eb: `now-seats` grün mit Bildern, an der Karte). Nachforderung f-9f02b51c (26.12.): Frei-Zeile auch am Handy direkt unter „Jetzt“ und ohne Sofort-Platz (Test erst rot, fd41cc064; grün, 31cf8b719); vitest 2694 und die Browser-Tests der Plätze lokal grün. PR #367 ist zusammengeführt (1ddff92c). Nachtrag (PR #399): „Übersicht“ und „Pipeline“ zählen ebenfalls ohne den Sofort-Platz.
+
 ## 24.12.2026: Karten-Detail, Frage zuerst (Karte `0E2FB95E`, f-be3cdcf8, PR #329; nur PWA, kein Deploy, kein TestFlight)
 
 - Nachbesserung nach der Abnahme (zweiter PR): In der Frage-Ansicht bleibt die beantwortete Frage an ihrem Platz unter dem Titel (Test lokal erst rot, 482 px Sprung); `card-detail-latency.spec.ts` sucht offene Fragen am neuen Ort.
 - Offene Frage unter dem Titel mit gelbem Rahmen, „Niedrig“ grau. Entscheidung in `ENTSCHEIDUNGEN.md`.
 - Prüfungen: `priorityTag.test.ts` erst rot, dann grün; Vitest 2524/2524; neues `e2e/card-question-first.spec.ts` (5/5), `card-detail`, `card-window-acceptance`, `for-you` grün (Lauf 51521966913). `card-question-first.test.ts` rot gegen den Quellstand von `main`; der Browser-Spec lief lokal nicht rot (Warteschlange).
+
+## 25.12.2026: Deploy-Nacharbeiten (Karte `D091535A`, f-d39b52e5; Branch `brain/deploy-followups-d091535a-1225`, kein Deploy, kein TestFlight)
+
+- Lesende sehen im Deploy-Reiter den gesperrten Knopf „Deploy starten“ mit Begründung und wem das Projekt gehört (gleiche Regel wie 5FB995A1; bei Konflikt mit PR #362 den gesperrten Knopf behalten, den Satz von dort übernehmen).
+- `test_deploy_target` verlangt `projects:write`. Die wirkungslose Einstellung „Interne Deploy-Ziele“ ist entfernt. Verträge: `deploy.yaml` 1.28.0, `oauth-mcp.yaml` 1.51.0, Handbuch 1.111.0.
+- Stand 26.12.: PR 361 zusammengeführt (`1bb29e8a`), alle 13 CI-Jobs von `aadc7dc9` grün.
+- Belege: Wegwerf-Lauf 51895212371 (Test-Swarm, MariaDB) mit Neuinstallation, Lesende-Ablauf im Browser, Update mit altem Wert in Umgebung und Datenbank und Rollback; MariaDB-Tests der Deploy-Ziele 164/0 (Lauf 51813737792). Rot-Nachweis: ein Agent nur mit Leserecht durfte auf dem alten Backend (`33f97b17`) das Ziel testen.
+- Betreiberweg belegt (Lauf 51901422136, Test-Swarm): Neuinstallation mit `setup.sh` (Standardwerte, 3 Replikate, Port 38080, nur die Pflichtangaben), Update vom alten Stand `sha-714e235` mit Altwert und Rollback mit `update.sh`; danach jeweils `/health/ready` ok.
+- Kein TestFlight: keine Änderung an der Apple-App. Offen: Server-Deploy (Lino).
+
+## 25.12.2026: Agenten starten als Projektrecht (Karte `4F2C1AE5`, f-5da07781; Branch `brain/agent-start-right-4f2c1ae5-1225`, kein Deploy)
+
+- Eigentümer legt unter „Teilen“ fest, wer Agenten starten darf: nur Eigentümer (Standard), ab Verwalten, ab Bearbeiten. REST `PUT /v1/projects/{id}/agent-start`, MCP `set_agent_start_right`.
+- Ohne Recht ist der Startknopf gesperrt und nennt, wer es ändern kann; REST und MCP lehnen mit demselben Satz ab.
+- Recht gilt nur für eigene Läufe. Neue Spalte `sharing_projects.agent_start` (leer = nur Eigentümer).
+- Tests: `AgentStartRightTests`, `web/tests/agentStart.test.ts`, `web/e2e/agent-start-right.spec.ts` (zwei Personen, MariaDB, eigener CI-Job mit Bildern).
+- Offen: Apple-Apps kennen die Einstellung noch nicht.
+
+## 24.12.2026: Zugriffsgrenzen (Karte `DD631E39`, Branch `brain/f-d95cca2f-hardening`, PR 348)
+
+- Lauf-Token, `request_connection` und Einladungen: Regeln in ENTSCHEIDUNGEN. Bilder der Einladungsbestätigung: `web/e2e/invite-confirmation.spec.ts` (CI-Artefakt).
+- Tests: CI des PR.
+- 25.12.: Variante „warn“ gebaut (Warnung auf der Bestätigungskarte, Bilder `warning-*` im selben Spec).
+- Offen: Server-Deploy (Lino).
+
+## 25.12.2026: Klartext statt „Forbidden“ (Karte `5FB995A1`, f-298db39d; Branch `brain/plain-denials-5fb995a1-1225`; kein Deploy, kein TestFlight)
+
+- Jede Ablehnung nennt, was fehlt und wer es ändern kann: Server (`Sharing/Denial.swift`, additives `sentence`, MCP) und PWA (Baustein `lock-note` an den Sperren aus Konzept 4.1–4.9). Keine neuen Rechte.
+- Belege: `Tests/TodoKitTests/DenialSentenceTests.swift`, `MCPSharingToolsTests`, `web/tests/lock-sentences.test.ts`, `web/e2e/denial-sentences.spec.ts`.
+- Nachbesserung (Abnahme): Reviews und Rückfragen sind vor dem Klick gesperrt (auch Agentenläufe, „Für dich“, Startseite); nach einer Ablehnung zeigen Pipeline, Kalender und automatischer Start den Satz des Servers; in Liste und „Weitergeben“ steht der Grund sichtbar da. Belege zusätzlich `web/tests/denial-locks.test.ts`.
+- Verlauf, Suche und Kalender filtern nach Freigaben; geprüft durch die vorhandenen Tests `testListActivityIsGrantFilteredAndPaged`, `testTeamGrantsDriveSearchVisibility`, `testSharedAndTeamRightsGovernPlanningViewsAndWrites`.
+- Mit `837D3736` und `4F2C1AE5` zusammengeführt (26.12.): Läufe folgen wieder der Projektrolle, das Startrecht nennt `AgentStartRight.swift`; je Stelle bleibt ein Satz. Ablauf auf MariaDB mit dem Server des Zweigs 9/9 (CI-Lauf 51895106059, befristeter Job danach entfernt), `visibility`, `assignment`, `for-you`, `overview-pages` grün (Lauf 51896083953).
+- Zweite Abnahme (26.12.): Am Review nennt der Satz das Entscheiden; am Deploy gilt die gesperrte Taste von `main` (D091535A). `main` erneut übernommen, Ablauf auf MariaDB erneut grün (CI-Lauf 51901937742).
+- Offen: Apple-App (kommt mit der neuen App-Oberfläche), „Zugriff anfragen“ (Karte 030F01C6).
 
 ## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
 
@@ -109,8 +364,11 @@
 
 - Anmelden, Einrichtung, Wiederherstellung, Zustimmung, E-Mail-Bestätigung und GitHub-Rückkehr stehen im Gerät-Rahmen (`app/AuthShell.svelte`, Meldungen in `app/AuthNote.svelte`); Hilfe mit nummerierten Schritten und Tastenkappen.
 - Deploy-Seite nutzt nur Katalog-Bausteine mit Punkte-Display; nach dem Maßstab der Board-Politur ohne Orange (nur die Sprechtaste bleibt orange).
-- Prüfungen: `web/e2e/sign-in-help-design.spec.ts`, `web/e2e/deploy-tab.spec.ts`, `web/tests/catalog-rules.test.ts`. CI-Jobs „Sign-in and help pages“ und „Deploy page“ legen die Bilder als Artefakte ab (3 Tage).
+- Prüfungen: `web/e2e/sign-in-help-design.spec.ts`, `web/e2e/deploy-tab.spec.ts`, `web/tests/catalog-rules.test.ts`. CI-Jobs „Sign-in and help pages“ und „Deploy page“ legen die Bilder nur bei rotem Lauf als Artefakte ab (3 Tage).
 - Offen: Linos Blick auf die Bilder. Die Zustimmung beim Verbinden von Claude Code ist weiter die Server-Seite `Sources/TodoKit/OAuth/ConsentPage.swift` (altes Design). `RecoveryIssue.svelte` und `WaitingDeploys.svelte` folgen mit Einstellungen bzw. „Für dich“.
+- Nachgeprüft am 31.12.2026 (f-fda215bc) gegen `main` 458702228: Alle Befunde der Abnahme f-797c2596 sind behoben oder überholt, kein Code geändert. `sign-in-help-design.spec.ts` gegen `todo-backend:sha-4587022` 5/5 grün, gegen die Oberfläche vor PR #286 rot an `auth-casing`. Die neu gestaltete PWA-Route `/consent` steuert der Server nicht an; beim Verbinden erscheint weiter `ConsentPage.swift`.
+- Nach der Abnahme f-fda215bc (31.12.2026) behoben: Haupttaste auf nicht eingerichtetem System, Fehlermeldung am Feld beim Wiederherstellen, Wortlaut zum Code aus dem Link und auf „Über Todolino“. Offen: die alte Zustimmungsseite (Frage ans Brain).
+- Zustimmung im neuen Design (31.12.2026, f-d71c30eb): eine Seite (`ConsentPage.swift`, `/oauth/authorize`), `/consent` entfernt; hell, dunkel und creme wie in der App gewählt. Nachweis: `web/e2e/oauth-consent.spec.ts`, Bilder im CI-Artefakt des Jobs „Connections with sub-projects“.
 
 ## 23.12.2026: Ohne Ladezeiten und ohne Springen (Karte `2ECC9F8C`, f-f07ce472, Branch `brain/pwa-instant-2ecc9f8c`; kein Deploy)
 
@@ -427,8 +685,8 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 
 ## 20.12.2026: Abnahme-Nachbesserung „nur lokal“ (`1645237C`, f-83cf5c53)
 
-- **Sprechen:** Satz, Telefonhinweis, Zusammenfassung und Einwilligungstext sprechen von „Nur-lokal-Projekten“ statt „Kubus-Projekten“; gilt damit auch für selbst gewählte Projekte.
-- **Suche:** „lokal“, „nur lokal“ und „Kubus“ finden Verwaltung → OpenAI-Stimme.
+- **Sprechen:** Satz, Telefonhinweis, Zusammenfassung und Einwilligungstext sprechen von „Nur-lokal-Projekten“ statt „Kunde-A-Projekten“; gilt damit auch für selbst gewählte Projekte.
+- **Suche:** „lokal“, „nur lokal“ und das Sperrwort finden Verwaltung → OpenAI-Stimme.
 - **Tests:** zuerst rot (`RealtimeProxyTests` 6 Fehlschläge, `web/tests/settingsNav.test.ts` 4), E2E `voice-local-only` prüft Telefon und Suche. Kein Deploy.
 
 ## 20.12.2026: Projekte „nur lokal“ fürs Sprechen wählbar (`1645237C`, f-ca1eb4be)
@@ -463,8 +721,11 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - Nachbesserung nach Abnahme (18.12.): Vorhersage im Review wie im Karten-Chat (jede neue Nachricht geht wieder zuerst an die API), „Projekt-Agent“ als Absender (Frage 7), Sicht eines Kontos ohne API-Recht, Karten-Chat mit nicht erreichbarem Runner.
 - Geprüft: `render.mjs` ohne Befund (Kontrast ≥ 4,5:1, nichts abgeschnitten); Tafeln und PDF angesehen. Keine Produkttests nötig.
 - Offen: Linos Antworten; danach Bau in PWA und Apple-Apps.
-- 25.12. (f-194d7984): geprüft, noch kein Produktcode für den Umschalter (`git log`, PRs). Kein Bau ohne Linos Antwort; nächster Schritt: Antwort auf Review 78B1B36B lesen, dann Server (Weg je Nachricht, gespeicherte Wahl), PWA, Apple.
+- 25.12. (f-194d7984): Umschalter API / Runner (`152C59C9`) gebaut: Server, Vertrag und PWA auf `brain/152c59c9-1225` (Prüfung durch CI), Apple-Teil auf `brain/152c59c9-assistant-route` im Apple-Repo (noch ungetestet, falls dort kein Commit liegt). Farben und Absender im Karten-Chat (`C7042994`) sind nicht Teil davon.
+- 26.12. (f-238dbf54): Server und PWA in `main` (#359, #387, #395, #404, #407), Browserlauf 9 von 9 (51962319403). Apple-Teil in PR #197 offen, wartet auf die Mac-CI. Nebenbefund, nicht behoben: Die Apple-App hat eine kleine englische Texttabelle; auf englisch eingestellten Geräten zeigen per `String(localized:)` geladene Texte ihren Schlüssel.
 - Für den Bau: Der Server muss je Nachricht den Absenderweg (API, Runner, Brain) und vorab den voraussichtlichen Antwortenden liefern; heute nennt `list_comments` bei Agenten `authorName` „Lino“. Dazu nötig: Agenten melden ihre Art (Brain oder Projekt-Agent), und der Karten-Chat braucht die Meldung, ob der Runner erreichbar ist.
+- 26.12. (f-238dbf54): PR #359 ist zusammengeführt. Rest des Mockups in Server und PWA: PR #387; Apple-App (Umschalter samt diesen Teilen): `todo-apple` PR #197. Browser-Beleg gegen den echten Server: `web/e2e/assistant-route.spec.ts` (9 Fälle, Bilder über `e2e.yml`, `specs=assistant-route:chromium`, Spec-Name ohne `.spec.ts`).
+- 26.12. (f-238dbf54): PR #387 ist zusammengeführt. PR #395 ergänzt die Browser-Fälle für leer, ladend, Ladefehler, API-Fehler, Verwaltung und 820 px (jetzt 9 Fälle) und behebt, dass nach einer fehlgeschlagenen Frage der Grund am Eingabefeld fehlte.
 
 ## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte `5E6CA66C`, f-9e948ef1; nur PWA, kein Deploy, keine Apple-App)
 
@@ -600,7 +861,7 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 
 ## 16.12.2026: Telefon, Anruf an das Gespräch gebunden (Karte `77FD6EFF`, f-4f9ecc77; nur Server, kein Deploy)
 
-- `POST /v1/voice/conversations` nimmt `callID` (`contracts/voice.yaml` 1.9.0, Migration `AddVoiceConversationCall`); die Stimme kennt den Anrufgrund, außer er nennt Kubus oder ein lokal-only-Projekt (`docs/entscheidungen.md`).
+- `POST /v1/voice/conversations` nimmt `callID` (`contracts/voice.yaml` 1.9.0, Migration `AddVoiceConversationCall`); die Stimme kennt den Anrufgrund, außer er nennt Kunde A oder ein lokal-only-Projekt (`docs/entscheidungen.md`).
 - Belege: `VoiceCallBindingTests` vorher 7 Fehlschläge, danach grün; `phone-entry` (neuer Fall mit OpenAI-Ersatz, nachts wegen der Ruhezeit übersprungen) und `phone-call` lokal grün.
 - Offen: Die Apps müssen die `callID` nach „Annehmen“ mitgeben (Teil der Gesamtkarte `18C85554`); die PWA tut es nicht.
 
@@ -707,7 +968,7 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - Befunde B1 bis B11 einzeln abgearbeitet (ADR 0053 Nachtrag 1): B1 Taps beim Speichern gehen nicht mehr verloren (Warteschlange, Anzeige folgt sofort); B2 Einstellungsliste lädt nach jeder Änderung neu; B3 alter Chat-Schalter hebt Stumm und „Nur was mich betrifft“ nicht auf, „Alles“ wird „Angepasst“ mit allem an; B4 Migration gibt Unterprojekten ohne Wahl ihre alten Werte als eigene Zeile; B5 nach Speicherfehler zeigt der Dialog den Stand des Servers; B6 doppelter Auswahlblock im Chat-Reiter entfernt; B7 Bilder mit „Hier prüfen“, „Angepasst“ auch am Handy, Chat-Reiter, Liste nach Änderung am Eltern, Speicherfehler; B8 Knopf „Eigene Wahl entfernen“; B9 Stumm-Chip mit `warning-ink` (Kontrast); B10 „Gespeichert.“ sichtbar; B11 ADR-Verweis 0053.
 - Tests: `ProjectNotifyTests` 13/13 (die zwei neuen zuerst rot: 9 Fehler auf dem alten Stand), E2E `project-notify` 8/8 (der Test zu B1 zuerst rot auf dem alten Picker) und `project-chat` 14/14, vitest 1452, svelte-check 0 Fehler.
 
-## 14.12.2026: Mitteilungen je Projekt einstellen (Karte `A2D9D40E`, f-f50f6e7e, Wunsch von Vaty)
+## 14.12.2026: Mitteilungen je Projekt einstellen (Karte `A2D9D40E`, f-f50f6e7e, Wunsch eines Teammitglieds)
 
 - Neu: je Konto und Projekt die Wahl **Alles · Nur was mich betrifft · Stumm · Angepasst** (Tabelle `project_notify_prefs`, `GET /v1/me/project-notifications`, `GET|PUT|DELETE /v1/projects/{id}/notifications`, Vertrag `contracts/project-notify.yaml`, ADR 0053). Unterprojekte erben von der nächsten Wahl nach oben und lassen sich einzeln ändern; ohne Wahl gilt wie bisher die Kontoeinstellung. „Für dich“ und die Karten bleiben bei Stumm vollständig.
 - Prüfung beim Einreihen (`PushTriggers.allowed`) und beim Senden (`PushDelivery`, auch für die iPhone-App), beide über `NotifyPolicy.allows`. E-Mail-Ereignismeldungen gibt es nicht, dort nichts geändert.
@@ -715,7 +976,7 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - PWA: Knopf „Mitteilungen: …“ im Projektkopf (Dialog), dieselbe Wahl im Chat-Reiter und in Einstellungen › Darstellung & Mitteilungen › „Mitteilungen je Projekt“ (Baum aller Projekte, Zeile klappt auf). Bilder (390/1280, hell/dunkel): `docs/screenshots/mitteilungen-projekt-a2d9d40e/`.
 - Entscheidung: „Alles“ und „Angepasst“ gehen vor dem Kontoschalter der Projektarten, sonst wäre „Nur was mich betrifft“ bei ausgeschalteten Kontozuweisungen wirkungslos; „Stumm“ stummt auch @-Erwähnungen und an die Person gerichtete Fragen. Tagesüberblick, Bestätigungen und Assistent bleiben auf Kontoebene.
 - Tests: `ProjectNotifyTests` 10/10 mit zwei Personen und einem Agenten über MCP (zuerst 12 Fehler, `docs/belege/mitteilungen-projekt-rot.md`), verwandte Suiten 393 grün, vitest 1452, svelte-check 0 Fehler, E2E `project-notify` 5/5 und `project-chat` 14/14.
-- Nicht möglich: die 7-Tage-Auswertung von Vatys Mitteilungen (kein Zugriff auf das Live-System, die Outbox wird nach 3 Tagen geleert). „Projekt ruhen lassen“ (`3C50337B`) und Deploy-Meldungen (`70A95700`, `6F74579B`) gibt es auf `main` noch nicht; sie müssen die Wahl beim Einbau beachten (ADR 0053).
+- Nicht möglich: die 7-Tage-Auswertung der Mitteilungen des Teammitglieds (kein Zugriff auf das Live-System, die Outbox wird nach 3 Tagen geleert). „Projekt ruhen lassen“ (`3C50337B`) und Deploy-Meldungen (`70A95700`, `6F74579B`) gibt es auf `main` noch nicht; sie müssen die Wahl beim Einbau beachten (ADR 0053).
 
 ## 14.12.2026: Deploy-Vorlage Env-Datei (Karte `7F49288E`, f-d3d4143b)
 
@@ -840,8 +1101,8 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 
 ## 12.12.2026: Konzept „Pipeline als Ablaufdiagramm“, Endfassung mit Prototyp (Karte `A7E53D50`, f-1232c185, vorher f-36cdba03)
 
-- Ziel (Lino 12.12.): „mehr und detaillierteren Überblick“ für Lino und Vaty; Richtung A (parallele Plätze) ist gewählt, dazu Bewegung und besondere Funktionen. **Nur Konzept und Prototyp, kein App-Code.**
-- Stand (Konzept-Branch `konzept/pipeline-ablaufdiagramm` bis `bc352b6c` für `main` übernommen, kein PR): `docs/konzepte/pipeline-ablaufdiagramm.md` auf Richtung A umgeschrieben; Prototyp `design/pipeline-ablaufdiagramm/prototyp/index.html` (eine Datei, offline, Sichten Lino/Vaty, drei Detailstufen, neun Bewegungen mit Vorführung, Zeitraffer, Karte verfolgen, hell/dunkel, 390 px, reduzierte Bewegung); PDF 6 Seiten; zwei GIFs; Bilder in `bilder/`.
+- Ziel (Lino 12.12.): „mehr und detaillierteren Überblick“ für Lino und ein Teammitglied; Richtung A (parallele Plätze) ist gewählt, dazu Bewegung und besondere Funktionen. **Nur Konzept und Prototyp, kein App-Code.**
+- Stand (Konzept-Branch `konzept/pipeline-ablaufdiagramm` bis `bc352b6c` für `main` übernommen, kein PR): `docs/konzepte/pipeline-ablaufdiagramm.md` auf Richtung A umgeschrieben; Prototyp `design/pipeline-ablaufdiagramm/prototyp/index.html` (eine Datei, offline, Sichten Lino/Teammitglied, drei Detailstufen, neun Bewegungen mit Vorführung, Zeitraffer, Karte verfolgen, hell/dunkel, 390 px, reduzierte Bewegung); PDF 6 Seiten; zwei GIFs; Bilder in `bilder/`.
 - Prüfung: `sparsam node design/pipeline-ablaufdiagramm/pruefung.mjs`, erster Lauf 237 grün / 2 rot, Endstand 265 grün / 0 rot (Chromium). Die Skizzen der ersten Fassung (Varianten B, C) stehen nur noch in Commit 121cb74f.
 - Abnahme f-36cdba03 („Needs changes“): alle zwölf Befunde behoben oder begründet, Tabelle Befund → Beleg in Kapitel 12 des Konzepts.
 - Entschieden bzw. angenommen: Aufbau A (Lino). Als Annahme eingebaut und änderbar: Plätze behält nur die Kapazität, Strecke endet bei „Im Einsatz“, eigene Seite unter „Für dich“, zuerst nur ansehen. Die Entscheidung „Plätze-Seite als Lagebild“ (4.12.) gilt bis zum Bau weiter.
@@ -869,3 +1130,13 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 ## Hinweise zur PWA-Werkzeugkette
 - `shadcn-svelte init` ist ohne TTY nicht nutzbar (fragt Preset) und `svelte-kit` 3 erzeugt kein `tsconfig` für die CLI (`$app/tsconfig`). Workaround: `components.json` von Hand, `add` mit temporär vereinfachter `tsconfig.json`; `src/lib/utils.ts` (cn) von Hand. Neue Komponenten ebenso hinzufügen und Importe auf `.../index.js` setzen.
 - pnpm nicht installiert; es wird npm verwendet.
+
+- Abhaken, Status und Spalte, Zuständige, Titel und Text, Unteraufgaben, Labels, Kriterien, Termine, Zeitleiste, Kommentare, Reaktionen, Favorit und Mitteilungs-Schalter zeigen ihr Ergebnis sofort. Lehnt der Server ab, springt nur dieser Eintrag zurück.
+- Code: `web/src/lib/instant.svelte.ts` (Baustein), `web/src/lib/taskChanges.ts` (Karten), `web/src/lib/pendingCards.ts`. Regeln und bewusst wartende Aktionen: `docs/ENTSCHEIDUNGEN.md`.
+- 28.12. (Abnahme „Needs changes“ behoben): verlorene Antwort meldet nicht mehr „nicht gespeichert“ und legt nichts doppelt an; bei 200 % Schrift brechen die Knöpfe um; abgelehnter Projektname verschiebt die Liste nicht. Nachweis: `instant-actions.spec.ts` lokal 14/14, vitest 2816.
+- 28.12. (Nachprüfung, N1): Schnelleingabe verliert bei verlorener Antwort Datum und Label nicht mehr still (`quickAddCreate.completeQuickTask`, `instant.Incomplete`; Test „a quick-add line with date, priority and label …“, erst rot).
+- 27.12.: Hinweis liegt am unteren Rand. `speed.spec.ts` (Frage „Variante 1“) war schon auf main veraltet, seit „Für dich“ das Neueste zuerst zeigt (229A5A87): prüft jetzt „Variante 12“. Die main-Läufe von `e2e.yml` seit 12:58 UTC, die „success“ melden, haben die Browser-Prüfung übersprungen oder nur einen Spec gefahren.
+- Tests: `web/tests/instant.test.ts`, `taskChanges.test.ts`, `instantRule.test.ts`; `web/e2e/instant-actions.spec.ts` (2 s Verzögerung, höchstens 100 ms bis zum Ergebnis, Ablehnung je Aktion). Gemessen am 27.12.2026: vorher 2.000 bis über 6.000 ms, danach höchstens 45 ms (39 Aktionen).
+- Meilensteine (Anlegen, Zuordnen, Lösen) wirken seit 27.12. ebenfalls sofort.
+- Termin und Priorität tragen keine Version: Nach dem Speichern liest sich deshalb auch die Projektseite hinter dem Kartenfenster neu (`workspace.refreshOpenProject`).
+- Offen: Teil B (langsame Anfragen sichtbar machen, Server beschleunigen) und die iPhone-App sind eigene Aufträge.

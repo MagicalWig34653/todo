@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { splitLead } from '../src/lib/explainer';
 import { previewParts } from '../src/lib/forYou';
-import { tabAfterKey, visibleTabs } from '../src/lib/cardTabs';
+import { visibleTabs } from '../src/lib/cardTabs';
 
 describe('splitLead', () => {
 	it('keeps a single sentence whole', () => {
@@ -57,11 +57,5 @@ describe('visibleTabs (card window)', () => {
 	});
 	it('keeps a deep-linked tab visible so old addresses stay valid', () => {
 		expect(visibleTabs({ tech: false }, 'tech')).toEqual(['overview', 'history', 'tech']);
-	});
-	it('arrow keys move through the visible tabs only', () => {
-		const tabs = visibleTabs({ tech: false }, 'overview');
-		expect(tabAfterKey('history', 'ArrowRight', tabs)).toBe('overview');
-		expect(tabAfterKey('overview', 'ArrowLeft', tabs)).toBe('history');
-		expect(tabAfterKey('overview', 'End', tabs)).toBe('history');
 	});
 });

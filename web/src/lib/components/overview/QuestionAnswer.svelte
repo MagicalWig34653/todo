@@ -1,6 +1,10 @@
 <script lang="ts">
 	import Timestamp from '../Timestamp.svelte';
 	import { api } from '#lib/api.js';
+	import { auth } from '#lib/auth.svelte.js';
+	import { decideLock } from '#lib/lockSentences.js';
+	import { workspace } from '#lib/workspace.svelte.js';
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
 	import { validateAnswer } from '#lib/commandCenter.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attemptAnswer } from '#lib/notice.svelte.js';
@@ -21,6 +25,8 @@
 		prompt: string;
 		options: string[];
 		blocking?: boolean;
+		/** The agent marked it as a security alarm: red, with that word. */
+		alarm?: boolean;
 		askedBy?: string | null;
 		/** Where the question belongs (task and project), shown in aggregate lists. */
 		context?: string;
@@ -35,8 +41,6 @@
 		countsIn?: string;
 		assigneeID?: string | null;
 		assigneeName?: string | null;
-		/** A question of a local runner job: it cannot be handed over. */
-		runner?: boolean;
 		/** `answered`: false after a refused answer (the card shows again, the notice says why). */
 		onanswered: (answered: boolean) => void | Promise<void>;
 		/** In a personal list the card leaves at once when it is handed to somebody else. */
@@ -44,7 +48,10 @@
 		/** Yellow ring "waits for you", where the card stands among other things (card detail). */
 		signal?: boolean;
 	}
-	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, countsIn, assigneeID, assigneeName, runner = false, onanswered, handoverLeaves = false, signal = false }: Props = $props();
+	let { createdAt, answeredAt, id, prompt, options, blocking = false, alarm = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, countsIn, assigneeID, assigneeName, onanswered, handoverLeaves = false, signal = false }: Props = $props();
+
+	/** Why this account cannot answer ("Kommentieren" is needed): the choices are then text and the sentence stands below. */
+	const lock = $derived(decideLock(workspace.projects.find((p) => p.id === (projectID ?? countsIn)), { kind: 'question', meID: auth.user?.id }));
 
 	let text = $state('');
 	let busy = $state(false);
@@ -73,21 +80,28 @@
 {/snippet}
 
 {#snippet content()}
-	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} {runner} leaveKey={handoverLeaves ? settleKey.question(id) : undefined} onchanged={() => onanswered(true)} />
-	{#if options.length > 0}
-		<Choices {size} items={options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => send(o)} disabled={busy} label={t('cc.question.pick')} testid="question-option" />
+	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} leaveKey={handoverLeaves ? settleKey.question(id) : undefined} onchanged={() => onanswered(true)} />
+	{#if lock}
+		{#if options.length > 0}
+			<ul class="flex list-disc flex-col gap-1 pl-5 [overflow-wrap:anywhere]" aria-label={t('cc.question.choices')} data-testid="question-choices">{#each options as o, i (i)}<li>{o}</li>{/each}</ul>
+		{/if}
+		<LockNote testid="question-locked" sentence={lock} />
+	{:else}
+		{#if options.length > 0}
+			<Choices {size} items={options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => send(o)} disabled={busy} label={t('cc.question.pick')} testid="question-option" />
+		{/if}
+		<form
+			class="flex"
+			onsubmit={(e) => {
+				e.preventDefault();
+				send(text, true);
+			}}
+		>
+			<ChatField bind:value={text} enterSends={false} maxlength={10000} busy={busy} canSend={!!valid} onsend={() => send(text, true)} placeholder={options.length > 0 ? t('cc.question.ownAnswer') : t('cc.question.answerPlaceholder')} label={t('cc.question.answerLabel')} sendLabel={t('cc.question.send')} fieldTestid="question-answer" sendTestid="question-send" />
+		</form>
+		<!-- Card 18ADA170: a conversation about exactly this question. -->
+		<PhoneEntryButton variant="card" focus={{ kind: 'question', id }} />
 	{/if}
-	<form
-		class="flex"
-		onsubmit={(e) => {
-			e.preventDefault();
-			send(text, true);
-		}}
-	>
-		<ChatField bind:value={text} enterSends={false} maxlength={10000} busy={busy} canSend={!!valid} onsend={() => send(text, true)} placeholder={options.length > 0 ? t('cc.question.ownAnswer') : t('cc.question.answerPlaceholder')} label={t('cc.question.answerLabel')} sendLabel={t('cc.question.send')} fieldTestid="question-answer" sendTestid="question-send" />
-	</form>
-	<!-- Card 18ADA170: a conversation about exactly this question. -->
-	<PhoneEntryButton variant="card" focus={{ kind: 'question', id }} />
 	{#if onopen}
 		<div class="-mx-4 -mb-4 flex border-t px-2.5 py-1.5">
 			<Button variant="ghost" size="sm" class="text-ui-accent-ink ml-auto max-w-full min-w-0 max-sm:w-full max-sm:justify-between" data-testid="card-open" onclick={onopen}><span class="min-w-0 truncate">{t('cc.card.open')}</span><ChevronRight class="size-4 shrink-0" aria-hidden="true" /></Button>
@@ -99,5 +113,5 @@
 {#if bare}
 	<div class="flex min-w-0 flex-col gap-2 text-sm" data-testid="question" data-question-id={id}>{@render content()}</div>
 {:else}
-	<Question kind={t('forYou.kind.question')} {context} {head} {signal} data-testid="question" data-question-id={id}>{@render content()}</Question>
+	<Question kind={alarm ? t('question.alarm') : t('forYou.kind.question')} state={alarm ? 'late' : 'waiting'} {context} {head} {signal} data-testid="question" data-question-id={id}>{@render content()}</Question>
 {/if}

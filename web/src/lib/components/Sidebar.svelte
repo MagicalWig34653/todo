@@ -16,6 +16,7 @@
 	import NewTaskKey from './app/NewTaskKey.svelte';
 	import Popover from './app/Popover.svelte';
 	import DayMeter from './DayMeter.svelte';
+	import SidebarSearch from './SidebarSearch.svelte';
 	import AttentionMark from './AttentionMark.svelte';
 	import PhoneEntryButton from './PhoneEntryButton.svelte';
 	import ProjectSections from './ProjectSections.svelte';
@@ -24,12 +25,14 @@
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
+	import { ResizeHandle } from '#lib/components/ui/resize-handle/index.js';
+	import type { sidebarFit } from '#lib/sidebarWidth.js';
 
 	type Icon = Component<{ class?: string; 'aria-hidden'?: 'true' | boolean }>;
 
 	/**
 	 * Desktop navigation (UX concept §3; card 2BBC71DF): a narrow device rail (logo, speaker holes, talk key, new
-	 * task, day gauge, settings) and beside it the side panel: who is signed in, the search, a quiet list of areas and the projects. Collapsing hides the panel; the rail stays and takes the keys that bring back the panel
+	 * task, day gauge, which the person can switch to the seats, settings) and beside it the side panel: who is signed in, the search, a quiet list of areas and the projects. Collapsing hides the panel; the rail stays and takes the keys that bring back the panel
 	 * and the assistant. Phones use the bar at the bottom instead (PhoneDock).
 	 */
 	interface Props {
@@ -41,8 +44,12 @@
 		onsettings: (area?: string) => void;
 		/** A team row opens that team in the settings. */
 		onteam: (teamID: string) => void;
+		/** The filter key of the search field: the search page, with the typed word. */
+		onsearch: (q: string) => void;
+		/** Width of the side panel in this window and its limits (`sidebarFit`). */
+		side: ReturnType<typeof sidebarFit>;
 	}
-	let { view, selectedID, onview, onproject, onshare, onsettings, onteam }: Props = $props();
+	let { view, selectedID, onview, onproject, onshare, onsettings, onteam, onsearch, side }: Props = $props();
 
 	let bellOpen = $state(false);
 	const current = $derived(areaOf(view));
@@ -56,7 +63,6 @@
 	/** Controls that only matter on the way there: shown on hover and focus, always on touch screens. */
 	const quiet = 'opacity-0 transition-opacity group-hover/head:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
 	const railKey = 'surface-key tactile inline-flex size-11 shrink-0 items-center justify-center rounded-[0.8125rem]';
-	const searchKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Strg K';
 	/* Speaker holes of the rail: a round field of 7 x 7 dots. */
 	const holes = Array.from({ length: 49 }, (_, i) => [i % 7, Math.floor(i / 7)]).filter(([x, y]) => Math.hypot(x - 3, y - 3) < 3.7);
 
@@ -78,7 +84,7 @@
 			{#if a === 'forYou' && workspace.forYouCount > 0}
 				<AttentionMark class="ml-auto" mark={{ count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 }} testid="nav-mark-forYou" all />
 			{:else if counts[a]?.count}
-				<span class="text-text-2 ml-auto font-mono text-[13px]" title={counts[a].title} aria-hidden="true" data-testid="nav-count-{a}">{counts[a].count}</span>
+				<span class="text-text-2 ml-auto font-mono text-[0.8125rem]" title={counts[a].title} aria-hidden="true" data-testid="nav-count-{a}">{counts[a].count}</span>
 			{/if}
 		</button>
 	</li>
@@ -115,14 +121,15 @@
 
 	{#if !ui.sidebarCollapsed}
 	<!-- Below xl rail and panel together take what the old sidebar took (288 px); from xl the measures of the draft. -->
-	<div class="device flex w-[13.5rem] min-w-0 flex-col px-3 pt-3.5 pb-3 max-xl:px-1.5 xl:w-[14.75rem]" data-testid="side-panel">
+	<!-- A chosen width arrives as --side-panel-width from the shell, which moves the page by the same amount. -->
+	<div class="device flex w-[var(--side-panel-width,13.5rem)] min-w-0 flex-col px-3 pt-3.5 pb-3 max-xl:px-1.5 xl:w-[var(--side-panel-width,14.75rem)]" data-testid="side-panel">
 	<!-- Who is signed in: the key opens the notifications. The panel key shows on hover. -->
 	<div class="group/head relative flex items-center gap-[11px] px-1.5 pt-[3px] pb-[17px]">
 		<Popover
 			label={t('notifications.title')}
 			bind:open={bellOpen}
 			testid="notifications"
-			class="surface-key tactile text-foreground relative inline-flex h-[38px] w-10 shrink-0 items-center justify-center rounded-[0.75rem] text-[13px] font-semibold"
+			class="surface-key tactile text-foreground relative inline-flex h-[38px] w-10 shrink-0 items-center justify-center rounded-[0.75rem] text-[0.8125rem] font-semibold"
 			panelClass="w-72"
 		>
 			{#snippet trigger()}
@@ -140,7 +147,7 @@
 				{#each workspace.invitations as m (m.id)}
 					<div class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm" data-testid="notification-invitation">
 						<span class="min-w-0 flex-1">{t('teams.invitedTo', { name: m.teamName ?? t('teams.unknownTeam') })}</span>
-						<Button size="sm" onclick={async () => { await accept(m); if (workspace.invitations.length === 0) close(); }}>{t('teams.accept')}</Button>
+						<Button size="sm" waits onclick={async () => { await accept(m); if (workspace.invitations.length === 0) close(); }}>{t('teams.accept')}</Button>
 					</div>
 				{/each}
 			{/snippet}
@@ -148,7 +155,7 @@
 		<span class="flex min-w-0 flex-1 flex-col leading-[1.4]">
 			<span class="truncate text-sm font-semibold" data-testid="signed-in-as">{auth.user?.displayName ?? ''}</span>
 			{#if teams}
-				<button type="button" class="text-text-2 hover:text-foreground hit-area relative truncate text-left text-[13px]" title={t('sidebar.teamsOpen')} data-testid="sidebar-teams" onclick={() => (workspace.teams.length === 1 ? onteam(workspace.teams[0].id) : onsettings('teams'))}>{teams}</button>
+				<button type="button" class="text-text-2 hover:text-foreground hit-area relative truncate text-left text-[0.8125rem]" title={t('sidebar.teamsOpen')} data-testid="sidebar-teams" onclick={() => (workspace.teams.length === 1 ? onteam(workspace.teams[0].id) : onsettings('teams'))}>{teams}</button>
 			{/if}
 		</span>
 		<Button variant="ghost" size="icon-sm" class={[quiet, '[@media(hover:hover)]:bg-muted [@media(hover:hover)]:absolute [@media(hover:hover)]:right-0']} aria-label={t('nav.collapseSidebar')} aria-pressed={ui.sidebarCollapsed} onclick={() => ui.toggleSidebar()}>
@@ -156,18 +163,7 @@
 		</Button>
 	</div>
 
-	<!-- Looks like the field it opens: the search page has it with all its filters. -->
-	<button
-		type="button"
-		class="device-well text-text-2 mb-3 flex h-[42px] w-full shrink-0 items-center justify-between px-[13px] text-left text-sm font-medium hover:text-foreground aria-[current=page]:text-foreground"
-		aria-current={current === 'search' ? 'page' : undefined}
-		data-testid="area-search"
-		onpointerenter={() => primeArea('search', api)}
-		onfocus={() => primeArea('search', api)}
-		onclick={() => onview(AREA_START.search)}
-	>
-		{t('nav.searchField')}<kbd class="font-mono text-[13px]" aria-hidden="true">{searchKey}</kbd>
-	</button>
+	<SidebarSearch active={current === 'search'} onadvanced={onsearch} {onproject} />
 
 	<div class="-mx-3 flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-[3px] pb-3">
 		<ul class="flex flex-col gap-[3px]" aria-label={t('nav.areas')}>
@@ -201,3 +197,24 @@
 	</div>
 	{/if}
 </nav>
+
+{#if !ui.sidebarCollapsed}
+	<!-- Beside the navigation, not inside it: the handle reaches past the panel and would widen the navigation's scroll area.
+	     This empty box stands on the panel's right edge: nav offset + rail + gap (classes of the nav and rail above) + panel. -->
+	<div class="fixed inset-y-2 left-[calc(var(--side-panel-width,13.5rem)+4.25rem)] z-[29] hidden w-0 menu:block xl:inset-y-4 xl:left-[calc(var(--side-panel-width,14.75rem)+7rem)]">
+		<ResizeHandle
+			value={side.value}
+			min={side.min}
+			max={side.max}
+			label={t('sidebar.width')}
+			hint={t('sidebar.widthHint')}
+			valueText={t('sidebar.widthValue', { count: side.value })}
+			onresize={(v) => (ui.sidebarWidth = v)}
+			oncommit={() => ui.saveSidebarWidth()}
+			onreset={() => {
+				ui.sidebarWidth = null;
+				ui.saveSidebarWidth();
+			}}
+		/>
+	</div>
+{/if}

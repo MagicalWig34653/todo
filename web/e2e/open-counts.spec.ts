@@ -52,8 +52,6 @@ async function expectCounts(questions: number, reviews: number) {
 		if (tab === 'reviews') await expect(page.getByTestId('cc-reviews').locator('[data-testid="review-row"]'), tab).toHaveCount(reviews);
 		await expect(page.getByTestId('cc-count-questions'), tab).toHaveText(String(questions));
 		await expect(page.getByTestId('cc-count-reviews'), tab).toHaveText(String(reviews));
-		await expect(page.getByTestId('cc-summary'), tab).toContainText(`Offene Fragen: ${questions}`);
-		await expect(page.getByTestId('cc-summary'), tab).toContainText(`Fällige Reviews: ${reviews}`);
 	}
 }
 

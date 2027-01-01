@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { onMount, tick } from 'svelte';
 	import { t } from '#lib/i18n/index.js';
 	import { attempt, notice } from '#lib/notice.svelte.js';
@@ -104,26 +105,23 @@
 <Panel title={t('settings.data.voice.title')} description={t('settings.data.voice.text')} class="min-w-0">
 	<div class="flex min-w-0 flex-col gap-4 text-sm" data-testid="voice-privacy">
 		{#if loadFailed}
-			<div class="flex flex-col items-start gap-2" data-testid="voice-load-error">
-				<p class="text-destructive" role="alert">{t('settings.data.voice.loadFailed')}</p>
-				<Button variant="outline" class={wrap} onclick={load} data-testid="voice-retry">{t('settings.data.voice.retry')}</Button>
-			</div>
+			<LoadFailed text={t('settings.data.voice.loadFailed')} onretry={load} testid="voice-load-error" retryTestid="voice-retry" />
 		{:else if !data}
 			<Card loading />
 		{:else}
 			<div class="flex flex-col gap-1.5">
 				<label class="flex items-start gap-2.5 font-medium">
 					<Checkbox class="mt-0.5" checked={data.consent} aria-describedby="voice-consent-at" data-testid="voice-consent" onchange={(e) => save({ consent: e.currentTarget.checked }, e.currentTarget)} />
-					<span class="min-w-0 [overflow-wrap:anywhere]">{t('settings.data.voice.consent.label')}</span>
+					<span class="min-w-0 hyphens-auto [overflow-wrap:anywhere]">{t('settings.data.voice.consent.label')}</span>
 				</label>
-				<p id="voice-consent-at" class="text-muted-foreground pl-[28px] text-[13px]" data-testid="voice-consent-at">
+				<p id="voice-consent-at" class="text-muted-foreground pl-[28px] text-[0.8125rem]" data-testid="voice-consent-at">
 					{data.consent && consentDate ? t('settings.data.voice.consent.at', { date: consentDate }) : t('settings.data.voice.consent.none')}
 				</p>
 			</div>
 
 			<section class="flex flex-col gap-1.5" aria-labelledby="voice-periods-title" data-testid="voice-periods">
 				<h4 id="voice-periods-title" class="font-semibold">{t('settings.data.voice.periods.title')}</h4>
-				<ul class="text-muted-foreground flex list-disc flex-col gap-1 pl-5 [overflow-wrap:anywhere]">
+				<ul class="text-muted-foreground flex list-disc flex-col gap-1 pl-5 hyphens-auto [overflow-wrap:anywhere]">
 					<li>{t('settings.data.voice.periods.input', { span: periods?.input ?? '' })}</li>
 					<li>{t('settings.data.voice.periods.reply', { span: periods?.reply ?? '' })}</li>
 					<li>{t('settings.data.voice.periods.transcripts')}</li>
@@ -140,15 +138,15 @@
 						data-testid="voice-keep-audio"
 						onchange={(e) => save({ keepAudio: e.currentTarget.checked }, e.currentTarget)}
 					/>
-					<span class="min-w-0 [overflow-wrap:anywhere]">{t('settings.data.voice.keep.label', { span: periods?.keep ?? '' })}</span>
+					<span class="min-w-0 hyphens-auto [overflow-wrap:anywhere]">{t('settings.data.voice.keep.label', { span: periods?.keep ?? '' })}</span>
 				</label>
-				<p id="voice-keep-hint" class="text-muted-foreground pl-[28px] text-[13px]" data-testid="voice-keep-hint">
+				<p id="voice-keep-hint" class="text-muted-foreground pl-[28px] text-[0.8125rem]" data-testid="voice-keep-hint">
 					{data.consent ? t('settings.data.voice.keep.hint', { span: periods?.keep ?? '' }) : t('settings.data.voice.keep.hintNeedsConsent')}
 				</p>
 			</div>
 
 			<div class="flex flex-col items-start gap-2 border-t pt-4">
-				<p data-testid="voice-count" data-messages={data.messageCount} data-audio={data.audioCount} class="[overflow-wrap:anywhere]">
+				<p data-testid="voice-count" data-messages={data.messageCount} data-audio={data.audioCount} class="hyphens-auto [overflow-wrap:anywhere]">
 					{t('settings.data.voice.count')}
 					<strong data-testid="voice-count-messages">{messageCountText(data.messageCount)}</strong>,
 					{t('settings.data.voice.count.of')}
@@ -157,7 +155,7 @@
 				<Button variant="destructive" class={wrap} onclick={startDelete} disabled={busy || nothingStored(data)} aria-describedby={nothingStored(data) ? 'voice-nothing' : undefined} data-testid="voice-delete-start">
 					{t('settings.data.voice.delete.button')}
 				</Button>
-				{#if nothingStored(data)}<p id="voice-nothing" class="text-muted-foreground text-[13px]">{t('settings.data.voice.delete.nothingStored')}</p>{/if}
+				{#if nothingStored(data)}<p id="voice-nothing" class="text-muted-foreground text-[0.8125rem]">{t('settings.data.voice.delete.nothingStored')}</p>{/if}
 			</div>
 		{/if}
 		<p bind:this={statusEl} tabindex="-1" role="status" aria-live="polite" class={['min-h-5 outline-none', status && 'bg-success-soft text-success rounded-lg px-3 py-2']} data-testid="voice-status">{status}</p>

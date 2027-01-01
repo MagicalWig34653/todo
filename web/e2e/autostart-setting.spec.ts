@@ -48,10 +48,10 @@ test('a failed save says so and keeps the server value; a failed load can be ret
 	await page.unroute(url);
 	await page.route(url, (r) => r.fulfill({ status: 500 }));
 	await page.reload();
-	await expect(page.getByTestId('account-autostart-error')).toHaveText('Die Einstellung konnte nicht geladen werden.');
+	await expect(page.getByTestId('account-autostart-error')).toContainText('Die Einstellung konnte nicht geladen werden.');
 	await expect(toggle()).toBeDisabled();
 	await page.unroute(url);
-	await page.getByRole('button', { name: 'Erneut laden' }).click();
+	await page.getByRole('button', { name: 'Erneut versuchen' }).click();
 	await expect(toggle()).toBeEnabled();
 	await expect(page.getByTestId('account-autostart-error')).toHaveCount(0);
 });

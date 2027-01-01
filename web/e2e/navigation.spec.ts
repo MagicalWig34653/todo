@@ -38,10 +38,11 @@ const tabbar = () => page.getByRole('navigation', { name: 'Hauptnavigation' });
 test('desktop: the sidebar shows the areas only, account at the bottom', async () => {
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/for-you');
-	await expect(sidebarAreas()).toHaveText(['Übersicht', /^\s*Für dich/, /^\s*Aufgaben/, /^\s*Projekte/, 'Jetzt', 'Assistent']);
-	await expect(page.getByTestId('area-search')).toContainText('Suchen');
+	await expect(sidebarAreas()).toHaveText(['Übersicht', /^\s*Für dich/, /^\s*Aufgaben/, /^\s*Projekte/, 'Zeitleiste', 'Jetzt', 'Assistent']);
+	await expect(page.getByTestId('area-search')).toHaveAccessibleName('Erweiterte Suche');
+	await expect(page.locator('#main-nav').getByRole('combobox', { name: 'Suchen' })).toBeVisible();
 	const nav = page.locator('#main-nav');
-	for (const gone of ['Überblick', 'Plätze', 'Kosteneffizienz', 'Eingang', 'Heute', 'Anstehend', 'Kalender', 'Filter und Etiketten', 'Teams', 'Mehr'])
+	for (const gone of ['Überblick', 'Plätze', 'Kosteneffizienz', 'Eingang', 'Heute', 'Anstehend', 'Kalender', 'Filter und Labels', 'Teams', 'Mehr'])
 		await expect(nav.getByRole('button', { name: gone, exact: true }), gone).toHaveCount(0);
 	// No second head area with help and account menu: the account sits at the bottom of the sidebar.
 	await expect(page.getByTestId('help-menu')).toHaveCount(0);
@@ -112,9 +113,9 @@ test('"Für dich" links to Pipeline and the other views', async () => {
 	await page.goto('/for-you');
 	const more = page.getByRole('navigation', { name: 'Weitere Ansichten' });
 	// "Brain" only with a brain connection (UX concept §2); this person has none.
-	await expect(more.getByRole('link')).toHaveText(['Aktivität', 'Pipeline', 'Kosteneffizienz']);
-	await more.getByRole('link', { name: 'Pipeline' }).click();
-	await expect(page).toHaveURL(/\/pipeline$/);
+	await expect(more.getByRole('link')).toHaveText(['Aktivität', 'Läuft gerade', 'Kosteneffizienz']);
+	await more.getByRole('link', { name: 'Läuft gerade' }).click();
+	await expect(page).toHaveURL(/\/machines$/);
 	await expect(sidebarAreas().filter({ hasText: 'Für dich' })).toHaveAttribute('aria-current', 'page');
 });
 
@@ -266,12 +267,13 @@ test('phone: a shared project shows no label cut off either (card 2759A4CB, "Get
 	}
 });
 
-test('"Braucht dich" and "Weitere Ansichten" start at the same left edge (card 0C5168EA)', async () => {
+// The stack (card 8D7100AF) has no heading of its own; its first line is what "Weitere Ansichten" lines up with.
+test('the stack and "Weitere Ansichten" start at the same left edge (card 0C5168EA)', async () => {
 	const task = await (await page.request.post('/v1/tasks', { ...json, data: { projectID, title: 'Zaun streichen' } })).json();
 	expect((await page.request.post(`/v1/tasks/${task.id}/questions`, { ...json, data: { prompt: 'Welche Farbe für den Zaun?', options: ['Grün', 'Braun'] } })).status()).toBe(201);
 	// Left edge of the letters, not of the box: a padding inside the heading must count.
-	const textLeft = (name: RegExp) =>
-		page.getByRole('heading', { name }).evaluate((el) => {
+	const textLeft = (of: import('@playwright/test').Locator) =>
+		of.evaluate((el) => {
 			const range = document.createRange();
 			range.selectNodeContents(el);
 			return range.getBoundingClientRect().left;
@@ -279,8 +281,9 @@ test('"Braucht dich" and "Weitere Ansichten" start at the same left edge (card 0
 	for (const width of [390, 1280]) {
 		await page.setViewportSize({ width, height: 844 });
 		await page.goto('/for-you');
-		await expect(page.getByRole('heading', { name: /^Braucht dich/ })).toBeVisible();
-		expect(await textLeft(/^Weitere Ansichten$/), `${width} px`).toBeCloseTo(await textLeft(/^Braucht dich/), 0);
+		const count = page.getByTestId('stack-count');
+		await expect(count).toBeVisible();
+		expect(await textLeft(page.getByRole('heading', { name: /^Weitere Ansichten$/ })), `${width} px`).toBeCloseTo(await textLeft(count), 0);
 	}
 });
 

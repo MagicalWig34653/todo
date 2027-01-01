@@ -10,6 +10,7 @@ enum SharingOperations {
         let before = try await SyncRecorder.visibility(on: db)
         let result = try await operation(SharingAccess(user: user, db: db))
         try await SyncRecorder.recordVisibilityChanges(from: before, on: db)
+        try await AgentService.revokeLostRunnerAccess(on: db)
         return result
     }
 
@@ -30,14 +31,16 @@ enum SharingOperations {
         return team
     }
 
-    static func inviteMember(_ access: SharingAccess, teamID: UUID, userID: UUID, isAdmin: Bool) async throws -> TeamMembership {
+    /// `keepAdmin`: a plain invitation through a connection never takes admin rights away (the app does that on purpose).
+    static func inviteMember(_ access: SharingAccess, teamID: UUID, userID: UUID, isAdmin: Bool,
+                             keepAdmin: Bool = false) async throws -> TeamMembership {
         let team = try await access.requireTeam(teamID, admin: true)
         guard let invitee = try await User.find(userID, on: access.db) else { throw Abort(.notFound) }
         if invitee.isLocked { throw Abort(.conflict, reason: "account_disabled") }
         if userID == team.founderID && !isAdmin { throw Abort(.conflict, reason: "team_founder_required") }
         let member = try await TeamMembership.query(on: access.db).filter(\.$teamID == teamID).filter(\.$userID == userID).first()
             ?? TeamMembership(teamID: teamID, userID: userID)
-        member.isAdmin = isAdmin
+        member.isAdmin = isAdmin || (keepAdmin && member.isAdmin)
         try await member.save(on: access.db)
         return member
     }
@@ -53,10 +56,70 @@ enum SharingOperations {
         return try await GrantDTO(grant, on: access.db)
     }
 
+    /// Who the project is shared with, visible from the read role on (ADR 0055; the caller checked it). `inherited` adds what
+    /// parent projects pass down, nearest first. `allowed` (MCP grant) limits which parents are named.
+    static func grants(of project: Project, viewer: User, inherited: Bool, allowed: Set<UUID>? = nil, on db: any Database) async throws -> [GrantDTO] {
+        let pid = try project.requireID()
+        func rows(_ id: UUID) async throws -> [ProjectGrant] {
+            try await ProjectGrant.query(on: db).filter(\.$projectID == id).sort(\.$id).all()
+        }
+        var result: [GrantDTO] = []
+        for grant in try await rows(pid) { result.append(try await GrantDTO(grant, on: db)) }
+        guard inherited else { return result }
+        var current = project
+        var seen: Set<UUID> = [pid]
+        // The same walk as `SharingAccess.visibility`: up until a project does not inherit.
+        while try await ProjectSharing.query(on: db).filter(\.$projectID == current.requireID()).first()?.inherits != false,
+              let parentID = current.parentID, seen.insert(parentID).inserted, let parent = try await Project.find(parentID, on: db) {
+            let readable = try await SharingAccess(user: viewer, db: db).visibility(parent).role != nil
+            let visible = readable && (allowed?.contains(parentID) ?? true)
+            for grant in try await rows(parentID) {
+                result.append(try await GrantDTO(grant, inheritedFrom: parent, visible: visible, projectID: pid, on: db))
+            }
+            current = parent
+        }
+        return result
+    }
+
     static func deleteGrant(_ access: SharingAccess, projectID: UUID, grantID: UUID) async throws {
         _ = try await ProjectAccess(user: access.user, db: access.db).project(projectID, role: .manage)
         guard let grant = try await ProjectGrant.find(grantID, on: access.db), grant.projectID == projectID else { throw Abort(.notFound) }
         try await grant.delete(on: access.db)
+    }
+
+    /// Who may start agents in the project; only the owner decides (card 4F2C1AE5).
+    static func setAgentStart(_ access: SharingAccess, projectID: UUID, rule: AgentStartRule, version: Int?) async throws -> EffectiveVisibility {
+        let project = try await agentStartProject(access, projectID: projectID, version: version)
+        let policy = try await ProjectSharing.query(on: access.db).filter(\.$projectID == projectID).first() ?? ProjectSharing(project: project)
+        policy.agentStart = rule
+        try await policy.save(on: access.db)
+        project.version += 1
+        try await project.save(on: access.db)
+        return try await access.visibility(project)
+    }
+
+    /// The project, if the person owns it and `version` (when given) is current.
+    static func agentStartProject(_ access: SharingAccess, projectID: UUID, version: Int?) async throws -> Project {
+        let projects = ProjectAccess(user: access.user, db: access.db)
+        let project = try await projects.project(projectID)
+        guard try await projects.ownsProject(project) else { throw try await AgentStartRefusal.ownerRequired(project, on: access.db) }
+        if let version, version != project.version { throw Abort(.conflict, reason: "version_conflict") }
+        return project
+    }
+
+    /// Someone a connection may invite without asking: the person, a member (or invitee) of this team, a member of one of the
+    /// person's teams, or someone with a share on a project the person owns.
+    static func isKnownInvitee(_ id: UUID, teamID: UUID, access: SharingAccess) async throws -> Bool {
+        let me = try access.user.requireID()
+        if id == me { return true }
+        if try await TeamMembership.query(on: access.db).filter(\.$teamID == teamID).filter(\.$userID == id).first() != nil { return true }
+        let mine = try await access.memberships().map(\.teamID)
+        if !mine.isEmpty, try await TeamMembership.query(on: access.db).filter(\.$userID == id).filter(\.$accepted == true)
+            .filter(\.$teamID ~~ mine).first() != nil { return true }
+        let owned = try await Project.query(on: access.db).filter(\.$ownerID == me).all().map { try $0.requireID() }
+        guard !owned.isEmpty else { return false }
+        return try await ProjectGrant.query(on: access.db).filter(\.$projectID ~~ owned).filter(\.$principalType == "person")
+            .filter(\.$principalID == id).first() != nil
     }
 
     /// People the account already works with on this project: itself, the owner, existing grantees and members of its accepted teams.
@@ -79,6 +142,8 @@ enum SharingOperations {
     static func grantNeedsConfirmation(_ access: SharingAccess, project: Project, principalType: String, principalID: UUID,
         role: ProjectRole, grantedProjects: Set<UUID>) async throws -> Bool {
         if role == .manage { return true }
+        // Where the role also allows starting agents, a grant widens that right too.
+        if try await access.visibility(project).agentStart.allows(role: role, owner: false) { return true }
         if principalType == "person", !(try await isKnownPerson(principalID, project: project, access: access)) { return true }
         return !(try await Project.subtree(of: project.requireID(), on: access.db)).isSubset(of: grantedProjects)
     }
@@ -152,7 +217,8 @@ extension ConfirmableActions {
         },
         requiredScope: "sharing:write")
 
-    /// Only used for admin invitations (an admin can later share team-owned projects); plain invitations run directly.
+    /// Used for admin invitations (an admin can later share team-owned projects) and for people not known yet; other
+    /// invitations run directly.
     static let inviteTeamAdmin = ConfirmableAction(
         tool: "invite_team_member",
         describe: { args, user, db in
@@ -161,28 +227,86 @@ extension ConfirmableActions {
             guard let invitee = try await User.find(userID, on: db) else { throw Abort(.notFound) }
             if invitee.isLocked { throw Abort(.conflict, reason: "account_disabled") }
             let isAdmin = args["isAdmin"] == "true"
-            return .init(summary: "„\(invitee.displayName)“ in das Team „\(team.name)“ einladen\(isAdmin ? " (als Admin)" : "")",
-                impact: ActionImpact(targetType: "team", targetID: teamID, targetName: team.name, destructive: false), projectIDs: [])
+            let invitation = "„\(invitee.displayName)“ in das Team „\(team.name)“ einladen\(isAdmin ? " (als Admin)" : "")"
+            let names = try await teamProjectNames(teamID, on: db)
+            var text = invitation
+            if !names.isEmpty {
+                let listed = 10, rest = names.count - listed
+                text += " und damit nach Annahme Zugriff auf \(names.prefix(listed).joined(separator: ", "))"
+                if rest > 0 { text += " und \(rest == 1 ? "1 weiteres Projekt" : "\(rest) weitere Projekte")" }
+                text += " geben"
+            }
+            // The names are for the person only: the asking connection may not reach those projects.
+            return .init(summary: text,
+                impact: ActionImpact(targetType: "team", targetID: teamID, targetName: team.name, destructive: false,
+                                     agentSummary: invitation), projectIDs: [])
         },
         execute: { args, user, db in
             let teamID = try uuid(args, "teamID"), userID = try uuid(args, "userID")
             _ = try await SharingOperations.recorded(user: user, db: db) { access in
-                try await SharingOperations.inviteMember(access, teamID: teamID, userID: userID, isAdmin: args["isAdmin"] == "true")
+                try await SharingOperations.inviteMember(access, teamID: teamID, userID: userID, isAdmin: args["isAdmin"] == "true", keepAdmin: true)
             }
             return "invited"
         },
         requiredScope: "teams:write")
 
-    static let sharingActions: [ConfirmableAction] = [setProjectGrant, revokeProjectGrant, inviteTeamAdmin]
+    /// Only used to let more people start agents; tightening the right runs directly.
+    static let setAgentStartRight = ConfirmableAction(
+        tool: "set_agent_start_right",
+        describe: { args, user, db in
+            let projectID = try uuid(args, "projectID"), rule = try parsedAgentStart(args)
+            let access = SharingAccess(user: user, db: db)
+            let project = try await SharingOperations.agentStartProject(access, projectID: projectID, version: args["version"].flatMap(Int.init))
+            let role = rule == .edit ? "Bearbeiten" : "Verwalten"
+            let who = rule == .owner ? "nur noch, wem das Projekt gehört" : "alle ab der Rolle „\(role)“"
+            return .init(summary: "Agenten starten im Projekt „\(project.name)“ dürfen künftig \(who)",
+                impact: ActionImpact(targetType: "project", targetID: projectID, targetName: project.name, destructive: false), projectIDs: [projectID])
+        },
+        execute: { args, user, db in
+            let projectID = try uuid(args, "projectID"), rule = try parsedAgentStart(args)
+            _ = try await SharingOperations.recorded(user: user, db: db) { access in
+                try await SharingOperations.setAgentStart(access, projectID: projectID, rule: rule, version: args["version"].flatMap(Int.init))
+            }
+            return "agent_start_set"
+        },
+        requiredScope: "sharing:write")
+
+    private static func parsedAgentStart(_ args: [String: String]) throws -> AgentStartRule {
+        guard let rule = args["agentStart"].flatMap(AgentStartRule.init(rawValue:)) else { throw Abort(.badRequest, reason: "invalid_agent_start") }
+        return rule
+    }
+
+    /// Every project a member of the team can see (mirrors `SharingAccess.visibility`): owned by the team or shared with it,
+    /// plus the sub-projects that inherit from those. Sorted by name.
+    private static func teamProjectNames(_ teamID: UUID, on db: any Database) async throws -> [String] {
+        let owned = try await ProjectSharing.query(on: db).filter(\.$ownerType == "team").filter(\.$ownerID == teamID).all().map(\.projectID)
+        let granted = try await ProjectGrant.query(on: db).filter(\.$principalType == "team").filter(\.$principalID == teamID).all().map(\.projectID)
+        var reached = Set(granted)
+        var frontier = Array(reached)
+        while !frontier.isEmpty {
+            let children = try await Project.query(on: db).filter(\.$parentID ~~ frontier).all().compactMap(\.id)
+            guard !children.isEmpty else { break }
+            let closed = Set(try await ProjectSharing.query(on: db).filter(\.$projectID ~~ children).filter(\.$inherits == false).all().map(\.projectID))
+            frontier = children.filter { !closed.contains($0) && reached.insert($0).inserted }
+        }
+        // Team ownership itself is not inherited.
+        reached.formUnion(owned)
+        return try await Project.query(on: db).filter(\.$id ~~ Array(reached)).all().map(\.name).sorted()
+    }
+
+    static let sharingActions: [ConfirmableAction] = [setProjectGrant, revokeProjectGrant, inviteTeamAdmin, setAgentStartRight]
 }
 
 extension MCPController {
     static let sharingTools: [Tool] = [
         Tool(name: "list_project_grants", scope: "sharing:read",
-             description: "List who a project is shared with (person or team, role read|comment|edit|manage). Needs manage rights on the project, which must be in this connection's grant.",
+             description: "List who a project is shared with (person or team, role read|comment|edit|manage), visible from the read role on; the project must be in this connection's grant. The owner is not in the list (get_project_structure). With includeInherited also the shares parent projects pass down (inherited: true, inheritedFromID/inheritedFromName only if you can reach that parent).",
+             properties: ["projectID": Schema.uuid("Project id."), "includeInherited": Schema.boolean("Also list shares passed down by parent projects (default false).")], required: ["projectID"]),
+        Tool(name: "list_project_connections", scope: "sharing:read",
+             description: "List the MCP connections that reach a project: grantID, name, ownerID, ownerName, isOwn, role (the role of its person; a connection never has more). Visible from the read role on. scopes, clientName and lastUsedAt only for your own connections and for people who manage the project. Read only; people remove connections in the app.",
              properties: ["projectID": Schema.uuid("Project id.")], required: ["projectID"]),
         Tool(name: "get_project_visibility", scope: "sharing:read",
-             description: "Effective rights on a project: your role (read|comment|edit|manage), whether you own it, can delete it, whether it inherits grants from its parent. With userID (manage rights needed) the same for another person.",
+             description: "Effective rights on a project: your role (read|comment|edit|manage), whether you own it, can delete it, whether it inherits grants from its parent, who may start agents (agentStart owner|manage|edit) and whether you may (canStartAgent). With userID (manage rights needed) the same for another person.",
              properties: ["projectID": Schema.uuid("Project id."), "userID": Schema.uuid("Optional other person; needs manage rights.")], required: ["projectID"]),
         Tool(name: "set_project_grant", scope: "sharing:write",
              description: "Share a project with a person or team or change their role (needs manage rights; the project must be in this connection's grant). This never widens the connection itself. Runs directly for your own teams and for people you already work with on the project (owner, grantees, members of your teams) with roles read|comment|edit. Role manage, strangers, and projects with sub-projects outside this connection's grant are turned into a confirmation request instead." + confirmationNote,
@@ -195,6 +319,12 @@ extension MCPController {
              properties: ["projectID": Schema.uuid("Project id."), "grantID": Schema.uuid("Grant id from list_project_grants."),
                           "version": Schema.integer("Optional current project version; a stale version fails with version_conflict when the user confirms.", min: 1)],
              required: ["projectID", "grantID"]),
+        Tool(name: "set_agent_start_right", scope: "sharing:write",
+             description: "Set who may start agents in a project: owner (only the owner), manage (everyone with role manage) or edit (role edit and above). Only the project owner can (agent_start_owner_required names them); it counts for this project, not for its sub-projects. Tightening runs directly and ends open runs of people who lose the right; letting more people start agents is turned into a confirmation request instead. The current value is in get_project_visibility." + confirmationNote,
+             properties: ["projectID": Schema.uuid("Project id."),
+                          "agentStart": Schema.string("Who may start agents.", values: AgentStartRule.allCases.map(\.rawValue)),
+                          "version": Schema.integer("Optional current project version; a stale version fails with version_conflict.", min: 1)],
+             required: ["projectID", "agentStart"]),
         Tool(name: "list_teams", scope: "teams:read",
              description: "List the teams you are an accepted member of, with your admin flag and the founder."),
         Tool(name: "list_team_members", scope: "teams:read",
@@ -204,7 +334,7 @@ extension MCPController {
              description: "Create a team; you become its founder and admin. A team grants no access to anything by itself.",
              properties: ["name": Schema.string("Team name, 1 to 200 characters.", maxLength: 200)], required: ["name"]),
         Tool(name: "invite_team_member", scope: "teams:write",
-             description: "Invite a person to a team you administer. The person has to accept in Todolino; until then they have no access. Inviting as admin is turned into a confirmation request instead." + confirmationNote,
+             description: "Invite a person to a team you administer. The person has to accept in Todolino; until then they have no access. Inviting as admin, or inviting someone the person does not already work with (not in one of their teams, no share on their projects), is turned into a confirmation request instead. A plain invitation never removes admin rights." + confirmationNote,
              properties: ["teamID": Schema.uuid("Team id."), "userID": Schema.uuid("Account id of the person."),
                           "isAdmin": Schema.boolean("Invite as team admin (default false; true needs confirmation).")],
              required: ["teamID", "userID"]),
@@ -230,12 +360,12 @@ extension MCPController {
         switch name {
         case "list_project_grants":
             let pid = try uuid(a["projectID"])
-            _ = try await project(pid, user: user, grant: grant, db: db, role: .manage)
-            var result: [GrantDTO] = []
-            for g in try await ProjectGrant.query(on: db).filter(\.$projectID == pid).sort(\.$id).limit(200).all() {
-                result.append(try await GrantDTO(g, on: db))
-            }
-            return try .encoded(result)
+            let p = try await project(pid, user: user, grant: grant, db: db)
+            return try .encoded(try await SharingOperations.grants(of: p, viewer: user, inherited: optionalBool(a, "includeInherited") ?? false,
+                                                                   allowed: Set(grant.effectiveProjects), on: db))
+        case "list_project_connections":
+            let p = try await project(uuid(a["projectID"]), user: user, grant: grant, db: db)
+            return try .encoded(try await ConnectionService.visibleList(project: p, viewer: user, db: db))
         case "get_project_visibility":
             let pid = try uuid(a["projectID"])
             let p = try await project(pid, user: user, grant: grant, db: db)
@@ -270,6 +400,24 @@ extension MCPController {
                 args["version"] = String(v)
             }
             return try await confirm(name, args)
+        case "set_agent_start_right":
+            let pid = try uuid(a["projectID"])
+            guard let raw = a["agentStart"].string, let rule = AgentStartRule(rawValue: raw) else { throw Abort(.badRequest, reason: "invalid_agent_start") }
+            let version = try intArgument(a["version"], reason: "invalid_version")
+            _ = try await project(pid, user: user, grant: grant, db: db)
+            let access = SharingAccess(user: user, db: db)
+            let current = try await access.visibility(SharingOperations.agentStartProject(access, projectID: pid, version: version)).agentStart
+            if rule.rank > current.rank {
+                var args = ["projectID": pid.uuidString, "agentStart": rule.rawValue]
+                if let version { args["version"] = String(version) }
+                return try await confirm(name, args)
+            }
+            return try .encoded(try await SharingOperations.write(user: user, db: db) { access in
+                // Read again under the lock: somebody may have tightened it further in the meantime.
+                let now = try await access.visibility(SharingOperations.agentStartProject(access, projectID: pid, version: version)).agentStart
+                guard rule.rank <= now.rank else { throw Abort(.conflict, reason: "version_conflict") }
+                return try await SharingOperations.setAgentStart(access, projectID: pid, rule: rule, version: version)
+            })
         case "list_teams":
             let access = SharingAccess(user: user, db: db)
             let memberships = try await access.memberships()
@@ -291,7 +439,15 @@ extension MCPController {
             let tid = try uuid(a["teamID"]), uid = try uuid(a["userID"])
             let isAdmin = try optionalBool(a, "isAdmin") ?? false
             if isAdmin { return try await confirm(name, ["teamID": tid.uuidString, "userID": uid.uuidString, "isAdmin": "true"]) }
-            let member = try await SharingOperations.write(user: user, db: db) { try await SharingOperations.inviteMember($0, teamID: tid, userID: uid, isAdmin: false) }
+            let access = SharingAccess(user: user, db: db)
+            _ = try await access.requireTeam(tid, admin: true)
+            guard try await User.find(uid, on: db) != nil else { throw Abort(.notFound) }
+            guard try await SharingOperations.isKnownInvitee(uid, teamID: tid, access: access) else {
+                return try await confirm(name, ["teamID": tid.uuidString, "userID": uid.uuidString, "isAdmin": "false"])
+            }
+            let member = try await SharingOperations.write(user: user, db: db) {
+                try await SharingOperations.inviteMember($0, teamID: tid, userID: uid, isAdmin: false, keepAdmin: true)
+            }
             let names = try await displayNames([uid], on: db)
             return try .encoded(try TeamMembershipDTO(member, teamName: nil, displayName: names[uid]))
         default: throw Abort(.badRequest, reason: "invalid_arguments")

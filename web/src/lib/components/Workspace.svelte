@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ownsMachines } from '#lib/ownMachines.svelte.js';
 	import { Message } from '#lib/components/ui/message/index.js';
 	import { PRELOAD_PAUSE_MS, preloadPages } from '#lib/pagePreload.js';
 	import { onDestroy, onMount } from 'svelte';
@@ -29,6 +30,8 @@
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import AssistantPanel from './assistant/AssistantPanel.svelte';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
+	import { innerWidth } from 'svelte/reactivity/window';
+	import { sidebarFit } from '#lib/sidebarWidth.js';
 	import PhoneDock from './PhoneDock.svelte';
 	import PhoneEntryHost from './PhoneEntryHost.svelte';
 
@@ -39,11 +42,12 @@
 	/** `?thread=` of `/project/<id>/chat`: the conversation the chat tab opens with. */
 	let routeThread = $state<string | undefined>(initialRoute.thread);
 	/** `?plan=` of `/project/<id>/deploy` (card 6F74579B). */
-	let routeDeployPlan = $state<Route['deployPlan']>();
+	let routeDeployPlan = $state<Route['deployPlan']>(initialRoute.deployPlan);
 	let routeArea = $state<string | undefined>(initialRoute.area);
+	let routeTimeline = $state<string | undefined>(initialRoute.timeline);
 	let projectVisit = $state(0);
 	let selectedID = $state<string | null>(initialRoute.view === 'project' ? (initialRoute.projectID ?? null) : null);
-	let searchInitial = $state<{ labelID?: string; filterID?: string }>({});
+	let searchInitial = $state<{ labelID?: string; filterID?: string; q?: string }>({});
 	let searchKey = $state(0);
 	let shareProject = $state<Project | null>(null);
 	let shareOpen = $state(false);
@@ -68,6 +72,7 @@
 		routeThread = r.thread;
 		routeDeployPlan = r.deployPlan;
 		routeArea = r.area;
+		routeTimeline = r.timeline;
 		cardDetail.apply(r.card, r.cardInvalid, r.cardTab);
 		overviewFilters.fromRoute(r);
 		if (r.view === 'search') {
@@ -85,6 +90,7 @@
 		card: cardDetail.ref ?? undefined,
 		cardTab: cardDetail.ref ? cardDetail.tab : undefined,
 		area: view === 'account' ? routeArea : undefined,
+		timeline: view === 'timeline' ? routeTimeline : undefined,
 		labelID: view === 'search' ? searchInitial.labelID : undefined,
 		filterID: view === 'search' ? searchInitial.filterID : undefined
 	});
@@ -103,7 +109,7 @@
 		syncUrl(false);
 	}
 	$effect(() => {
-		const name = view === 'project' ? (selected?.name ?? ROUTE_TITLES.project) : ROUTE_TITLES[view];
+		const name = view === 'project' ? (selected?.name ?? ROUTE_TITLES.project) : view === 'machines' && ownsMachines() !== true ? t('running.title') : ROUTE_TITLES[view];
 		document.title = `${name} · Todolino`;
 	});
 	// "Zuletzt" in the area "Projekte": every project shown counts, also one reached by link or history.
@@ -146,7 +152,7 @@
 			}), PRELOAD_PAUSE_MS);
 		}).then(() => idle(() => {
 			for (const load of [() => import('./SettingsView.svelte'), () => import('./TeamsView.svelte'), () => import('./AgentsView.svelte'),
-				() => import('./ActivityView.svelte'), () => import('./SearchView.svelte'), () => import('./CalendarView.svelte'), () => import('./SharingPanel.svelte')]) void load().catch(() => undefined);
+				() => import('./ActivityView.svelte'), () => import('./SearchView.svelte'), () => import('./CalendarView.svelte'), () => import('./timeline/TimelineView.svelte'), () => import('./SharingPanel.svelte')]) void load().catch(() => undefined);
 		}));
 		// Central live refresh (long-poll with hints, 5 s polling as fallback): sidebar counters, lists and the badge.
 		const unsubscribe = liveRefresh.subscribe(() => workspace.refreshLive());
@@ -174,6 +180,12 @@
 		routeSub = undefined;
 		routeArea = undefined;
 		syncUrl(true);
+	}
+	/** From the search field of the side panel: the search page, with the word typed there. */
+	function openSearch(q: string) {
+		searchInitial = q ? { q } : {};
+		searchKey++;
+		go('search');
 	}
 	function openProject(id: string) {
 		if (view === 'project' && id === selectedID) projectVisit++;
@@ -205,21 +217,31 @@
 		workspace.focusTeamID = teamID;
 		openAccountArea('teams');
 	}
+	function timelineRoute(query: string) {
+		routeTimeline = query || undefined;
+		syncUrl(true);
+	}
 	function accountArea(area: string | undefined) {
 		routeArea = area;
 		syncUrl(true);
 	}
+	const side = $derived(sidebarFit(ui.sidebarWidth, innerWidth.current ?? 1280, sideAssistant.open));
+
 	function share(p: Project) {
 		shareProject = p;
 		shareOpen = true;
 	}
 
-	/** `q` opens quick add unless the user is typing or a dialog is open; ⌘K (Ctrl K) goes to the search from everywhere but a dialog. */
+	/** `q` opens quick add unless the user is typing or a dialog is open; ⌘K (Ctrl K) jumps into the search from everywhere but a dialog. */
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
 			if (e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
 			e.preventDefault();
-			go(AREA_START.search);
+			// With the side panel the field is right there; phones have the search page.
+			if (ui.wide) {
+				if (ui.sidebarCollapsed) ui.toggleSidebar();
+				ui.searchFocus = true;
+			} else go(AREA_START.search);
 			return;
 		}
 		if ((e.key !== 'q' && e.key !== '?') || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
@@ -234,20 +256,13 @@
 
 <svelte:window {onkeydown} />
 
-<div class="min-h-dvh">
-	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} />{/if}
+<div class="min-h-dvh" style:--side-panel-width={ui.wide && ui.sidebarWidth !== null ? `${side.value}px` : undefined}>
+	{#if ui.wide}<Sidebar {side} {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} onsearch={openSearch} />{/if}
 
 	<div>
-	<div class={['page-column flex min-h-dvh min-w-0 flex-col menu:pr-2', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-72 xl:pl-[22.5rem]', sideAssistant.open ? 'lg:pr-[388px] xl:pr-[396px]' : 'xl:pr-4']}>
+	<div class={['page-column flex min-h-dvh min-w-0 flex-col menu:pr-2', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-[calc(var(--side-panel-width,13.5rem)+4.5rem)] xl:pl-[calc(var(--side-panel-width,14.75rem)+7.75rem)]', sideAssistant.open ? 'lg:pr-[388px] xl:pr-[396px]' : 'xl:pr-4']}>
 		<div data-testid="page-body" class="page-body flex min-h-0 min-w-0 flex-1 flex-col">
-		{#if notice.text && notice.dialogs === 0}
-			<Message tone={notice.conflict ? 'note' : 'error'} title={notice.conflict ? t('conflict.title') : undefined} class="sticky top-2 z-30 mx-4 mt-4 shadow-md menu:mx-8" data-testid="notice">
-				{notice.text}
-				{#snippet action()}<Button variant="ghost" size="sm" class="hit-area" onclick={() => notice.clear()}>{t('common.close')}</Button>{/snippet}
-			</Message>
-		{/if}
-
-		<main class={['w-full min-w-0 flex-1 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))]', view === 'project' ? 'flex min-h-0 flex-col px-3.5 pt-3.5 menu:px-5 menu:pt-[18px] menu:pb-[18px]' : view === 'pipeline' ? 'px-4 pt-3.5 menu:px-5 menu:pt-4 menu:pb-12' : taskLists ? 'px-4 pt-6 menu:px-5 menu:pt-[18px] menu:pb-12' : 'px-4 pt-6 menu:px-8 menu:pt-8 menu:pb-12']}>
+		<main class={['w-full min-w-0 flex-1 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))]', view === 'project' ? 'flex min-h-0 flex-col px-3.5 pt-3.5 menu:px-5 menu:pt-[18px] menu:pb-[18px]' : view === 'machines' ? 'px-4 pt-3.5 menu:px-5 menu:pt-4 menu:pb-12' : taskLists ? 'px-4 pt-6 menu:px-5 menu:pt-[18px] menu:pb-12' : 'px-4 pt-6 menu:px-8 menu:pt-8 menu:pb-12']}>
 			{#if view === 'project'}
 				{#if selected}
 					{#key `${selected.id}:${projectVisit}`}
@@ -283,19 +298,23 @@
 			{:else}
 				<!-- Its own box per layout: kept across them it would move with the new padding and count as a jump. -->
 				{#key taskLists}
-				<div class={['mx-auto', taskLists ? 'max-w-none' : view === 'home' ? 'max-w-[1460px]' : view === 'pipeline' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
+				<div class={['mx-auto', taskLists ? 'max-w-none' : view === 'home' || view === 'timeline' ? 'max-w-[1460px]' : view === 'machines' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
 					{#if view === 'forYou'}
 						<ForYouView onview={go} onchat={openChat} />
 					{:else if view === 'today' || view === 'upcoming' || view === 'upNext' || view === 'inbox' || view === 'calendar'}
 						<TasksView mode={view} onmode={go} />
+					{:else if view === 'trash'}
+						{#await import('./TrashView.svelte')}{@render viewSkeleton()}{:then m}<m.default onback={() => go('today')} />{/await}
 					{:else if view === 'projects'}
 						{#await import('./ProjectsView.svelte')}{@render viewSkeleton()}{:then m}<m.default onproject={openProject} onshare={share} onteams={openTeam} />{/await}
 					{:else if view === 'home'}
 						<DashboardView onproject={openProject} />
 					{:else if view === 'now'}
 						{#await import('./NowView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
-					{:else if view === 'pipeline'}
-						{#await import('./pipeline/PipelineOverview.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
+					{:else if view === 'timeline'}
+						{#await import('./timeline/TimelineView.svelte')}{@render viewSkeleton()}{:then m}<m.default query={routeTimeline} onquery={timelineRoute} ontasks={() => go(AREA_START.tasks)} />{/await}
+					{:else if view === 'machines'}
+						{#await import('./machines/MachinesView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'costs'}
 						{#await import('./CostsView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'search'}
@@ -313,6 +332,15 @@
 				{/key}
 			{/if}
 		</main>
+		{#if notice.text && notice.dialogs === 0}
+			<!-- Without height, at the lower edge: it lies over the page, the next tap still hits the same entry and the page head stays usable (card AC2D6402). -->
+			<div class="sticky bottom-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))] z-30 h-0 menu:bottom-4">
+			<Message tone={notice.conflict ? 'note' : 'error'} title={notice.conflict ? t('conflict.title') : undefined} class="absolute inset-x-4 bottom-0 shadow-md menu:inset-x-8" data-testid="notice">
+				{notice.text}
+				{#snippet action()}<Button variant="ghost" size="sm" class="hit-area" onclick={() => notice.clear()}>{t('common.close')}</Button>{/snippet}
+			</Message>
+			</div>
+		{/if}
 		</div>
 	</div>
 

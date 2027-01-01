@@ -19,12 +19,21 @@ deploy/swarm/setup.sh            # interaktiv; zuerst: deploy/swarm/setup.sh --d
 ## Update
 
 ```sh
-git pull --ff-only
 deploy/swarm/update.sh --dry-run   # zeigt, was passieren würde
 deploy/swarm/update.sh
 ```
 
-Das Update führt zuerst die Migration mit dem neuen Image aus und startet danach das Rolling Update. Vorher die Datenbank sichern.
+`update.sh` holt zuerst selbst die neuesten Betriebsdateien dieses Branches (nur den aktuellen Stand, eigene Änderungen bleiben) und startet sich neu. Danach läuft die Migration mit dem neuen Image und das Rolling Update. **Einmalig** bei einer Installation, die noch das alte `update.sh` hat: vorher `git pull --ff-only`.
+
+```sh
+deploy/swarm/update.sh --rollback      # zurück auf den Stand vor dem letzten Update, ohne Migration
+deploy/swarm/update.sh --redeploy      # denselben Stand mit der aktuellen .env neu ausrollen
+deploy/swarm/update.sh --skip-backup   # ohne Sicherung und ohne Nachfrage danach
+```
+
+`--rollback` und `--redeploy` brauchen GitHub nicht. `--rollback` ändert nur das Image: das Datenbankschema bleibt auf dem neueren Stand. Den vorigen Stand merkt sich `update.sh` in `.env` (`TODO_IMAGE_TAG_PREVIOUS`), also erst ab dem ersten Update mit diesem Skript.
+
+**Sicherung:** Läuft die MariaDB als Container auf diesem Server (mit `MARIADB_ROOT_PASSWORD`), in `.env` `DB_CONTAINER=<Name>` setzen; dann sichert `update.sh` vor jedem Update nach `backups/db-<Zeit>` und bricht ab, wenn das scheitert. Sonst vorher selbst sichern (das Skript fragt danach).
 
 ## Einstellungen
 

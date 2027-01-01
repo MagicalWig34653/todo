@@ -57,6 +57,8 @@ async function stateShots(p: Page, name: string) {
 test('setup: a shop project with four columns, progress and an open question', async ({ browser }) => {
 	mkdirSync(SHOTS, { recursive: true });
 	page = await signedInPage(browser, 'Jonas Berger');
+	// The seeded due dates are fixed; without a fixed clock the chip reads "overdue" from 28 Dec 2026 on.
+	await page.clock.setFixedTime(new Date('2026-12-27T09:00:00Z'));
 	await page.setViewportSize({ width: 1440, height: 950 });
 	projectID = (await post('/v1/projects', { name: 'Hofladen-Webshop' })).id;
 	const column = async (name: string, isDone = false) => (await post(`/v1/projects/${projectID}/columns`, { name, isDone })).id;
@@ -125,7 +127,7 @@ test('the front of a card stays quiet: no number, no times, no agent line', asyn
 test('orange belongs to the talk key: nothing inside the page uses it', async () => {
 	const orange = await page.getByTestId('page-body').evaluate((body) => {
 		const probe = document.createElement('i');
-		probe.style.color = 'var(--ui-accent)';
+		probe.style.color = 'var(--accent-default)';
 		body.append(probe);
 		const accent = getComputedStyle(probe).color;
 		probe.remove();

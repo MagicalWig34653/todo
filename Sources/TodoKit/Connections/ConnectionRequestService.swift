@@ -26,6 +26,8 @@ enum ConnectionRequestService {
         let name: String
         let scopes: [String]
         let adds: [UUID]
+        /// Keys of what the answer reaches beyond the asking connection (`excessAccess`).
+        let excess: Set<String>
     }
 
     /// Validates the shape of a request. Returns the cleaned name (nil when a grant id is given and no name).
@@ -60,11 +62,11 @@ enum ConnectionRequestService {
     /// The shared check of request and confirmation, inside the caller's transaction: target rules first (they do not depend on
     /// a mandate), then mandate, projects inside it and quote (`lockedBrainAuthority`).
     static func prepare(userID: UUID, caller: UUID, target targetID: UUID?, name: String, scopes: [String], adds: [UUID], quote: String?,
-                        on tx: any Database) async throws -> Prepared {
+                        struck: [UUID] = [], on tx: any Database) async throws -> Prepared {
         let (authority, locked) = try await lockedBrainAuthority(userID: userID, grantID: caller, projectIDs: adds, quote: quote,
             alsoLocking: targetID.map { [$0] } ?? [], afterLock: { locked in
                 guard let targetID else { return }
-                guard let t = locked[targetID], t.userID == userID else { throw Abort(.notFound) }
+                guard let t = locked[targetID], t.userID == userID, t.runID == nil else { throw Abort(.notFound) }
                 guard renewableByID(t) else { throw Abort(.conflict, reason: "grant_revoked") }
             }, on: tx)
         let target = targetID.flatMap { locked[$0] }
@@ -73,7 +75,73 @@ enum ConnectionRequestService {
             guard !scopes.isEmpty else { throw Abort(.badRequest, reason: "invalid_scope") }
             guard !adds.isEmpty || scopes.contains("projects:write") else { throw Abort(.badRequest, reason: "projects_required") }
         }
-        return Prepared(authority: authority, target: target, name: name, scopes: scopes, adds: adds)
+        guard let own = locked[caller] else { throw Abort(.forbidden, reason: "brain_mandate_required") }
+        let excess = try await excessAccess(caller: own, mandate: authority, target: target, scopes: scopes, adds: adds, struck: struck, on: tx)
+        return Prepared(authority: authority, target: target, name: name, scopes: scopes, adds: adds, excess: excess)
+    }
+
+    /// The asking connection receives the device code, so whatever the code can be exchanged for beyond what that connection
+    /// (and its mandate) holds already is listed here; the person is warned about exactly these keys (`args["excess"]`) and
+    /// nothing else may be executed or collected. Another resource is never allowed.
+    /// `struck`: requested projects the person took out; the key of the rule stays the same with and without them, before and after the tap.
+    private static func excessAccess(caller: OAuthGrant, mandate: BrainAuthority, target: OAuthGrant?, scopes: [String], adds: [UUID],
+                                     struck: [UUID], on tx: any Database) async throws -> Set<String> {
+        var excess = Set(Set(scopes).union(target?.scopes ?? []).subtracting(caller.scopes).map { "scope:" + $0 })
+        let reach = Set(try await caller.resolveProjects(on: tx, locking: true)).union(mandate.mandateProjects)
+        excess.formUnion(Set(adds).subtracting(reach).map { "project:" + $0.uuidString })
+        guard let target else { return excess }
+        guard target.resource == caller.resource else { throw Abort(.forbidden, reason: "exceeds_own_access") }
+        excess.formUnion(Set(try await target.resolveProjects(on: tx, locking: true)).subtracting(reach).map { "project:" + $0.uuidString })
+        var resolver = ProjectSelectionResolver(userID: target.userID, db: tx, locking: true)
+        // Adding a deselected project lifts its exclusion; below a tick its present sub-projects come with it, and later ones.
+        var after = try await resolver.rule(of: target.requireID())
+        after?.excludedProjectIDs.removeAll(where: adds.contains)
+        if !adds.isEmpty {
+            let projects = try await resolver.resolve(explicit: Array(Set(target.explicitProjects).union(adds)), rule: after)
+            excess.formUnion(Set(projects).subtracting(reach).map { "project:" + $0.uuidString })
+        }
+        // A rule that can grow later ("all except", groups, ticks for sub-projects) is only fine when the caller follows the very same rule.
+        // Compared as it was asked for: a project the person struck stays excluded, which only narrows it.
+        after?.excludedProjectIDs.removeAll(where: struck.contains)
+        if let rule = after, rule.canGrow, try await resolver.rule(of: caller.requireID()) != rule {
+            let parts = [rule.groupIDs, rule.excludedProjectIDs, rule.excludedGroupIDs, rule.subtreeProjectIDs].map { $0.map(\.uuidString).sorted().joined(separator: ",") }
+            excess.insert("rule:" + AuthSupport.hash(([rule.mode, String(rule.subtreesDecided)] + parts).joined(separator: "|")))
+        }
+        if let other = try await lockedMandate(userID: target.userID, grantID: target.requireID(), on: tx), other.revokedAt == nil,
+           let otherID = other.id {
+            let covered = try await resolver.resolve(explicit: other.explicitProjects, rule: try await resolver.rule(of: otherID))
+            excess.formUnion(Set(covered).subtracting(mandate.mandateProjects).map { "mandate:" + $0.uuidString })
+            if other.allowDeletionRequests && !mandate.allowDeletionRequests { excess.insert("deletions") }
+        }
+        return excess
+    }
+
+    /// The warning lines for the person, one per kind of access.
+    private static func warningLines(_ excess: Set<String>, access: ProjectAccess) async -> [String] {
+        func values(_ kind: String) -> [String] { excess.filter { $0.hasPrefix(kind) }.map { String($0.dropFirst(kind.count)) } }
+        func names(_ kind: String) async -> String {
+            var names: [String] = []
+            for id in values(kind).compactMap(UUID.init(uuidString:)) {
+                names.append((try? await access.project(id))?.name.replacingOccurrences(of: "\n", with: " ") ?? "unbekanntes Projekt")
+            }
+            return names.sorted().joined(separator: ", ")
+        }
+        var lines: [String] = []
+        let rank = { (s: String) in OAuthController.scopes.firstIndex(of: s) ?? OAuthController.scopes.count }
+        let rights = values("scope:").sorted { (rank($0), $0) < (rank($1), $1) }
+            .map { s in "„\(ConsentPage.catalog.first { $0.scope == s }?.label ?? s)“" }
+        if !rights.isEmpty { lines.append("Rechte: " + rights.joined(separator: ", ")) }
+        let projects = await names("project:")
+        if !projects.isEmpty { lines.append("Projekte: " + projects) }
+        if !values("rule:").isEmpty { lines.append("Künftige Projekte: die Auswahl wächst von selbst") }
+        let mandated = await names("mandate:")
+        if !mandated.isEmpty { lines.append("Eigene Brain-Vollmacht für: " + mandated) }
+        if excess.contains("deletions") { lines.append("Darf Löschanträge selbst bestätigen") }
+        return lines
+    }
+
+    private static func withinShown(_ excess: Set<String>, _ args: [String: String]) -> Bool {
+        excess.isSubset(of: list(args["excess"]))
     }
 
     /// MCP `request_connection`: stores the confirmation request and the pending device code. Nothing changes before the tap.
@@ -81,6 +149,8 @@ enum ConnectionRequestService {
                         quote: String?, issuer: String, db: any Database) async throws -> JSONValue {
         let userID = try user.requireID(), callerID = try caller.requireID()
         let (cleanName, scopes) = try shape(name: rawName, scopes: rawScopes, adds: adds)
+        // Server administration is only offered to administrators (ADR 0056).
+        guard user.isAdmin || !scopes.contains(where: { $0.hasPrefix("admin:") }) else { throw Abort(.badRequest, reason: "invalid_scope") }
         if grantID == nil, cleanName == nil { throw Abort(.badRequest, reason: "invalid_name") }
         if grantID == callerID { throw Abort(.forbidden, reason: "cannot_change_own_connection") }
         // Without an id the name decides (plain read; the transaction locks and checks the row again).
@@ -117,7 +187,8 @@ enum ConnectionRequestService {
             var args: [String: String] = ["requester": callerID.uuidString, "key": key, "name": name, "clientID": clientID.uuidString,
                                           "scopes": prepared.scopes.joined(separator: " "),
                                           "projectIDs": prepared.adds.map(\.uuidString).joined(separator: ","),
-                                          "quote": prepared.authority.quote, "deviceHash": AuthSupport.hash(device)]
+                                          "quote": prepared.authority.quote, "deviceHash": AuthSupport.hash(device),
+                                          "excess": prepared.excess.sorted().joined(separator: " ")]
             if let target = prepared.target { args["grantID"] = try target.requireID().uuidString }
             let description = try await describe(args, user: user, on: tx)
             let r = ActionRequest()
@@ -137,7 +208,7 @@ enum ConnectionRequestService {
                 "clientID": .string(clientID.uuidString), "deviceCode": .string(device),
                 "grantType": .string(deviceGrantType), "tokenEndpoint": .string(issuer + "/oauth/token"),
                 "interval": .number(Double(interval)), "expiresIn": .number(ActionRequest.lifetime),
-                "summary": .string(description.summary)]
+                "summary": .string(description.impact.agentSummary ?? description.summary)]
             if let target = prepared.target { out["grantID"] = .string(try target.requireID().uuidString) }
             return .object(out)
         }
@@ -149,7 +220,7 @@ enum ConnectionRequestService {
         guard let caller = args["requester"].flatMap(UUID.init(uuidString:)) else { throw Abort(.badRequest, reason: "invalid_request") }
         return try await prepare(userID: try user.requireID(), caller: caller, target: args["grantID"].flatMap(UUID.init(uuidString:)),
                                  name: args["name"] ?? "", scopes: list(args["scopes"]), adds: list(args["projectIDs"]).compactMap(UUID.init(uuidString:)),
-                                 quote: args["quote"], on: tx)
+                                 quote: args["quote"], struck: list(args["droppedProjectIDs"]).compactMap(UUID.init(uuidString:)), on: tx)
     }
 
     /// Round 3 nit 6: the rights as quoted names, singular or plural, accusative („das Recht …“) or dative („dem Recht …“).
@@ -186,9 +257,16 @@ enum ConnectionRequestService {
         }
         text += ". Begründung (Zitat): „\(p.authority.quote)“"
         let targetID = try p.target?.requireID() ?? UUID(uuidString: args["clientID"] ?? "") ?? UUID()
-        return .init(summary: text, impact: ActionImpact(targetType: "connection", targetID: targetID, targetName: p.name, destructive: false,
-                                                         projects: projects.isEmpty ? nil : projects),
-                     projectIDs: [])
+        var impact = ActionImpact(targetType: "connection", targetID: targetID, targetName: p.name, destructive: false,
+                                  projects: projects.isEmpty ? nil : projects)
+        let warnings = await warningLines(p.excess, access: access)
+        if !warnings.isEmpty {
+            impact.excess = warnings
+            impact.agentSummary = text
+            // First line, so clients without the warning box and truncated previews show it too.
+            text = "Achtung, mehr Zugriff als das Brain selbst: \(warnings.joined(separator: "; "))\n" + text
+        }
+        return .init(summary: text, impact: impact, projectIDs: [])
     }
 
     /// V2 (Lino 4.12.: „Keine Sperrliste, du streichst im Antrag“): the person drops requested projects with the tap. Only
@@ -204,6 +282,8 @@ enum ConnectionRequestService {
     /// Runs after the tap, inside the confirmation transaction (sharing graph locked).
     static func execute(_ args: [String: String], user: User, on tx: any Database) async throws -> String {
         let p = try await prepare(args, user: user, on: tx)
+        // The target grew (or the asking connection shrank) since the card was written: the person did not see that.
+        guard withinShown(p.excess, args) else { throw Abort(.conflict, reason: "access_changed") }
         let userID = try user.requireID(), now = Date()
         let access = ProjectAccess(user: user, db: tx)
         for id in p.adds { _ = try await access.project(id) }
@@ -320,6 +400,18 @@ enum ConnectionRequestService {
     /// rejected or failed, `expired_token` when the request ended, tokens once after the tap.
     enum Poll { case pending, denied, expired, invalid, tokens(JSONValue) }
 
+    private static func collectable(_ target: OAuthGrant, requestID: String, on tx: any Database) async throws -> Bool {
+        guard let rid = UUID(uuidString: requestID), let r = try await ActionRequest.find(rid, on: tx),
+              let callerID = r.args["requester"].flatMap(UUID.init(uuidString:)),
+              let caller = try await OAuthGrant.find(callerID, on: tx), !caller.revoked else { return false }
+        do {
+            let (authority, _) = try await lockedBrainAuthority(userID: r.userID, grantID: callerID, projectIDs: [],
+                quote: r.args["quote"], on: tx)
+            return withinShown(try await excessAccess(caller: caller, mandate: authority, target: target, scopes: [], adds: [],
+                struck: list(r.args["droppedProjectIDs"]).compactMap(UUID.init(uuidString:)), on: tx), r.args)
+        } catch is any AbortError { return false }
+    }
+
     static func poll(deviceCode raw: String, clientID: UUID, on db: any Database) async throws -> Poll {
         guard let found = try await OAuthSecret.query(on: db).filter(\.$hash == AuthSupport.hash(raw)).first(),
               found.kind == "device_pending" || found.kind == "device" else { return .invalid }
@@ -338,6 +430,8 @@ enum ConnectionRequestService {
             guard let s = try await OAuthSecret.find(found.id, on: tx), s.kind == "device", !s.consumed,
                   let g = try await OAuthGrant.find(gid, on: tx), !g.revoked, g.clientID == clientID else { return .invalid }
             guard s.expiresAt > Date() else { return .expired }
+            // The connection may have been widened since the tap: check again before the tokens leave.
+            guard try await collectable(g, requestID: s.payload, on: tx) else { return .denied }
             s.consumed = true; s.consumedAt = Date(); try await s.save(on: tx)
             // The service collected its new sign-in: now the old one ends (unknown, never a replay revocation).
             try await OAuthSecret.query(on: tx).filter(\.$grantID == gid).filter(\.$kind ~~ ["access", "refresh"]).delete()

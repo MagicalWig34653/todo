@@ -31,15 +31,15 @@ Fehlende Rechte werden **erklärt, nicht versteckt**: Wer nur lesen darf, sieht 
 
 | Rolle | Darf | Kurz gesagt |
 | --- | --- | --- |
-| **Lesen** | Projekt, Aufgaben, Kommentare, Projekt-Chat und Verlauf ansehen | Zuschauen |
-| **Kommentieren** | zusätzlich an Karten schreiben (den Projekt-Chat nur mitlesen) | Mitreden |
-| **Bearbeiten** | zusätzlich im Projekt-Chat schreiben, Aufgaben anlegen, ändern, abhaken, verschieben, Planung und Kriterien pflegen | Mitarbeiten |
+| **Lesen** | Projekt, Aufgaben, Kommentare, Projekt-Chat und Verlauf ansehen; Agentenläufe und Pipeline mit Fortschritt; wer Zugriff hat | Zuschauen |
+| **Kommentieren** | zusätzlich an Karten schreiben und Rückfragen beantworten, auch die von Agentenläufen (den Projekt-Chat nur mitlesen) | Mitreden |
+| **Bearbeiten** | zusätzlich im Projekt-Chat schreiben, Aufgaben anlegen, ändern, abhaken, verschieben, Planung und Kriterien pflegen, Reviews entscheiden (auch von Agentenläufen), Fragen und Reviews übergeben, Aufgaben in den Papierkorb legen und wiederherstellen | Mitarbeiten |
 | **Verwalten** | zusätzlich Projekt umbenennen, verschieben, Unterprojekte anlegen, Freigaben und Vererbung ändern | Mitverantworten |
 
 Zusätzlich gibt es **Eigentümerfähigkeiten**, die nicht aus der Rolle folgen:
 
 - Eigentum übertragen (an eine Person oder an ein Team, dessen Administration man ist),
-- das Projekt und seine Aufgaben **löschen**,
+- das Projekt **löschen** (Aufgaben: ab „Bearbeiten“ in den Papierkorb, 30 Tage wiederherstellbar),
 - Teamfreigaben verwalten, wenn das Projekt einem Team gehört (nur Teamadministration).
 
 Wer das Projekt besitzt, hat immer „Verwalten“. Kommentare ändert nur die Autorin oder der Autor; löschen darf sie oder er sowie jede Person mit „Verwalten“.
@@ -84,7 +84,16 @@ Die Übersicht zeigt nur, was das Backend sicher liefert:
 - **Verbundene Apps und Agenten**: Zahl der aktiven OAuth-Verbindungen und Runner-Geräte mit Sprung zur Verwaltung,
 - **Anmeldung**: aktive Passkeys und Sitzungen mit Sprung zur Verwaltung.
 
-Freigaben sind serverseitig nur mit der Rolle „Verwalten“ lesbar. Deshalb sind „Von mir geteilt“ und die Projektliste eines Teams auf Projekte beschränkt, die ich verwalte oder besitze.
+„Von mir geteilt“ und die Projektliste eines Teams zeigen Projekte, die ich verwalte oder besitze.
+
+## Wer hat Zugriff
+
+Ab „Lesen“ zeigt das Teilen-Fenster alle Beteiligten ([ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md)): Personen und Teams mit Rolle und Herkunft (direkt, Team, geerbt) und die Verbindungen mit Namen und Person.
+
+- Ändern und Entfernen bleibt bei „Verwalten“; eine Verbindung entfernt auch ihr Besitzer.
+- Kommt eine Freigabe aus einem Elternprojekt, das man nicht sehen darf, steht dort nur „geerbt“, ohne dessen Namen.
+- Rechte und letzte Nutzung fremder Verbindungen sieht nur „Verwalten“.
+- Zugangsdaten von Deploy-Zielen (Passwort, Schlüssel) zeigt der Server niemandem.
 
 ## Agenten, MCP und Runner
 
@@ -92,11 +101,27 @@ Menschlicher Login, MCP/OAuth und Runner sind getrennte Rollen. Der wirksame Zug
 
 1. den aktuellen Rechten der Person, in deren Namen er handelt,
 2. den bei der Zustimmung gewählten **Scopes** (lesen, schreiben, kommentieren),
-3. den von der Person **zugelassenen Projekten**: ausdrücklich gewählt, über ihre Projektgruppen oder als „alle meine außer“ (ADR 0037, serverseitig an einer Stelle aufgelöst, ohne Vererbung auf Unterprojekte),
+3. den von der Person **zugelassenen Projekten**: ausdrücklich gewählt, über ihre Projektgruppen oder als „alle meine außer“ (ADR 0037, serverseitig an einer Stelle aufgelöst; mit dem Haken „mit Unterprojekten“ auch alle Unterprojekte, spätere eingeschlossen, ADR 0056),
 4. bei lokalen Läufen der Runner-Bindung und der Freigabe am Mac.
 
-Verliert die Person Rechte, verliert der Agent sie sofort; er kann seine Rechte nie selbst erweitern. „Aufgabe bearbeiten“ erlaubt nicht, Code auszuführen; das Starten von Agentenläufen ist eine eigene Fähigkeit und derzeit dem Eigentümer des Projekts vorbehalten. Maßgeblich ist immer das **aktuelle** Eigentum (Eigentümer laut Freigabe-Einstellungen, bei Teamprojekten die Teamadministration), nie das Erstellerfeld des Projekts. Bei einem **Eigentümerwechsel** endet die Runner-Fähigkeit der früheren Eigentümerin sofort: Bindungen und Aufträge werden bei jeder Nutzung neu gegen das aktuelle Eigentum geprüft (Anlegen, Freigeben, Anfordern, Heartbeat usw. scheitern). Im selben Schritt werden offene Aufträge ihrer Geräte (wartend, übernommen, laufend, wartet auf Antwort) abgebrochen und deren Läufe gesperrt (der Repository-Platz bleibt belegt, bis der Runner das Ende bestätigt, wie bei „Stoppen“); Bindungen ohne Verlauf werden gelöscht, solche mit Verlauf bleiben als wirkungslose Zeilen. Begründung: Abbrechen ist sicherer als stilles Neuautorisieren, weil das Gerät der früheren Eigentümerin weiter ihr gehört und die neue Eigentümerin ihre eigenen Geräte bindet. Weitere Folge: Aufgaben, die eine andere Person angelegt hat, dürfen vom Runner des aktuellen Eigentümers bearbeitet werden (die Prüfung „Aufgabe vom Gerätebesitzer erstellt“ entfiel).
+Verliert die Person Rechte, verliert der Agent sie sofort; er kann seine Rechte nie selbst erweitern. „Aufgabe bearbeiten“ erlaubt nicht, Code auszuführen; das Starten von Agentenläufen ist eine eigene Fähigkeit (siehe „Agenten starten“). Maßgeblich ist immer das **aktuelle** Eigentum (Eigentümer laut Freigabe-Einstellungen, bei Teamprojekten die Teamadministration), nie das Erstellerfeld des Projekts. Bei einem **Eigentümerwechsel** endet die Runner-Fähigkeit der früheren Eigentümerin sofort: Bindungen und Aufträge werden bei jeder Nutzung neu gegen das aktuelle Eigentum geprüft (Anlegen, Freigeben, Anfordern, Heartbeat usw. scheitern). Im selben Schritt werden offene Aufträge ihrer Geräte (wartend, übernommen, laufend, wartet auf Antwort) abgebrochen und deren Läufe gesperrt (der Repository-Platz bleibt belegt, bis der Runner das Ende bestätigt, wie bei „Stoppen“); Bindungen ohne Verlauf werden gelöscht, solche mit Verlauf bleiben als wirkungslose Zeilen. Begründung: Abbrechen ist sicherer als stilles Neuautorisieren, weil das Gerät der früheren Eigentümerin weiter ihr gehört und die neue Eigentümerin ihre eigenen Geräte bindet. Weitere Folge: Aufgaben, die eine andere Person angelegt hat, dürfen vom Runner des aktuellen Eigentümers bearbeitet werden (die Prüfung „Aufgabe vom Gerätebesitzer erstellt“ entfiel).
  Verbindungen und Geräte sind einzeln widerrufbar (Konto, „Verbundene Anwendungen“, und Seite „Agenten“).
+
+## Agenten starten (Karte 4F2C1AE5)
+
+Der Eigentümer legt je Projekt unter „Teilen“ fest, wer Agenten starten darf (`agentStart`): nur Eigentümer (Standard), ab Verwalten, ab Bearbeiten.
+
+| Frage | Regel |
+| --- | --- |
+| Wer stellt es um? | Nur der Eigentümer, bei Teamprojekten die Teamadministration. Über MCP: enger stellen direkt, erweitern nur nach Bestätigung. Eine Freigabe über MCP, deren Rolle das Startrecht mitbringt, braucht ebenfalls eine Bestätigung |
+| Wofür gilt es? | Nur für dieses Projekt, nicht für Unterprojekte |
+| Was darf man damit? | Eigene Läufe auf dem eigenen Mac binden, starten, fortsetzen, stoppen, beantworten |
+| Läufe anderer | Sehen ab „Lesen“, Rückfragen beantworten ab „Kommentieren“, Ergebnis entscheiden ab „Bearbeiten“ ([ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md)). Stoppen kann nur der Eigentümer. Fortsetzen kann nur, wer gestartet hat, weil der Lauf auf dessen Mac arbeitet |
+| Automatische Starts | Bleiben beim Eigentümer |
+| Recht verloren | Offene Läufe der Person in diesem Projekt enden sofort (Regel enger, Rolle gesenkt, Freigabe weg, Projekt verschoben) |
+| Eigentümerwechsel | Setzt auf „Nur Eigentümer“ zurück |
+
+Eine Ablehnung nennt in einem Satz, wer starten darf und wer es ändern kann.
 
 ## Chat und Assistent
 
@@ -120,7 +145,7 @@ Zwei Dinge heißen „Assistent“: der **Assistent in der Seitenleiste** (pers�
 
 - Nur Konten auf der Liste unter Einstellungen › Verwaltung › Assistent. Ein Administratorkonto zählt ohne Eintrag nicht.
 - Administratoren tragen Konten ein und nehmen sie heraus. Wer nicht auf der Liste steht, kann über „Bei Lino anfragen“ anfragen.
-- Vorgabe (4.12.): Lino und Vaty, keine weiteren Nutzer. Das ist eine Regel für die Pflege der Liste; der Server begrenzt die Zahl nicht. Bei der Einrichtung steht das erste Administratorkonto darauf.
+- Vorgabe (4.12.): Lino und ein Teammitglied, keine weiteren Nutzer. Das ist eine Regel für die Pflege der Liste; der Server begrenzt die Zahl nicht. Bei der Einrichtung steht das erste Administratorkonto darauf.
 - Ein Verbrauchskontingent gibt es dafür nicht (höchstens 10 offene Fragen je Konto).
 
 ### Was der Assistent in der Seitenleiste darf
@@ -193,7 +218,6 @@ Nichts hiervon ist umgesetzt; es sind Vorschläge zur Entscheidung. Nutzerliste,
 | --- | --- |
 | Freigaben eines Teams einsehen | `GET /v1/teams/{id}/projects` (nur Projekte, die der anfragenden Person sichtbar sind); heute sieht man nur, was man selbst verwaltet |
 | Alle Zugriffe von mir aus einer Hand | `GET /v1/me/access` mit „mit mir geteilt“, „von mir geteilt“ und Rollen in einer Antwort, statt je Projekt Grants zu lesen |
-| Aufgaben löschen nur für Eigentümer | Löschrecht für „Bearbeiten“ prüfen (Papierkorb statt hartem Löschen als Alternative) |
 | Einladung unregistrierter Personen in ein Team | Einladungslink mit Rolle, der Registrierung und Annahme verbindet |
 | Verlauf der Rechteänderungen | Audit-Ereignisse „Freigabe erteilt/entzogen, Eigentum übertragen“ im Aktivitätsfeed |
 | Ablaufdatum für Freigaben | optionales `expiresAt` je Freigabe (Gäste, Projekte auf Zeit) |
@@ -203,7 +227,6 @@ Nichts hiervon ist umgesetzt; es sind Vorschläge zur Entscheidung. Nutzerliste,
 - **Zuweisungen an Personen**: „Wer macht das?“ je Aufgabe, mit Filter „Mir zugewiesen“ und Benachrichtigung. Setzt voraus, dass die zugewiesene Person das Projekt sehen darf; Zuweisung ist keine Freigabe.
 - **Feinere Rollen**: etwa „Gast“ (nur eigene und zugewiesene Aufgaben), „Kommentieren und Status ändern“ (Abhaken ohne Bearbeiten), „Nur Aufgaben anlegen“. Rollen weiter als Rang statt freier Rechtematrix halten, damit die Erklärung einfach bleibt.
 - **Nutzerverwaltung** mit Rollen auf Instanzebene (Administration, Mitglied, Gast) statt des einzelnen Admin-Flags.
-- **Agentenstart als Freigabe**: `canStartAgent` für Teamprojekte und eigene Rolle „Agenten starten“, statt Eigentümer-only.
 - **Teams mit Untergruppen** und Rollen im Team (Mitglied, Betrachter).
 - **Freigabelinks** (nur Lesen, mit Ablauf) für Außenstehende.
 

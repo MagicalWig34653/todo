@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { bringUp } from './support/stack';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/freetext-review.spec.ts --project=chromium
@@ -84,7 +85,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		await post(`/v1/tasks/${task.id}/questions`, { prompt: `Welche Variante soll es sein (${scheme})?`, options: ['Variante A', 'Variante B'] });
 		await page.emulateMedia({ colorScheme: scheme });
 		await page.goto('/for-you');
-		await page.getByText(`Welche Variante soll es sein (${scheme})?`).first().click();
+		await (await bringUp(page, { hasText: `Welche Variante soll es sein (${scheme})?` })).getByTestId('decision-open').click();
 		await expect(dialog()).toBeVisible();
 		await expect(dialog().getByTestId('question-answer')).toBeVisible();
 		await dialog().getByTestId('question-answer').fill('Weder noch, lieber eine dritte Variante');

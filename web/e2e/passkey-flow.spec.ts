@@ -177,8 +177,9 @@ function localToday(hour: number) {
 
 async function openProject(name: string) {
 	await closeDialogs();
-	// A project with unread chat messages is named "<name> n neu" (card 1E22D7E9).
-	await page.getByTestId('project-item').getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\d+ neu)?$`) }).first().click();
+	// A project with unread chat messages is named "<name> n neu" (card 1E22D7E9); open questions and reviews
+	// add "Fragen und Reviews für dich: …" as soon as the sidebar has loaded them, before or after this click.
+	await page.getByTestId('project-item').getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\d+ neu)?( Fragen und Reviews für dich: .*)?$`) }).first().click();
 	await expect(page.getByTestId('task-heading')).toHaveText(name);
 }
 
@@ -208,7 +209,7 @@ test('labels, planning, detail sections and views', async () => {
 	expect(saved.status(), await saved.text()).toBe(200);
 	expect((await saved.json()).priority).toBe(3);
 	await detail.getByTestId('side-labels-add').click();
-	await detail.getByLabel('Label hinzufügen', { exact: true }).selectOption({ label: 'dringend' });
+	await detail.getByRole('combobox', { name: 'Label hinzufügen', exact: true }).selectOption({ label: 'dringend' });
 	await expect(detail.getByTestId('task-label')).toContainText('dringend');
 
 	await detail.getByLabel('Neues Kriterium').fill('Milch im Kühlschrank');
@@ -879,7 +880,7 @@ test('agents page: pairing, device list with binding and active run, job list wi
 	await expect(page.getByTestId('feed-item').filter({ hasText: 'Auftrag für den Runner freigegeben' }).first()).toBeVisible();
 });
 
-test('command center: kanban, list, questions, reviews, updates, project scope, brief and columns', async () => {
+test('command center: board, questions, reviews, updates, project scope, brief and columns', async () => {
 	const SHOTS = process.env.CC_SHOTS;
 	const origin = new URL(page.url()).origin;
 	const headers = { 'Content-Type': 'application/json', Origin: origin };
@@ -893,8 +894,21 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 		expect(r.ok(), `${path}: ${await r.text()}`).toBeTruthy();
 	};
 	const noOverflow = async (label: string) => {
-		const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
-		expect(w.doc, `${label}: page overflows`).toBeLessThanOrEqual(w.inner);
+		const w = await page.evaluate(() => ({
+			doc: document.documentElement.scrollWidth,
+			inner: window.innerWidth,
+			// The widest elements that stick out without a scrolling ancestor, so a failure names its cause.
+			wide: [...document.body.querySelectorAll('*')]
+				.filter((e) => {
+					if (e.getBoundingClientRect().right <= window.innerWidth + 1) return false;
+					for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return false;
+					return true;
+				})
+				.map((e) => `${e.tagName.toLowerCase()} ${e.getAttribute('data-testid') ?? e.getAttribute('class')?.slice(0, 80)} ${Math.round(e.getBoundingClientRect().right)}`)
+				.slice(0, 8)
+		}));
+		if (w.doc > w.inner) console.log(await page.evaluate(() => [...document.querySelectorAll('[data-testid=command-center], [data-testid=command-center] > *, #cc-panel, [data-testid=cc-board], [role=tablist]')].map((e) => { const r = e.getBoundingClientRect(); return `${e.getAttribute('data-testid') ?? e.id ?? e.tagName} ${Math.round(r.left)}-${Math.round(r.right)} sw=${e.scrollWidth}`; }).join(' | ')));
+		expect(w.doc, `${label}: page overflows ${w.wide.join(' | ')}`).toBeLessThanOrEqual(w.inner);
 	};
 
 	// ---- data the way an agent (or the user) would create it through the API ------------------------------------
@@ -912,8 +926,8 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	await post(`/v1/tasks/${login.id}/progress-notes`, { note: 'Grundgerüst steht, Passkey-Button fehlt noch', percent: 40 });
 	await post(`/v1/tasks/${db.id}/questions`, { prompt: 'Welche Datenbank soll das Projekt nutzen?', options: ['MariaDB', 'SQLite'], blocking: true, agentName: 'Claude Code' });
 	await post(`/v1/tasks/${guide.id}/questions`, { prompt: 'Für wen ist die Anleitung gedacht?', agentName: 'Claude Code' });
-	await post(`/v1/tasks/${notes.id}/review`, { summary: 'Entwurf der Release-Notes ist fertig', agentName: 'Claude Code' });
-	await post(`/v1/tasks/${docs.id}/review`, { summary: 'Doku ist durchgesehen', agentName: 'Claude Code' });
+	await post(`/v1/tasks/${notes.id}/review`, { harmless: true, summary: 'Entwurf der Release-Notes ist fertig', agentName: 'Claude Code' });
+	await post(`/v1/tasks/${docs.id}/review`, { harmless: true, summary: 'Doku ist durchgesehen', agentName: 'Claude Code' });
 	await put(`/v1/tasks/${legacy.id}/structure`, { blockedReason: 'Wartet auf Freigabe des Teams' });
 	// A build screenshot on the running card (result attachment + build registration).
 	const png = Array.from(PNG_1X1);
@@ -992,22 +1006,31 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 
 	// ---- free-text answer directly on the card -------------------------------------------------------------------------
 	await page.getByTestId('cc-section-board').click();
-	const guideCard = cardIn('question', 'Anleitung schreiben');
+	// A board card only says that something waits; answering happens in the card (or the stack), card 8D7100AF.
+	await expect(cardIn('question', 'Anleitung schreiben').getByTestId('question-answer')).toHaveCount(0);
+	await cardIn('question', 'Anleitung schreiben').getByTestId('oc-question-waits').click();
+	const guideCard = page.getByTestId('card-dialog');
 	await expect(guideCard.getByTestId('question-option')).toHaveCount(0);
 	await expect(guideCard.getByTestId('question-send')).toBeDisabled();
 	await guideCard.getByTestId('question-answer').fill('Für neue Teammitglieder');
 	await guideCard.getByTestId('question-send').click();
+	await expect(guideCard.getByTestId('question-answered')).toHaveText('Für neue Teammitglieder');
+	await page.keyboard.press('Escape');
+	await expect(guideCard).toHaveCount(0);
 	await expect(lane('question').getByTestId('oc-card')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: /^Für dich 2 warten auf dich/ })).toBeVisible();
 	const answers = (await (await page.request.get(`/v1/questions?projectID=${project.id}&state=answered`)).json()) as { answer: string }[];
 	expect(answers.map((q) => q.answer).sort()).toEqual(['Für neue Teammitglieder', 'SQLite']);
 
 	// ---- review: changes need a note, the decision moves the card -----------------------------------------------------
-	const notesCard = cardIn('review', 'Release-Notes');
+	await cardIn('review', 'Release-Notes').getByTestId('oc-review-waits').click();
+	const notesCard = page.getByTestId('card-dialog');
 	await notesCard.getByTestId('review-changes').click();
 	await expect(notesCard.getByRole('alert')).toContainText('Bitte beschreibe');
 	await notesCard.getByTestId('review-note').fill('Bitte die Breaking Changes nach oben');
 	await notesCard.getByTestId('review-changes').click();
+	await page.keyboard.press('Escape');
+	await expect(notesCard).toHaveCount(0);
 	await expect(lane('review').getByTestId('oc-card').filter({ hasText: 'Release-Notes' })).toHaveCount(0);
 	await expect(cardIn('running', 'Release-Notes')).toBeVisible();
 	const reviews = (await (await page.request.get(`/v1/reviews?projectID=${project.id}&state=all`)).json()) as { state: string; decisionNote?: string }[];
@@ -1024,25 +1047,6 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	await page.getByTestId('cc-section-board').click();
 	await expect(cardIn('done', 'Doku prüfen')).toBeVisible();
 	await expect(cardIn('done', 'Doku prüfen').getByTestId('oc-progress')).toContainText('100 %');
-
-	// ---- list view, remembered across reloads --------------------------------------------------------------------------
-	await page.getByTestId('cc-view-list').click();
-	await expect(page.getByTestId('cc-list')).toBeVisible();
-	await expect(page.getByTestId('cc-total')).toContainText('Einträge');
-	await page.reload();
-	await overview();
-	await expect(page.getByTestId('cc-view-list')).toHaveAttribute('aria-pressed', 'true');
-	await expect(page.getByTestId('cc-list')).toBeVisible();
-	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-liste.png` });
-	await page.getByTestId('cc-filter-lane').selectOption({ label: 'Blockiert' });
-	const blockedCard = page.getByTestId('oc-card').filter({ hasText: 'Altlasten entfernen' });
-	await expect(blockedCard).toHaveCount(1);
-	await expect(blockedCard.getByTestId('oc-lane')).toHaveText('Blockiert');
-	await expect(page.getByTestId('oc-card').filter({ hasText: 'Login-Seite bauen' })).toHaveCount(0);
-	await expect(page.getByTestId('oc-lane').filter({ hasNotText: 'Blockiert' })).toHaveCount(0);
-	await page.getByTestId('cc-filter-lane').selectOption({ label: 'Alle Spalten' });
-	await page.getByTestId('cc-view-kanban').click();
-	await expect(page.getByTestId('cc-board')).toBeVisible();
 
 	// ---- updates ---------------------------------------------------------------------------------------------------------
 	await page.getByTestId('cc-section-updates').click();
@@ -1100,10 +1104,6 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	await expect(page.getByTestId('cc-board')).toBeVisible();
 	await noOverflow('overview kanban');
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-mobil.png` });
-	await page.getByTestId('cc-view-list').click();
-	await expect(page.getByTestId('cc-list')).toBeVisible();
-	await noOverflow('overview list');
-	await page.getByTestId('cc-view-kanban').click();
 	await page.getByTestId('cc-section-questions').click();
 	await noOverflow('overview questions');
 	await page.setViewportSize({ width: 1280, height: 720 });
@@ -1133,12 +1133,12 @@ test('oauth consent page and grant management', async () => {
 	await page.route('https://client.example/**', (route) => route.fulfill({ status: 200, body: 'client' }));
 
 	const authorize = (state: string) =>
-		`/consent?response_type=code&client_id=${clientID}&redirect_uri=${encodeURIComponent('https://client.example/cb')}` +
+		`/oauth/authorize?response_type=code&client_id=${clientID}&redirect_uri=${encodeURIComponent('https://client.example/cb')}` +
 		`&scope=${encodeURIComponent('projects:read tasks:read')}&state=${state}&code_challenge=${'A'.repeat(43)}&code_challenge_method=S256`;
 
 	// Deny: no project needed, redirect carries access_denied.
 	await page.goto(authorize('deny1'));
-	await expect(page.getByTestId('consent-redirect')).toContainText('https://client.example');
+	await expect(page.getByText('https://client.example/cb')).toBeVisible();
 	await expect(page.getByText('Aufgaben, Spalten und Planung lesen', { exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Ablehnen' }).click();
 	await page.waitForURL(/client\.example\/cb\?.*error=access_denied/);
@@ -1146,16 +1146,16 @@ test('oauth consent page and grant management', async () => {
 
 	// Approve needs an explicit project selection.
 	await page.goto(authorize('ok1'));
-	await page.getByRole('button', { name: 'Erlauben' }).click();
-	await expect(page.getByTestId('consent-error')).toHaveText('Bitte wähle mindestens ein Projekt.');
-	await page.getByLabel('Haushalt').check();
+	await expect(page.locator('#summary')).toContainText('Wähle mindestens ein Projekt oder eine Gruppe');
+	await expect(page.getByRole('button', { name: 'Erlauben' })).toBeDisabled();
+	await page.getByRole('checkbox', { name: 'Haushalt', exact: true }).check();
 	await page.getByRole('button', { name: 'Erlauben' }).click();
 	await page.waitForURL(/client\.example\/cb\?.*code=/);
 	expect(page.url()).toContain('state=ok1');
 
 	// Invalid request shows a message instead of a form.
-	await page.goto('/consent?client_id=nope');
-	await expect(page.getByTestId('consent-invalid')).toBeVisible();
+	await page.goto('/oauth/authorize?client_id=nope');
+	await expect(page.getByRole('heading', { name: 'Anfrage ungültig' })).toBeVisible();
 
 	// Grant list and revoke.
 	await page.goto('/settings/connections');
@@ -1165,14 +1165,14 @@ test('oauth consent page and grant management', async () => {
 	// Change the projects afterwards: deauthorise Haushalt (needs at least one other project), then authorise it again.
 	await grant.getByTestId('oauth-edit').click();
 	const panel = grant.getByTestId('oauth-edit-panel');
-	await panel.getByLabel('Haushalt', { exact: true }).uncheck();
+	await panel.getByRole('checkbox', { name: 'Haushalt', exact: true }).uncheck();
 	await expect(panel.getByTestId('oauth-edit-save')).toBeDisabled();
 	await panel.getByTestId('oauth-edit-project-list').locator('label').filter({ hasNotText: 'Haushalt' }).locator('input').first().check();
 	await panel.getByTestId('oauth-edit-save').click();
 	await expect(page.getByTestId('oauth-info')).toHaveText('Die Projekte wurden aktualisiert.');
 	await expect(grant.getByText(/^Projekte:/)).not.toContainText('Haushalt');
 	await grant.getByTestId('oauth-edit').click();
-	await grant.getByTestId('oauth-edit-panel').getByLabel('Haushalt', { exact: true }).check();
+	await grant.getByTestId('oauth-edit-panel').getByRole('checkbox', { name: 'Haushalt', exact: true }).check();
 	await grant.getByTestId('oauth-edit-save').click();
 	await expect(grant.getByText(/^Projekte:/)).toContainText('Haushalt');
 

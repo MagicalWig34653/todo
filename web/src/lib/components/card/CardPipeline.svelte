@@ -1,4 +1,9 @@
 <script lang="ts">
+	import type { Project } from '#lib/api.js';
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence, whoSentence } from '#lib/lockSentences.js';
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { tick, type Component } from 'svelte';
 	import Circle from '@lucide/svelte/icons/circle';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
@@ -32,7 +37,7 @@
 		type PlanDecision,
 		type PlanState
 	} from '#lib/pipeline.js';
-	import { executionSection, liveStep, retryHintKey } from '#lib/pipelineExecution.js';
+	import { executionSection, liveStep, mayContinue, retryHintKey } from '#lib/pipelineExecution.js';
 	import { Badge, type BadgeVariant } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
@@ -51,11 +56,13 @@
 		canEdit: boolean;
 		/** The person may start the execution on a runner (project owner). */
 		mayStart: boolean;
+		lockedReason: string;
+		project?: Project;
 		reviewPending: boolean;
 		onreview: () => void;
 		ondecided: () => void | Promise<void>;
 	}
-	let { view, controller, canEdit, mayStart, reviewPending, onreview, ondecided }: Props = $props();
+	let { view, controller, canEdit, mayStart, lockedReason, project, reviewPending, onreview, ondecided }: Props = $props();
 
 	const data = $derived(view.data);
 	const plan = $derived(data?.plan ?? null);
@@ -102,7 +109,7 @@
 	const counts = $derived(stepCounts(data));
 	const execution = $derived(executionSection(data, view.bindings, mayStart));
 	const live = $derived(liveStep(data));
-	const retryHint = $derived(retryHintKey(data, mayStart));
+	const retryHint = $derived(retryHintKey(data, mayContinue(data, mayStart)));
 	/** The messages of the execution have their own place, in the section "Ausführung". */
 	const message = $derived(view.feedback && view.feedback.scope !== 'execution' ? view.feedback : null);
 	const liveLook = { running: 'text-ui-accent-ink', waiting: 'text-muted-foreground', warning: 'text-warning' } as const;
@@ -115,15 +122,12 @@
 <div class="flex min-w-0 flex-col gap-5" data-testid="card-pipeline">
 	<!-- Outside the branches below: the first start must not rebuild the section (focus, announced message). -->
 	{#if view.status === 'ready' && execution.show}
-		<CardExecution {view} {controller} {mayStart} {reviewPending} {onreview} onchanged={ondecided} />
+		<CardExecution {view} {controller} {mayStart} {lockedReason} {reviewPending} {onreview} onchanged={ondecided} />
 	{/if}
 	{#if view.status === 'loading'}
-		<p class="text-muted-foreground min-h-16 text-xs" role="status">{t('pipeline.loading')}</p>
+		<LoadingPlaceholder label={t('pipeline.loading')} testid="card-pipeline-loading" blocks={['col-span-2 h-16']} />
 	{:else if view.status === 'failed'}
-		<div class="flex flex-wrap items-center gap-2" role="alert" data-testid="pipeline-error">
-			<span>{t('pipeline.loadFailed')}</span>
-			<Button size="sm" variant="outline" onclick={() => void controller.retry()}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={t('pipeline.loadFailed')} onretry={() => controller.retry()} testid="pipeline-error" />
 	{:else if !data || isEmptyPipeline(data)}
 		<CardTabEmpty title={t('card.tab.pipeline.emptyTitle')} text={t('card.tab.pipeline.emptyText')} />
 		{#if off.length > 0}
@@ -235,7 +239,7 @@
 						</div>
 					</div>
 				{:else if plan.state === 'proposed'}
-					<p class="text-muted-foreground text-xs" data-testid="pipeline-read-only">{t('pipeline.readOnly')}</p>
+					<LockNote testid="pipeline-read-only" sentence={project ? needSentence(project, 'edit') : t('pipeline.readOnly')} />
 				{/if}
 			</section>
 		{/if}
@@ -248,7 +252,7 @@
 			tabindex="-1"
 			class={['focus-visible:ring-ring/60 -mt-3 rounded-lg font-medium [overflow-wrap:anywhere] outline-none empty:-mt-5 focus-visible:ring-2', message?.tone === 'error' ? 'text-destructive' : message?.tone === 'success' ? 'text-success' : 'text-foreground']}
 			data-testid="pipeline-feedback"
-		>{message ? t(message.key, message.params) : ''}</p>
+		>{message ? (message.sentence ?? t(message.key, message.params)) : ''}</p>
 
 		<!-- Below the message, so nothing moves under the pointer; the second click of a double click is ignored. -->
 		{#if view.confirm && plan && canDecide(data, canEdit)}

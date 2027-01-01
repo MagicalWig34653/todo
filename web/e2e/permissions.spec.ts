@@ -106,7 +106,7 @@ test('A shares read-only with B: shared section, disabled actions with explanati
 	await expect(b.getByTestId('access-banner')).toContainText('Lesen');
 	const add = b.getByLabel('Neue Aufgabe, Enter zum Anlegen');
 	await expect(add).toBeDisabled();
-	await expect(add).toHaveAttribute('title', 'Dafür brauchst du die Rolle Bearbeiten.');
+	await expect(add).toHaveAttribute('title', /^Dafür brauchst du Bearbeiten\. Du hast /);
 	// The share dialog opens for readers too, without management controls.
 	await (await inProjectMenu(b, 'share-open')).click();
 	await expect(b.getByTestId('no-manage')).toBeVisible();

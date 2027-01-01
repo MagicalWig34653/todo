@@ -1,5 +1,16 @@
 import Foundation
 
+/// A commit never changes, so the last change of a path in it is asked once.
+actor DeployFileDates {
+    static let shared = DeployFileDates()
+    private var known: [String: Date] = [:]
+    func date(_ key: String) -> Date? { known[key] }
+    func keep(_ date: Date, for key: String) {
+        if known.count >= 20_000 { known.removeAll() }
+        known[key] = date
+    }
+}
+
 /// Card 6D52838B (Lino 5.12.): what the repository already knows is no change on the server. A server file whose content is a
 /// version of its repo file in the git history of the uploaded commit (an older state, or server changes that were pulled and
 /// merged) is replaced without a lock; only content found nowhere in that history locks. Compared by git blob id, which the
@@ -29,6 +40,39 @@ enum DeployHistory {
     /// The locked files of a plan whose server content was read.
     static func candidates(_ blockers: [DeployBlocker], contents: [String: Data]) -> [(serverPath: String, repoPath: String, data: Data)] {
         blockers.filter { reasons.contains($0.reason) }.compactMap { b in contents[b.serverPath].map { (b.serverPath, b.path, $0) } }
+    }
+
+    /// Card FCA347CA: per server path the date a server file is measured against, the last commit of its own repo file, never
+    /// the head of the branch (a later merge made every newer server file look old). A server file newer than the head is newer
+    /// than every commit in it and needs no question. Bounded; a file without an answer has no date and stays a conflict.
+    static let datesPerRun = 500
+
+    static func fileDates(_ files: [(serverPath: String, repoPath: String, modified: Date)], client: GitHubRepoClient,
+                          commit: String, head: Date) async -> [String: Date] {
+        var out: [String: Date] = [:]
+        var open: [(serverPath: String, repoPath: String)] = []
+        for file in files.sorted(by: { $0.serverPath < $1.serverPath }) {
+            if file.modified > head { out[file.serverPath] = head }
+            else if let known = await DeployFileDates.shared.date("\(commit) \(file.repoPath)") { out[file.serverPath] = known }
+            else if open.count < datesPerRun { open.append((file.serverPath, file.repoPath)) }
+        }
+        for start in stride(from: 0, to: open.count, by: 8) {
+            let dates = await withTaskGroup(of: (String, String, Date?).self) { group in
+                for file in open[start..<min(start + 8, open.count)] {
+                    group.addTask {
+                        let text = try? await client.lastChange(of: file.repoPath, at: commit)
+                        return (file.serverPath, file.repoPath, text.flatMap { ISO8601DateFormatter().date(from: $0) })
+                    }
+                }
+                return await group.reduce(into: []) { $0.append($1) }
+            }
+            for (serverPath, repoPath, date) in dates {
+                guard let date else { continue }
+                out[serverPath] = date
+                await DeployFileDates.shared.keep(date, for: "\(commit) \(repoPath)")
+            }
+        }
+        return out
     }
 
     /// Server paths whose content is a version of their repo file in the history of `commit`.

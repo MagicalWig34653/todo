@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { waitForLiveChange, waitForLivePolling } from './support/liveRefresh';
 import { waitForStableVisuals } from './support/visuals';
 import { openDisplay } from './support/project';
+import { bringUp, stackTexts, SENT } from './support/stack';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/pipeline-overview.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -35,17 +36,18 @@ async function call<T>(method: 'post' | 'put' | 'patch', path: string, data: unk
 const writePlan = (id: string, body: string) => call<Pipeline>('put', `/v1/tasks/${id}/plan`, { body, agentName: 'claude-code' });
 const read = async (id: string) => (await (await page.request.get(`/v1/tasks/${id}/pipeline`)).json()) as Pipeline;
 
-const needCard = (title: string) => page.locator('[data-testid="needs-card"][data-kind="plan"]').filter({ hasText: title });
+const needCard = (title: string) => page.locator('[data-testid="decision-card"][data-kind="plan"]').filter({ hasText: title });
 const postCard = (text: string) => page.locator('[data-testid="post-card"][data-kind="plan"]').filter({ hasText: text });
-const approveBtn = (card: Locator) => card.getByRole('button', { name: 'Plan freigeben', exact: true });
-const changesBtn = (card: Locator) => card.getByRole('button', { name: 'Änderungen', exact: true });
+const approveBtn = (card: Locator) => card.getByTestId('decision-approve');
+const changesBtn = (card: Locator) => card.getByTestId('decision-changes');
 const commentField = (card: Locator) => card.getByRole('textbox', { name: 'Was soll am Plan geändert werden?' });
+const sendBtn = (card: Locator) => card.getByTestId('decision-send');
 const shoots = () => test.info().project.name === 'chromium';
 const noOverflow = async (label: string) => {
 	const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 	expect(w.doc, `${label}: page overflows`).toBeLessThanOrEqual(w.inner);
 };
-/** Counts the plan decisions the browser sends while `action` runs. */
+/** Counts the plan decisions the browser sends while `action` runs; a tapped one waits 8 s before it goes. */
 async function decisionsSent(action: () => Promise<unknown>): Promise<{ count: number; bodies: unknown[] }> {
 	const bodies: unknown[] = [];
 	const listener = (r: { url(): string; method(): string; postData(): string | null }) => {
@@ -53,6 +55,7 @@ async function decisionsSent(action: () => Promise<unknown>): Promise<{ count: n
 	};
 	page.on('request', listener);
 	await action();
+	await expect.poll(() => bodies.length, SENT).toBeGreaterThan(0);
 	// Deliberate negative observation window: also catch delayed or duplicate writes after the action.
 	await page.waitForTimeout(500);
 	page.off('request', listener);
@@ -71,21 +74,23 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-test('a plan waiting for approval is a needs-you entry with the task title, the plan version and the first line of the plan', async () => {
+test('a plan waiting for approval is a stack entry with the task title, the plan version and the first line of the plan', async () => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await writePlan(tasks.approve, '## Ziel\nDie Pipeline sichtbar machen.\n\n1. Bauen');
 	await page.goto('/for-you');
-	const card = needCard('Plan zum Freigeben');
-	await expect(card).toBeVisible();
+	const card = await bringUp(page, { hasText: 'Plan zum Freigeben' });
+	await expect(card).toHaveAttribute('data-kind', 'plan');
 	await expect(card).toContainText('Plan wartet');
 	await expect(card).toContainText('Plan v1 wartet auf Freigabe');
 	await expect(card).toContainText('Überblickprojekt');
 	await expect(approveBtn(card)).toBeVisible();
 	await expect(changesBtn(card)).toBeVisible();
-	// The entry sits among the needs-you cards, not among the news.
-	await expect(page.getByTestId('needs-you').locator('[data-testid="needs-card"][data-kind="plan"]').first()).toBeVisible();
+	// A plan starts paid agent work: tap only.
+	await expect(card.getByTestId('decision-tap-only')).toBeVisible();
+	// The entry sits in the stack, not among the news.
+	await expect(page.getByTestId('needs-you').getByTestId('decision-card')).toHaveAttribute('data-kind', 'plan');
 	// Only the plan waiting for approval is listed: a card without a plan is not.
-	await expect(needCard('Karte ohne Plan')).toHaveCount(0);
+	expect((await stackTexts(page)).join()).not.toContain('Karte ohne Plan');
 });
 
 test('a plan written by an agent is also a news post, readable in German', async () => {
@@ -99,7 +104,7 @@ test('a plan written by an agent is also a news post, readable in German', async
 
 test('the entry opens the card on the Pipeline tab', async () => {
 	await page.goto('/for-you');
-	await needCard('Plan zum Freigeben').getByRole('button').first().click();
+	await (await bringUp(page, { hasText: 'Plan zum Freigeben' })).getByTestId('decision-open').click();
 	await expect(page.getByTestId('card-dialog')).toBeVisible();
 	await expect(page).toHaveURL(/tab=tech/);
 	await expect(page.getByTestId('card-dialog').getByTestId('card-tab-tech')).toHaveAttribute('aria-selected', 'true');
@@ -108,9 +113,9 @@ test('the entry opens the card on the Pipeline tab', async () => {
 	await expect(page.getByTestId('card-dialog')).toHaveCount(0);
 });
 
-test('approving from the list sends the shown version once, removes the entry and shows the decision as a post', async () => {
+test('approving from the stack sends the shown version once, removes the entry and shows the decision as a post', async () => {
 	await page.goto('/for-you');
-	const card = needCard('Plan zum Freigeben');
+	const card = await bringUp(page, { hasText: 'Plan zum Freigeben' });
 	const sent = await decisionsSent(() => approveBtn(card).dblclick());
 	expect(sent.count).toBe(1);
 	expect(sent.bodies[0]).toEqual({ decision: 'approve', version: 1 });
@@ -119,21 +124,17 @@ test('approving from the list sends the shown version once, removes the entry an
 	await expect(postCard('Plan v1').filter({ hasText: 'hat den Plan freigegeben' })).toBeVisible(LIVE);
 });
 
-test('asking for changes needs a comment: the first click opens the field, an empty one explains and sends nothing', async () => {
+test('asking for changes needs a comment: the first click opens the field, nothing can be sent while it is empty', async () => {
 	await writePlan(tasks.changes, '1. Alles auf einmal');
 	await page.goto('/for-you');
-	const card = needCard('Plan mit Änderungswunsch');
-	await expect(card).toBeVisible();
+	const card = await bringUp(page, { hasText: 'Plan mit Änderungswunsch' });
 	await expect(commentField(card)).toHaveCount(0);
 	await changesBtn(card).click();
 	await expect(commentField(card)).toBeVisible();
 	await expect(commentField(card)).toBeFocused();
-	expect((await decisionsSent(() => changesBtn(card).click())).count).toBe(0);
-	await expect(card.getByRole('alert')).toContainText('Beschreibe');
-	await expect(commentField(card)).toHaveAttribute('aria-invalid', 'true');
+	await expect(sendBtn(card)).toBeDisabled();
 	await commentField(card).fill('Bitte in kleinen Schritten.');
-	await expect(card.getByRole('alert')).toHaveCount(0);
-	const sent = await decisionsSent(() => changesBtn(card).click());
+	const sent = await decisionsSent(() => sendBtn(card).click());
 	expect(sent.count).toBe(1);
 	expect(sent.bodies[0]).toEqual({ decision: 'request_changes', version: 1, comment: 'Bitte in kleinen Schritten.' });
 	await expect(card).toHaveCount(0);
@@ -148,7 +149,7 @@ test('the comment survives a refresh of the list while it is typed', async () =>
 	await page.clock.install();
 	const livePolling = waitForLivePolling(page);
 	await page.goto('/for-you');
-	const card = needCard('Plan wird überholt');
+	const card = await bringUp(page, { hasText: 'Plan wird überholt' });
 	await changesBtn(card).click();
 	await commentField(card).fill('Halber Gedanke');
 	await livePolling;
@@ -162,12 +163,12 @@ test('the comment survives a refresh of the list while it is typed', async () =>
 
 test('a plan rewritten before the click is not decided: the message names it, the list shows the new version', async () => {
 	await page.goto('/for-you');
-	const card = needCard('Plan wird überholt');
+	const card = await bringUp(page, { hasText: 'Plan wird überholt' });
 	await expect(card).toContainText('Plan v1');
 	// Freeze the list until the decision is sent, so the click is really based on the old version. Not `page.route`: WebKit does
 	// not hand it these requests reliably (see fetchMock.ts), and a slow click then carried the new version.
-	const stale = await (await page.request.get('/v1/feed?limit=30')).json();
-	await setMocks(page, [{ url: '/v1/feed', method: 'GET', json: stale, until: '/plan/decision' }]);
+	const stale = await (await page.request.get('/v1/decision-stack')).json();
+	await setMocks(page, [{ url: '/v1/decision-stack', method: 'GET', json: stale, until: '/plan/decision' }]);
 	await writePlan(tasks.race, '1. Zweite Fassung');
 	const sent = await decisionsSent(() => approveBtn(card).click());
 	expect(sent.count).toBe(1);
@@ -175,7 +176,7 @@ test('a plan rewritten before the click is not decided: the message names it, th
 	await expect(page.getByTestId('notice')).toContainText('geändert');
 	await expect(page.getByTestId('notice')).not.toContainText('plan_changed');
 	expect((await read(tasks.race)).plan).toMatchObject({ version: 2, state: 'proposed' });
-	await expect(needCard('Plan wird überholt')).toContainText('Plan v2', LIVE);
+	await expect(await bringUp(page, { hasText: 'Plan wird überholt' })).toContainText('Plan v2', LIVE);
 	await clearMocks(page);
 });
 
@@ -217,8 +218,9 @@ test('the overview marks the card of a plan waiting for approval and counts it; 
 
 test('once decided, the marker and the count are gone', async () => {
 	await page.goto('/for-you');
-	await approveBtn(needCard('Plan im Überblick')).click();
-	await expect(needCard('Plan im Überblick')).toHaveCount(0);
+	const waiting = await bringUp(page, { hasText: 'Plan im Überblick' });
+	await decisionsSent(() => approveBtn(waiting).click());
+	await expect(waiting).toHaveCount(0);
 	await page.goto(`/project/${project.id}/overview`);
 	const card = page.locator('[data-testid="oc-card"]').filter({ hasText: 'Plan im Überblick' });
 	await expect(card).toBeVisible();
@@ -263,7 +265,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['mobile
 			await page.emulateMedia({ colorScheme: scheme });
 			const name = scheme === 'light' ? 'hell' : 'dunkel';
 			await page.goto('/for-you');
-			await expect(needCard('Wiederkehrende Aufgaben an Wochentagen')).toBeVisible();
+			await bringUp(page, { hasText: 'Wiederkehrende Aufgaben an Wochentagen' });
 			await changesBtn(needCard('Wiederkehrende Aufgaben an Wochentagen')).click();
 			await expect(commentField(needCard('Wiederkehrende Aufgaben an Wochentagen'))).toBeVisible();
 			await noOverflow(`${label} ${scheme} for-you`);

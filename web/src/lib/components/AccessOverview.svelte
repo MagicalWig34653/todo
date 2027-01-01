@@ -1,8 +1,11 @@
 <script lang="ts">
-	import { api, type OAuthGrant, type Passkey, type RunnerDevice, type SessionInfo } from '#lib/api.js';
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
+	import { api, ApiError, type OAuthGrant, type Passkey, type RunnerDevice, type SessionInfo } from '#lib/api.js';
 	import { loadManagedGrants, sharedByMe } from '#lib/accessOverview.js';
 	import { sharedWithMe, roleOf } from '#lib/access.js';
 	import { auth } from '#lib/auth.svelte.js';
+	import { untrack } from 'svelte';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { ui } from '#lib/ui.svelte.js';
@@ -19,23 +22,33 @@
 	let passkeys = $state<Passkey[]>([]);
 	let sessions = $state<SessionInfo[]>([]);
 	let grants = $state<Map<string, ProjectGrant[]>>(new Map());
-	let grantsLoaded = $state(false);
+	/** Nothing is said about who has access before all of it is known. */
+	let loaded = $state(false);
+	let failed = $state(false);
 
 	async function load() {
-		await Promise.all([workspace.reloadTeams(), workspace.reloadProjects()]);
-		[oauth, devices, passkeys, sessions] = await Promise.all([api.listOAuthGrants(), api.listDevices(), api.listPasskeys(), api.listSessions()]);
+		// This section sits below the team list, which says itself when the teams cannot be read.
+		await Promise.all([workspace.reloadTeams().catch(() => undefined), workspace.reloadProjects()]);
+		const [o, d, p, s, g] = await Promise.all([api.listOAuthGrants(), api.listDevices(), api.listPasskeys(), api.listSessions(), loadManagedGrants(workspace.projects, { strict: true })]);
+		[oauth, devices, passkeys, sessions, grants] = [o, d, p, s, g];
+		loaded = true;
+		failed = false;
+	}
+	// A failed first load is said in the section itself; a failed reload keeps what is shown and says so above the page.
+	const reload = () =>
+		attempt(() =>
+			load().catch((e) => {
+				if (loaded || (e instanceof ApiError && e.isUnauthorized)) throw e;
+				failed = true;
+			})
+		);
+	function retry() {
+		failed = false;
+		return reload();
 	}
 	$effect(() => {
 		void ui.accessTick;
-		attempt(load);
-	});
-	$effect(() => {
-		const projects = workspace.projects;
-		grantsLoaded = false;
-		loadManagedGrants(projects).then((g) => {
-			grants = g;
-			grantsLoaded = true;
-		});
+		untrack(reload);
 	});
 
 	const incoming = $derived(sharedWithMe(workspace.projects).filter((p) => !workspace.projects.some((x) => x.id === p.parentID && !x.isOwner)));
@@ -59,13 +72,18 @@
 			{#each workspace.invitations as m (m.id)}
 				<div class="flex flex-wrap items-center gap-2 surface-well rounded-xl p-3 text-sm">
 					<span class="flex-1">{t('teams.invitedTo', { name: m.teamName ?? t('teams.unknownTeam') })}</span>
-					<Button size="sm" onclick={() => accept(m.teamID)}>{t('teams.accept')}</Button>
-					<Button size="sm" variant="ghost" onclick={() => decline(m.teamID)}>{t('teams.decline')}</Button>
+					<Button size="sm" waits onclick={() => accept(m.teamID)}>{t('teams.accept')}</Button>
+					<Button size="sm" variant="ghost" waits onclick={() => decline(m.teamID)}>{t('teams.decline')}</Button>
 				</div>
 			{/each}
 		</div>
 	{/if}
 
+	{#if failed}
+		<LoadFailed text={t('common.loadFailed')} onretry={retry} testid="access-overview-failed" />
+	{:else if !loaded}
+		<LoadingPlaceholder label={t('access.sharedByMe.loading')} testid="access-overview-loading" blocks={['col-span-2 h-20', 'col-span-2 h-20']} />
+	{:else}
 	<div class="surface-module flex flex-col gap-2 rounded-2xl p-4 sm:p-5" data-testid="access-shared-with-me">
 		<h3 class="label-mono">{t('access.sharedWithMe')}</h3>
 		{#if incoming.length === 0}<p class="text-muted-foreground text-sm">{t('access.sharedWithMe.empty')}</p>{/if}
@@ -82,8 +100,7 @@
 
 	<div class="surface-module flex flex-col gap-2 rounded-2xl p-4 sm:p-5" data-testid="access-shared-by-me">
 		<h3 class="label-mono">{t('access.sharedByMe')}</h3>
-		{#if !grantsLoaded}<p class="text-muted-foreground text-sm">{t('access.sharedByMe.loading')}</p>
-		{:else if outgoing.length === 0}<p class="text-muted-foreground text-sm">{t('access.sharedByMe.empty')}</p>{/if}
+		{#if outgoing.length === 0}<p class="text-muted-foreground text-sm">{t('access.sharedByMe.empty')}</p>{/if}
 		<ul class="flex flex-col gap-1.5">
 			{#each outgoing as o (o.project.id)}
 				<li class="flex flex-wrap items-center gap-2 text-sm" data-testid="access-outgoing">
@@ -99,11 +116,11 @@
 		<p class="text-muted-foreground text-xs">{t('access.apps.hint')}</p>
 		<div class="flex flex-wrap items-center gap-2 text-sm">
 			<span class="flex-1">{t('access.apps.oauth')}: <strong>{activeOAuth.length === 0 ? t('access.apps.none') : t('access.apps.oauthCount', { count: activeOAuth.length })}</strong></span>
-			<Button size="sm" variant="outline" onclick={() => onopen('verbindungen')}>{t('access.apps.manageOauth')}</Button>
+			<Button size="sm" variant="outline" class="h-auto min-h-8 max-w-full whitespace-normal" onclick={() => onopen('verbindungen')}>{t('access.apps.manageOauth')}</Button>
 		</div>
 		<div class="flex flex-wrap items-center gap-2 text-sm">
 			<span class="flex-1">{t('access.apps.runners')}: <strong>{activeDevices.length === 0 ? t('access.apps.none') : t('access.apps.runnersCount', { count: activeDevices.length })}</strong></span>
-			<Button size="sm" variant="outline" onclick={() => onopen('agenten')}>{t('access.apps.manageRunners')}</Button>
+			<Button size="sm" variant="outline" class="h-auto min-h-8 max-w-full whitespace-normal" onclick={() => onopen('agenten')}>{t('access.apps.manageRunners')}</Button>
 		</div>
 	</div>
 
@@ -111,7 +128,8 @@
 		<h3 class="label-mono">{t('access.security')}</h3>
 		<div class="flex flex-wrap items-center gap-2 text-sm">
 			<span class="flex-1">{t('access.security.passkeys')}: <strong>{activePasskeys.length}</strong> · {t('access.security.sessions')}: <strong>{sessions.length}</strong></span>
-			<Button size="sm" variant="outline" onclick={() => onopen('anmeldung')}>{t('access.security.manage')}</Button>
+			<Button size="sm" variant="outline" class="h-auto min-h-8 max-w-full whitespace-normal" onclick={() => onopen('anmeldung')}>{t('access.security.manage')}</Button>
 		</div>
 	</div>
+	{/if}
 </section>

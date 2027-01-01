@@ -12,6 +12,8 @@ const read = (path: string) => readFileSync(new URL(path, src), 'utf8');
 const FOR_YOU = [
 	'ForYouView',
 	'ForYouMore',
+	'decisions/DecisionStack',
+	'decisions/DecisionCard',
 	...['AccessRequestCard', 'ConfirmationCard', 'DeletionBundleCard', 'QuestionAnswer', 'ReviewActions', 'ReviewDecision', 'ReviewFiles', 'ReviewVariants', 'VariantFile'].map(
 		(name) => `overview/${name}`
 	)
@@ -35,7 +37,6 @@ const REBUILT = [
 	'lib/components/app/GitHubReturnPage.svelte',
 	'routes/setup/+page.svelte',
 	'routes/recover/+page.svelte',
-	'routes/consent/+page.svelte',
 	'routes/confirm-email/+page.svelte',
 	'lib/components/help/AboutPage.svelte',
 	'lib/components/help/ClaudeConnect.svelte',
@@ -80,10 +81,9 @@ const REBUILT = [
 	'lib/components/now/NowTiles.svelte',
 	'lib/components/now/NowWaitingList.svelte',
 	'lib/components/now/ProjectMark.svelte',
-	'lib/components/pipeline/PipelineConnectors.svelte',
+	...files('lib/components/machines/'),
 	'lib/components/pipeline/PipelineDeployments.svelte',
 	'lib/components/pipeline/PipelineEntryFacts.svelte',
-	'lib/components/pipeline/PipelineOverview.svelte',
 	'lib/components/pipeline/PipelineVersions.svelte',
 	'lib/components/seats/BrainOrders.svelte',
 	'lib/components/seats/InstantSeatTile.svelte',
@@ -99,6 +99,7 @@ const REBUILT = [
 	'lib/components/ProjectPage.svelte',
 	'lib/components/ProjectSections.svelte',
 	'lib/components/ProjectChat.svelte',
+	...files('lib/components/timeline/'),
 	...files('lib/components/chat/'),
 	...files('lib/components/assistant/')
 ];
@@ -187,7 +188,7 @@ it('the test push button may wrap its label', () => {
 });
 
 it('the catalog offers every building block', () => {
-	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'count-screen', 'check-toggle', 'swatch', 'radio', 'tabs', 'dot-glyph', 'stepper', 'toast', 'question', 'tick-slider', 'message', 'image-crop'])
+	for (const name of ['lock-note', 'button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'count-screen', 'check-toggle', 'swatch', 'radio', 'dot-glyph', 'stepper', 'toast', 'question', 'tick-slider', 'message', 'image-crop', 'route-mark', 'flow-map'])
 		expect(existsSync(new URL(`lib/components/ui/${name}/index.ts`, src)), name).toBe(true);
 });
 

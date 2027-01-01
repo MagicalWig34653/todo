@@ -1,12 +1,10 @@
 // German strings of the seat overview "Plätze" (contracts/seats.yaml, lib/seats.ts, components/seats/*).
 export const deSeats = {
 	'seats.title': 'Plätze',
-	'seats.hint': 'Welche Plätze belegt, frei oder gesperrt sind.',
 	'seats.hiddenRunning': '{count} weitere belegt, ohne Platzzeile',
 	'seats.loading': 'Plätze werden geladen …',
 	'seats.error': 'Die Plätze konnten nicht geladen werden.',
 	'seats.errorStale': 'Aktualisierung fehlgeschlagen, es wird der letzte bekannte Stand gezeigt.',
-	'seats.retry': 'Erneut versuchen',
 	'seats.empty': 'Noch keine Plätze',
 	'seats.emptyHint': 'Hier erscheinen Plätze, sobald in deinem Konto welche belegt sind oder jemand aus deinen Teams seine Plätze mit dir teilt.',
 	'seats.lastReport': 'Letzte Meldung vor {duration}',
@@ -31,7 +29,6 @@ export const deSeats = {
 	'seats.summary': '{free} von {total} Plätzen frei · {running} belegt',
 	'seats.summaryOne': '{free} von 1 Platz frei · {running} belegt',
 	'seats.summaryBlocked': '{blocked} gesperrt',
-	'seats.summaryAssigned': '{assigned} Karte gewählt',
 	'seats.summaryLabel': 'Zusammenfassung',
 	'seats.group.claude': 'Claude-Plätze',
 	'seats.group.claudeOne': 'Claude-Platz',

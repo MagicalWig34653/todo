@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { auth } from '#lib/auth.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { describeError } from '#lib/errors.js';
@@ -141,7 +142,7 @@
 
 <div class="flex flex-col gap-4" data-testid="server-settings-{category}">
 	{#if !overview && !failedToLoad}
-		<p class="text-muted-foreground text-sm">{t('admin.server.loading')}</p>
+		<LoadingPlaceholder label={t('admin.server.loading')} testid="server-settings-page-loading" blocks={['col-span-2 h-10']} />
 	{/if}
 	{#if overview}
 		{#if lastError && overview.lastError}<p class="bg-warning-soft text-warning rounded-lg px-3 py-2 text-sm" role="status" data-testid="server-last-error">{t('admin.server.lastError')}</p>{/if}

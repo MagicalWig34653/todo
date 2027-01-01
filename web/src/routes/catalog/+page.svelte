@@ -1,9 +1,11 @@
 <script lang="ts">
+	let swiped = $state<string | null>(null);
 	import { onMount, type Snippet } from 'svelte';
 	import { Avatar } from '#lib/components/ui/avatar/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Dial } from '#lib/components/ui/dial/index.js';
+	import { ModeTag, ZergButton, ZergFacts, ZergSurface } from '#lib/components/ui/task-mode/index.js';
 	import { Legend } from '#lib/components/ui/legend/index.js';
 	import { DotText } from '#lib/components/ui/dot-text/index.js';
 	import { Radio } from '#lib/components/ui/radio/index.js';
@@ -16,11 +18,11 @@
 	import { Answer, ChoicePicker, Choices, Question } from '#lib/components/ui/question/index.js';
 	import { Stepper } from '#lib/components/ui/stepper/index.js';
 	import { TickSlider } from '#lib/components/ui/tick-slider/index.js';
+	import { SwipeDeck } from '#lib/components/ui/swipe-deck/index.js';
 	import { Toast } from '#lib/components/ui/toast/index.js';
 	import { CheckToggle } from '#lib/components/ui/check-toggle/index.js';
 	import { CountScreen } from '#lib/components/ui/count-screen/index.js';
 	import { Swatch } from '#lib/components/ui/swatch/index.js';
-	import { Tabs } from '#lib/components/ui/tabs/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Dialog } from '#lib/components/ui/dialog/index.js';
 	import { DotDisplay } from '#lib/components/ui/dot-display/index.js';
@@ -29,7 +31,11 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { ImageCrop } from '#lib/components/ui/image-crop/index.js';
 	import { Message } from '#lib/components/ui/message/index.js';
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { RouteMark } from '#lib/components/ui/route-mark/index.js';
+	import { FlowMap } from '#lib/components/ui/flow-map/index.js';
 	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
+	import { ResizeHandle } from '#lib/components/ui/resize-handle/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { actionSlots, type FileAction } from '#lib/deploy.js';
 	import { t } from '#lib/i18n/index.js';
@@ -49,7 +55,6 @@
 	];
 	let signChoice = $state<Record<string, FileAction>>({ new: 'upload', changed: 'fetch', conflict: 'skip', server: 'skip' });
 	const look = (): Look => (document.documentElement.classList.contains('dark') ? 'dark' : document.documentElement.classList.contains('cream') ? 'cream' : 'light');
-	let chosenTab = $state<'tasks' | 'overview' | 'chat'>('tasks');
 	let mode = $state<Look>('light');
 	let range = $state<'week' | 'month' | 'year'>('week');
 	let view = $state<'board' | 'list'>('board');
@@ -65,7 +70,7 @@
 	let yesNo = $state<string | null>(null);
 	let picked = $state<string | null>(null);
 	const choices = ['Als Fenster an der Seite', 'Auf einer eigenen Seite'];
-	const glyphNames: Record<GlyphName, string> = { left: 'Links', right: 'Rechts', dash: 'Nichts', bang: 'Achtung', trash: 'Löschen' };
+	const glyphNames: Record<GlyphName, string> = { left: 'Links', right: 'Rechts', dash: 'Nichts', bang: 'Achtung', check: 'Erledigt', trash: 'Löschen' };
 
 	const ranges = [
 		{ value: 'week', label: 'Woche' },
@@ -95,7 +100,32 @@
 		waiting = true;
 		setTimeout(() => (waiting = false), 1600);
 	}
+	let columnWidth = $state(220);
 </script>
+
+{#snippet decks()}
+	<div class="grid gap-4 sm:grid-cols-2">
+		<SwipeDeck behind={2} labels={{ yes: 'Ja', no: 'Nein', later: 'Später' }} onswipe={(a) => (swiped = a)}>
+			<Card><div data-swipe-handle><span class="font-semibold">Stapel mit zwei Karten dahinter</span></div><p class="text-muted-foreground text-sm" data-testid="swiped">{swiped ?? 'Nach rechts, links oder unten ziehen.'}</p></Card>
+		</SwipeDeck>
+		<SwipeDeck labels={{ later: 'Später' }} onswipe={() => undefined}>
+			<Card><div data-swipe-handle><span class="font-semibold">Letzte Karte, nur „Später“</span></div></Card>
+		</SwipeDeck>
+	</div>
+{/snippet}
+
+{#snippet taskModes()}
+	<div class="flex flex-wrap items-center gap-3">
+		<ModeTag mode="fast" />
+		<ModeTag mode="zerg" />
+		<ZergButton label="Zerg it" />
+	</div>
+	<div class="relative isolate flex flex-col gap-3 rounded-2xl p-4" data-zerg>
+		<ZergSurface />
+		<ZergSurface strip />
+		<ZergFacts agents={7} quotaPercent={12} />
+	</div>
+{/snippet}
 
 {#snippet block(id: string, title: string, note: string, code: string, body: Snippet)}
 	<section class="flex min-w-0 flex-col gap-3" data-testid={`block-${id}`} {id}>
@@ -163,6 +193,7 @@
 		<div class="flex flex-wrap items-center gap-3">
 			<Button onclick={load} loading={waiting} data-testid="key-try">Ausprobieren</Button>
 			<Button variant="secondary">Nebentaste</Button>
+			<Button variant="talk">Antworten</Button>
 			<Button variant="destructive">Löschen</Button>
 			<Button variant="ghost">Flach</Button>
 			<Button variant="link">Verweis</Button>
@@ -407,18 +438,26 @@
 					<CardQuestion prompt="" compact />
 				</Card>
 			{/snippet}
+			{#snippet alarmCard()}
+				<Card lifts signal class="flex w-full flex-col gap-2">
+					<span class="font-semibold" data-title>Sicherheitsalarme: Mac und VM132</span>
+					<CardQuestion alarm prompt="Neue Anmeldung an deinem Mac. Warst du das?" onanswer={() => {}} />
+				</Card>
+			{/snippet}
 			{#snippet dropBox()}<DropSlot class="w-full" data-testid="drop-slot-box" />{/snippet}
 			{#snippet dropLine()}<DropSlot line class="w-full" data-testid="drop-slot-line" />{/snippet}
 			{@render state('Offen', openCard)}
 			{@render state('Erledigt', doneCard)}
 			{@render state('Beim Verschieben', movingCard)}
 			{@render state('Mit Frage', askingCard)}
+			{@render state('Sicherheitsalarm', alarmCard)}
 			{@render state('Mit Frage, schmale Karte', askingNarrow)}
 			{@render state('Ablagestelle, leere Spalte', dropBox)}
 			{@render state('Ablagestelle, zwischen Karten', dropLine)}
 		</div>
 	{/snippet}
 	{@render block('task-card', 'Karte mit Zustand', 'Gelber Rand: wartet auf dich. Roter Rand: zu spät. Schraffiert: in Prüfung. Erledigt: leise Schrift.', '<Card lifts signal hatched>…</Card>  <CheckToggle checked priority={2} />', stateCards)}
+	{@render block('task-mode', 'Kartenmodus', 'Schnellspur als Marke; Zerg als laute Taste, bewegter violetter Grund und nur gemeldete Zahlen. Bei „Bewegung reduzieren“ steht alles still.', '<ModeTag mode="fast" /> <ZergButton label="Zerg it" />', taskModes)}
 
 	{#snippet steppers()}
 		<div class="flex flex-wrap items-start gap-x-8 gap-y-4">
@@ -709,24 +748,41 @@
 	{/snippet}
 	{@render block('image-crop', 'Ausschnitt', 'Ziehen oder Pfeiltasten; der Kreis zeigt, was rund zu sehen ist.', '<ImageCrop src={url} bind:crop label="Bildausschnitt" />', crops)}
 
-	{#snippet tabRow()}
-		<Tabs
-			class="w-fit"
-			items={[{ value: 'tasks', label: 'Aufgaben' }, { value: 'overview', label: 'Überblick' }, { value: 'chat', label: 'Chat' }]}
-			value={chosenTab}
-			label="Beispielreiter"
-			testid="tabs-try"
-			onchange={(value) => (chosenTab = value)}
-		>
-			{#snippet extra(value)}
-				{#if value === 'chat'}<Badge variant="count">2</Badge>{/if}
-			{/snippet}
-		</Tabs>
-	{/snippet}
-	{@render block('tabs', 'Reiter', 'Zwischen den Bereichen einer Seite wechseln, auch mit den Pfeiltasten.', '<Tabs items={parts} value={part} label="Bereiche" testid="part" onchange={choose} />', tabRow)}
-
 	{#snippet empties()}
 		<EmptyState title="Noch keine Aufgaben. Lege mit „Neue Aufgabe“ die erste an." />
+		<EmptyState plain title="Gerade ist nichts unterwegs." />
 	{/snippet}
-	{@render block('empty-state', 'Leerer Zustand', 'Ein Satz: was fehlt und was man tut.', '<EmptyState title="Noch keine Aufgaben. …" />', empties)}
+	{@render block('empty-state', 'Leerer Zustand', 'Ein Satz: was fehlt und was man tut. In einer Kachel ohne grauen Kasten (plain).', '<EmptyState title="Noch keine Aufgaben. …" />', empties)}
+
+	{#snippet locks()}
+		<LockNote sentence="Dafür brauchst du Bearbeiten. Du hast Lesen. Kim verwaltet das Projekt." />
+	{/snippet}
+	{@render block('lock-note', 'Sperre mit Satz', 'Steht dort, wo etwas gesperrt ist: was fehlt und wer es ändern kann. Immer sichtbar, nie nur als Tooltip.', '<LockNote sentence={needSentence(project, "edit")} />', locks)}
+	{#snippet routes()}
+		<div class="flex flex-wrap items-center gap-4 text-sm font-bold">
+			<span class="text-route-api inline-flex items-center gap-2"><RouteMark route="api" />Assistent · API</span>
+			<span class="text-route-runner inline-flex items-center gap-2"><RouteMark route="runner" />Assistent · Runner</span>
+			<span class="text-muted-foreground inline-flex items-center gap-2"><RouteMark route="api" muted />Geht gerade nicht</span>
+		</div>
+	{/snippet}
+	{@render block('swipe-deck', 'Kartenstapel', 'Die oberste Karte, dahinter höchstens zwei Kanten. Wischen nur, wo ein Wort dazu steht; Tasten und Vorlesen nutzen die Knöpfe.', '<SwipeDeck behind={2} labels={{ yes: \'Ja\' }} onswipe={decide}>…</SwipeDeck>', decks)}
+	{@render block('route-mark', 'Antwortweg', 'API violett mit Wolke, Runner türkis mit Laptop; das Wort steht immer daneben.', '<RouteMark route="api" />', routes)}
+
+	{#snippet flow()}
+		<FlowMap
+			figures={[{ key: 'working', value: 2, label: 'laufen' }, { key: 'waiting', value: 1, label: 'wartet' }]}
+			sources={[{ key: 'garden', label: 'Garten', sub: '2 laufen' }]}
+			targets={[{ key: 'laptop', label: 'Laptop', sub: '2 laufen', icon: 'laptop' }]}
+			links={[{ from: 'garden', to: 'laptop', waiting: false }]}
+			selected={null} onselect={() => {}} sourceLabel="Projekte" targetLabel="Rechner" legend={{ running: 'läuft', waiting: 'wartet auf Platz' }} />
+	{/snippet}
+	{#snippet resizing()}
+		<div class="surface-well relative rounded-xl p-3 text-sm" style:width={`${columnWidth}px`} data-testid="resize-column">
+			Breite {columnWidth} px
+			<ResizeHandle value={columnWidth} min={160} max={320} label="Breite der Spalte" onresize={(v) => (columnWidth = v)} onreset={() => (columnWidth = 220)} />
+		</div>
+	{/snippet}
+	{@render block('resize-handle', 'Breite ziehen', 'Am rechten Rand einer Spalte: ziehen, Pfeiltasten, Pos1 und Ende; Doppelklick oder Eingabetaste stellt den Standard her.', '<ResizeHandle value={width} min={200} max={420} label="Breite" onresize={set} onreset={reset} />', resizing)}
+
+	{@render block('flow-map', 'Flussbild', 'Zahlen oben, darunter gepunktete Linien von links nach rechts; Antippen eines Knotens wählt ihn.', '<FlowMap … />', flow)}
 </main>

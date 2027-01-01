@@ -1,4 +1,7 @@
 <script lang="ts">
+	import ProductionMark from './ProductionMark.svelte';
+	import { needSentence } from '#lib/lockSentences.js';
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { tick, untrack } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
 	import { can, roleOf } from '#lib/access.js';
@@ -196,10 +199,7 @@
 	{#if status === 'loading'}
 		<Card loading aria-label={t('deploy.loading')} />
 	{:else if status === 'failed'}
-		<div class="flex flex-wrap items-center gap-2" role="alert">
-			<span>{t('deploy.loadFailed')}</span>
-			<Button size="sm" variant="outline" onclick={() => void load()}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={t('deploy.loadFailed')} onretry={load} />
 	{:else if editing}
 		<form bind:this={formEl} class="flex min-w-0 flex-col gap-4" novalidate data-testid="deploy-form" onsubmit={(e) => { e.preventDefault(); void save(); }}>
 			<h3 class="font-semibold">{existing ? t('deploy.form.edit', { name: existing.name }) : t('deploy.form.new')}</h3>
@@ -242,6 +242,13 @@
 					<label class="text-sm font-medium" for={fid('user')}>{t('deploy.form.username')}</label>
 					<Input id={fid('user')} autocomplete="off" autocapitalize="none" spellcheck={false} bind:value={form.username} />
 				</div>
+				{#if form.protocol !== 'sftp'}
+					<div class="flex min-w-0 flex-col gap-1 sm:col-span-2">
+						<label class="text-sm font-medium" for={fid('limit')}>{t('deploy.form.maxConnections')}</label>
+						<Input id={fid('limit')} inputmode="numeric" autocomplete="off" aria-describedby={fid('limit-h')} bind:value={form.maxConnections} />
+						<p class="text-muted-foreground text-xs" id={fid('limit-h')}>{t('deploy.form.maxConnectionsHint')}</p>
+					</div>
+				{/if}
 				<div class="flex flex-col gap-1.5 sm:col-span-2">
 					<label class="text-sm font-medium" for={fid('health')}>{t('deploy.form.healthURL')}</label>
 					<Textarea id={fid('health')} rows={3} autocomplete="off" maxlength={8192} aria-describedby={fid('health-h')} bind:value={form.healthURL} />
@@ -349,7 +356,7 @@
 		<p class="text-muted-foreground text-sm">{t('deploy.intro')}</p>
 		<p class="text-muted-foreground text-xs">{t('deploy.agentsNote')}</p>
 		{#if !canManage}
-			<p class="surface-well rounded-2xl p-3 text-sm" data-testid="deploy-readonly">{t('deploy.readonly')} {t('deploy.deployRight')}</p>
+			<p class="surface-well rounded-2xl p-3 text-sm" data-testid="deploy-readonly">{needSentence(project, 'manage')} {t('deploy.deployRight')}</p>
 		{/if}
 
 		{#if targets.length === 0}
@@ -362,13 +369,14 @@
 						<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
 							<Server class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
 							<span class="min-w-0 font-medium [overflow-wrap:anywhere]" data-testid="deploy-name">{target.name}</span>
-							<Badge variant={target.stage === 'prod' ? 'warning' : 'outline'} data-testid="deploy-stage">{stageLabel(target.stage)}</Badge>
+							{#if target.stage === 'prod'}<ProductionMark testID="deploy-stage" />
+							{:else}<Badge variant="outline" data-testid="deploy-stage">{stageLabel(target.stage)}</Badge>{/if}
 							<Badge variant="outline" data-testid="deploy-protocol">{protocolLabel(target.protocol)}</Badge>
 							{#if target.protocol === 'ftp'}
 								<Badge variant="destructive" data-testid="deploy-ftp-badge"><ShieldAlert aria-hidden="true" />{t('deploy.ftpBadge')}</Badge>
 							{/if}
 						</div>
-						<p class="text-muted-foreground font-mono text-xs [overflow-wrap:anywhere]" data-testid="deploy-endpoint">{endpointLabel(target)}</p>
+						<p class="text-muted-foreground font-mono text-xs [overflow-wrap:anywhere]" data-testid="deploy-endpoint">{#each endpointLabel(target).match(/[^@/]*[@/]?/g) ?? [] as part, i (i)}{part}<wbr />{/each}</p>
 						{#if target.protocol === 'sftp'}
 							<p class={['flex items-center gap-1.5 text-xs font-medium', target.hostKey.confirmed ? 'text-success' : 'text-warning']}>
 								{#if target.hostKey.confirmed}<ShieldCheck class="size-3.5 shrink-0" aria-hidden="true" />{:else}<ShieldAlert class="size-3.5 shrink-0" aria-hidden="true" />{/if}

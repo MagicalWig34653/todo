@@ -80,6 +80,7 @@ public func configureDatabase(_ app: Application, settings: DatabaseSettings) th
     app.databases.middleware.use(ChannelStampMiddleware<TodoTask>())
     app.databases.middleware.use(ChannelStampMiddleware<ActivityEvent>())
     app.databases.middleware.use(ChannelStampMiddleware<ProjectActivityEvent>())
+    app.databases.middleware.use(DoneTaskModeMiddleware())
     app.databases.middleware.use(SyncProjectMiddleware())
     app.databases.middleware.use(SyncTaskMiddleware())
     app.databases.middleware.use(SyncColumnMiddleware())
@@ -93,6 +94,10 @@ public func configureDatabase(_ app: Application, settings: DatabaseSettings) th
 /// Migrations are registered but never run on `serve`; run `App migrate --yes` once per deployment.
 public func configureMigrations(_ app: Application) {
     app.migrations.add(CreateInitialSchema())
+    // Right after the tasks table: every later backfill that reads tasks through the model filters on deleted_at.
+    app.migrations.add(AddTaskTrash())
+    // Early like the trash column: later migrations read cards through the model.
+    app.migrations.add(AddTaskMode())
     app.migrations.add(CreateCollaborationSchema())
 
     app.migrations.add(CreateOAuthSchema())
@@ -115,6 +120,8 @@ public func configureMigrations(_ app: Application) {
     // Before label backfills: the model now selects the optional color field.
     app.migrations.add(AddDiscoveryLabelColor())
     app.migrations.add(CreateSharingSchema())
+    // Before anything later that reads sharing_projects through the model (it now selects agent_start).
+    app.migrations.add(AddAgentStartRule())
     app.migrations.add(CreateAgentSchema())
     configureAttachments(app)
     configureMaintenance(app)
@@ -151,6 +158,7 @@ public func configureMigrations(_ app: Application) {
     configureLiveSessions(app)
     configureSessionStatuses(app)
     configureSeats(app)
+    app.migrations.add(CreateMachineReports())
     configureWebhook(app)
     app.migrations.add(AddAccountLock())
     app.migrations.add(AddPerformanceIndexes())
@@ -165,6 +173,7 @@ public func configureMigrations(_ app: Application) {
     app.migrations.add(BackfillLabelSync())
     app.migrations.add(CreateDotCalls())
     app.migrations.add(CreateUserAvatars())
+    app.migrations.add(AddSelectionSubtrees())
 }
 
 public func configureContent() {

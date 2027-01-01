@@ -114,9 +114,9 @@ final class ConnectionTests: XCTestCase {
             let g0 = try await OAuthGrant.find(gid, on: db); let g = try XCTUnwrap(g0); g.explicitProjects.append(pid); try await g.save(on: db)
             let mgrToken = AuthSupport.randomToken()
             try await UserSession(userID: mgr.requireID(), tokenHash: AuthSupport.hash(mgrToken), expiresAt: Date().addingTimeInterval(3600)).save(on: db)
-            // The owner only reads: no manage, so no list for them.
-            let denied = try await f.test.json(.GET, "/v1/projects/\(pid)/connections", token: f.session).status
-            XCTAssertTrue([HTTPStatus.forbidden, .notFound].contains(denied), "\(denied)")
+            // A reader sees the list (ADR 0055); their own connection in full.
+            let read = try await f.test.json(.GET, "/v1/projects/\(pid)/connections", token: f.session)
+            XCTAssertEqual(read.list?.first?["isOwn"] as? Bool, true, "\(read.status)")
             // The manager sees the connection with the owner's read role and may remove, not add.
             let list = try await f.test.json(.GET, "/v1/projects/\(pid)/connections", token: mgrToken)
             XCTAssertEqual(list.list?.first?["role"] as? String, "read"); XCTAssertEqual(list.list?.first?["isOwn"] as? Bool, false)
@@ -142,11 +142,11 @@ final class ConnectionTests: XCTestCase {
             var rows = try await self.requests(f)
             XCTAssertEqual(rows.count, 0, "unknown projects leave nothing behind")
             let first = try await self.tool(f, "list_tasks", ["projectID": otherPID], access)
-            XCTAssertEqual(first, "not_found", "same answer as for a project that does not exist")
+            XCTAssertEqual(first, notReleased, "the person can read it: the answer says so, unlike for an unknown one")
             let task = TodoTask(ownerID: try f.user.requireID(), projectID: try f.other.requireID(), title: "Hidden")
             try await task.save(on: f.test.app.db)
             let viaTask = try await self.tool(f, "get_task", ["id": try task.requireID().uuidString], access)
-            XCTAssertEqual(viaTask, "not_found")
+            XCTAssertEqual(viaTask, notReleased)
             rows = try await self.requests(f)
             XCTAssertEqual(rows.count, 1); XCTAssertEqual(rows[0].count, 1, "repeats inside the flood interval are not counted")
             XCTAssertEqual(rows[0].state, "open")
@@ -198,7 +198,7 @@ final class ConnectionTests: XCTestCase {
             XCTAssertEqual(tmp13, "granted")
             // The agent now reads the project.
             let ok = try await self.tool(f, "list_tasks", ["projectID": otherPID.uuidString], access)
-            XCTAssertNotEqual(ok, "not_found")
+            XCTAssertNotEqual(ok, notReleased)
             let tmp14 = ((try await f.test.json(.GET, "/v1/feed", token: f.session)).body?["accessRequests"] as? [Any])?.count
             XCTAssertEqual(tmp14, 0)
             // Withdraw it again, ask again: ignored notices stay quiet but are counted.

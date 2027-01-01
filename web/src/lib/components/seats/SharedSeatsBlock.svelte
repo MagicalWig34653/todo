@@ -41,7 +41,7 @@
 		<div class="flex flex-col gap-1">
 			<div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
 				<h3 id={headingID} class="text-lg font-semibold [overflow-wrap:anywhere]" data-testid="seats-shared-title">{sharedTitle(block)}</h3>
-				<span class="text-muted-foreground text-[13px]" data-testid="seats-shared-last-report">{lastReportText(block.updatedAt, ref)}</span>
+				<span class="text-muted-foreground text-[0.8125rem]" data-testid="seats-shared-last-report">{lastReportText(block.updatedAt, ref)}</span>
 			</div>
 			<p class="text-muted-foreground text-sm [overflow-wrap:anywhere]" data-testid="seats-shared-intro">{sharedIntroText(block)}</p>
 		</div>

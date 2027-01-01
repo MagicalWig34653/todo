@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, type ForMe, type Question, type Review, type Task } from '../src/lib/api';
 import {
-	candidatesFor, defaultSegment, forMeCount, lacksResponsibility, mayDecideReview, mayHandOverQuestion, mayHandOverReview, minePlans, mineOnly,
+	candidatesFor, defaultSegment, forMeCount, lacksResponsibility, mayDecideReview, missingRole, mayHandOverQuestion, mayHandOverReview, minePlans, mineDecisions, mineOnly,
 	needResponsibility, responsibleName, settleForMe
 } from '../src/lib/assignment';
 import { createDraftTask, type CardDraft } from '../src/lib/cardDraft';
@@ -42,6 +42,13 @@ describe('who may decide or hand over', () => {
 		expect(mayDecideReview(null, 'b', 'edit')).toBe(true);
 		expect(mayDecideReview(undefined, 'b', 'read')).toBe(true);
 	});
+	it('names the role a control needs, and leaves an unknown project to the server', () => {
+		expect(missingRole({ role: 'read' }, 'comment')).toBe('comment');
+		expect(missingRole({ role: 'comment' }, 'comment')).toBeNull();
+		expect(missingRole({ role: 'comment' }, 'edit')).toBe('edit');
+		expect(missingRole({ role: 'manage' }, 'edit')).toBeNull();
+		expect(missingRole(undefined, 'edit')).toBeNull();
+	});
 	it('hands a review over with edit; a named one only by that person or the management; runner items never', () => {
 		expect(mayHandOverReview({ reviewerID: null, meID: 'b', role: 'edit' })).toBe(true);
 		expect(mayHandOverReview({ reviewerID: null, meID: 'b', role: 'comment' })).toBe(false);
@@ -49,12 +56,10 @@ describe('who may decide or hand over', () => {
 		expect(mayHandOverReview({ reviewerID: 'a', meID: 'a', role: 'edit' })).toBe(true);
 		expect(mayHandOverReview({ reviewerID: 'a', meID: 'b', role: 'manage' })).toBe(true);
 		expect(mayHandOverReview({ reviewerID: 'a', meID: 'a', role: 'comment' })).toBe(false);
-		expect(mayHandOverReview({ reviewerID: null, meID: 'b', role: 'manage', runner: true })).toBe(false);
 	});
-	it('hands a question over with edit only, runner questions never', () => {
+	it('hands a question over with edit only, also those of agent runs', () => {
 		expect(mayHandOverQuestion('edit')).toBe(true);
 		expect(mayHandOverQuestion('comment')).toBe(false);
-		expect(mayHandOverQuestion('manage', true)).toBe(false);
 	});
 });
 
@@ -156,14 +161,14 @@ describe('responsibility of a feed entry', () => {
 	const question = { id: 'q', assigneeID: 'b', agentQuestionID: null } as unknown as Question;
 
 	it('uses the listed review or question', () => {
-		expect(needResponsibility(need({ kind: 'review', reviewID: 'r' }), undefined, review)).toEqual({ kind: 'review', id: 'r', assigneeID: 'a', assigneeName: 'Anna', runner: true });
-		expect(needResponsibility(need({ kind: 'question', questionID: 'q', assigneeName: 'Ben' }), question)).toEqual({ kind: 'question', id: 'q', assigneeID: 'b', assigneeName: 'Ben', runner: false });
+		expect(needResponsibility(need({ kind: 'review', reviewID: 'r' }), undefined, review)).toEqual({ kind: 'review', id: 'r', assigneeID: 'a', assigneeName: 'Anna' });
+		expect(needResponsibility(need({ kind: 'question', questionID: 'q', assigneeName: 'Ben' }), question)).toEqual({ kind: 'question', id: 'q', assigneeID: 'b', assigneeName: 'Ben' });
 	});
 	it('falls back to the feed when the capped list does not reach an old entry', () => {
 		const old = need({ kind: 'review', reviewID: 'old', concernsMe: false, assigneeID: 'a', assigneeName: 'Anna', actor: { type: 'Integration', id: 'i' } });
-		expect(needResponsibility(old)).toEqual({ kind: 'review', id: 'old', assigneeID: 'a', assigneeName: 'Anna', runner: false });
+		expect(needResponsibility(old)).toEqual({ kind: 'review', id: 'old', assigneeID: 'a', assigneeName: 'Anna' });
 		const run = need({ kind: 'question', questionID: 'rq', concernsMe: true, actor: { type: 'Run', id: 'r' } });
-		expect(needResponsibility(run)).toEqual({ kind: 'question', id: 'rq', assigneeID: undefined, assigneeName: undefined, runner: true });
+		expect(needResponsibility(run)).toEqual({ kind: 'question', id: 'rq', assigneeID: undefined, assigneeName: undefined });
 	});
 	it('knows nothing from the feed of an older server, and nothing about other kinds', () => {
 		expect(needResponsibility(need({ kind: 'review', reviewID: 'r' }))).toBeNull();
@@ -184,5 +189,22 @@ describe('server without responsibility', () => {
 		expect(await lacksResponsibility(new ApiError(500), () => (asked++, missing()))).toBe(false);
 		expect(asked).toBe(0);
 		expect(await lacksResponsibility(new ApiError(404), () => Promise.reject(new ApiError(500)))).toBe(false);
+	});
+});
+
+// Card 229A5A87: "Meine" shows questions, reviews and plans as one list by date, newest first.
+describe('mineDecisions', () => {
+	const at = (day: number) => `2026-12-0${day}T10:00:00Z`;
+	const q = (id: string, day: number, blocking = false) => ({ id, createdAt: at(day), blocking }) as Question;
+	const r = (id: string, day: number) => ({ id, taskID: `t-${id}`, createdAt: at(day) }) as Review;
+	const plan = (id: string, day: number) => ({ id, kind: 'plan', createdAt: at(day) }) as ForYouNeed;
+	const ids = (list: ReturnType<typeof mineDecisions>) => list.map((x) => x.item.id);
+
+	it('mixes the three kinds by date; blocking does not move a question up', () => {
+		const mine = { questions: [q('q1', 1, true), q('q4', 4)], reviews: [r('r2', 2), r('r5', 5)] };
+		expect(ids(mineDecisions(mine, [plan('p3', 3)]))).toEqual(['r5', 'q4', 'p3', 'r2', 'q1']);
+	});
+	it('is empty without "for me"', () => {
+		expect(mineDecisions(null, [])).toEqual([]);
 	});
 });

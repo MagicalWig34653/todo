@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { api, type IssuedRecovery } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
@@ -23,7 +24,7 @@
 	}
 </script>
 
-<div class="bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-card sm:p-5" data-testid="recovery-issue">
+<div class="surface-module flex flex-col gap-3 rounded-2xl p-4 sm:p-5" data-testid="recovery-issue">
 	<h3 class="text-base font-semibold">{t('account.recovery')}</h3>
 	<p class="text-muted-foreground text-xs">{t('account.recovery.hint')}</p>
 	<form class="flex gap-2" onsubmit={issue}>
@@ -31,7 +32,7 @@
 		<Button type="submit" size="lg">{t('account.recovery.issue')}</Button>
 	</form>
 	<label class="flex items-start gap-2 text-sm">
-		<input type="checkbox" class="mt-0.5 size-[18px]" bind:checked={sendEmail} data-testid="recovery-send-email" aria-describedby="recovery-mail-warn" />
+		<Checkbox class="mt-0.5" bind:checked={sendEmail} data-testid="recovery-send-email" aria-describedby="recovery-mail-warn" />
 		<span>{t('account.recovery.sendEmail')}<span id="recovery-mail-warn" class="text-muted-foreground block text-xs">{t('account.recovery.sendEmailWarn')}</span></span>
 	</label>
 	{#if issued}

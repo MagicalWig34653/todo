@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { readForYou, type ForYouShown } from '#lib/pageReads.js';
 	import { Ticks } from '#lib/components/ui/ticks/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -9,12 +10,17 @@
 	import ReviewActions from './overview/ReviewActions.svelte';
 	import ForYouMore from './ForYouMore.svelte';
 	import Timestamp from './Timestamp.svelte';
-	import { onDestroy, onMount, tick } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { api, ApiError, type ForMe, type Question, type Review, type RoleAsk, type AssistantAdminOverview } from '#lib/api.js';
-	import { roleOf } from '#lib/access.js';
-	import { defaultSegment, forMeCount, MAX_LIST_LIMIT, mayDecideReview, minePlans, needResponsibility, settleForMe, type Segment } from '#lib/assignment.js';
+	import { defaultSegment, forMeCount, MAX_LIST_LIMIT, mineDecisions, minePlans, needResponsibility, settleForMe, type Segment } from '#lib/assignment.js';
+	import { decideLock } from '#lib/lockSentences.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
+	import DecisionStack from './decisions/DecisionStack.svelte';
+	import type { StackRef } from '#lib/decisionStack.js';
+	import { requestRefs } from '#lib/stackRequests.js';
+	import { theme } from '#lib/theme.svelte.js';
+	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { cardOfConfirmation, cardOfNeed, cardOfPost, cardTabOfNeed, cardTabOfPost, uniqueCards, type CardRef } from '#lib/cardRef.js';
 	import { actionRequest, appendPosts, mergeFirstPage, needDetailText, needInputKind, previewParts, needKindKey, postTitleKey, type ActionRequest, type ForYouAccessRequest, type ForYouAction, type ForYouConfirmation, type ForYouImage, type ForYouNeed, type ForYouPage, type ForYouPost } from '#lib/forYou.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
@@ -58,6 +64,7 @@
 	const seen = seenView<ForYouShown>('forYou');
 	let needs = $state<ForYouNeed[]>(seen?.needs ?? []);
 	let needsTotal = $state(seen?.needsTotal ?? 0);
+	let cutPlans = $state<ForYouNeed[]>(seen?.cutPlans ?? []);
 	let confirmations = $state<ForYouConfirmation[]>(seen?.confirmations ?? []);
 	/** Requests decided on this page stay visible with their outcome until the page is left. */
 	let decided = $state<Record<string, { item: ForYouConfirmation; result: ActionRequest }>>({});
@@ -69,11 +76,16 @@
 	]);
 	let bundles = $state<DeletionBundle[]>(seen?.bundles ?? []);
 	/** Decided bundles stay with their outcome until the page is left; what was left open comes back as its own entry. */
-	let decidedBundles = $state<{ item: DeletionBundle; outcome: { decision: Decision; results: DecisionResult[] } }[]>([]);
+	let decidedBundles = $state<{ id: string; item: DeletionBundle; outcome: { decision: Decision; results: DecisionResult[] } }[]>([]);
+	/** A decided card keeps its place (and its outcome) in the stack; what is still open of the same bundle gets an id of its own. */
+	const openID = (key: string) => {
+		const before = decidedBundles.filter((d) => d.item.key === key).length;
+		return before ? `${key}:${before}` : key;
+	};
 	const bundleCards = $derived([
-		...failedBundles.map((f) => ({ id: f.item.key, item: f.item, outcome: null, note: f.note })),
-		...bundles.filter((b) => !failedBundles.some((f) => f.item.key === b.key)).map((item) => ({ id: item.key, item, outcome: null, note: null })),
-		...decidedBundles.map((d) => ({ id: `${d.item.key}:${d.outcome.results[0]?.id}`, item: d.item, outcome: d.outcome, note: null }))
+		...decidedBundles.map((d) => ({ id: d.id, item: d.item, outcome: d.outcome, note: null })),
+		...failedBundles.map((f) => ({ id: openID(f.item.key), item: f.item, outcome: null, note: f.note })),
+		...bundles.filter((b) => !failedBundles.some((f) => f.item.key === b.key)).map((item) => ({ id: openID(item.key), item, outcome: null, note: null }))
 	]);
 	let accessRequests = $state<ForYouAccessRequest[]>(seen?.accessRequests ?? []);
 	/** Role requests of people in projects this account manages (card Chat 10a, N1). */
@@ -104,10 +116,11 @@
 	/** "Für mich" (`GET /v1/for-me`); null on servers without it, then only "Alle" exists. */
 	let mine = $state<ForMe | null>(seen?.mine ?? null);
 	/** Waiting plans of own cards: the feed entry itself, `GET /v1/for-me` has no plans. */
-	const myPlans = $derived(minePlans(needs, mine));
+	const myPlans = $derived(minePlans([...needs, ...cutPlans], mine));
 	const mineCount = $derived(forMeCount(mine, myPlans));
+	const decisions = $derived(mineDecisions(mine, myPlans));
 	/** Chosen once the first answer is there and only changed by the person afterwards. */
-	let chosen = $state<Segment | null>(seen?.mine ? defaultSegment(forMeCount(seen.mine, minePlans(seen.needs, seen.mine))) : null);
+	let chosen = $state<Segment | null>(seen?.mine ? defaultSegment(forMeCount(seen.mine, minePlans([...seen.needs, ...(seen.cutPlans ?? [])], seen.mine))) : null);
 	const segment = $derived<Segment>(mine ? (chosen ?? 'all') : 'all');
 	/** The last view's default only paints the first frame: the first fresh answer decides, unless the person picked. */
 	let settled = false;
@@ -115,14 +128,38 @@
 	let questions = $state<Question[]>(seen?.questions ?? []);
 	let reviews = $state<Review[]>(seen?.reviews ?? []);
 	const mineCards = $derived<CardRef[]>(
-		mine ? [...mine.questions.map((q) => ({ type: 'question' as const, id: q.id })), ...mine.reviews.map((r) => ({ type: 'review' as const, id: r.taskID })), ...myPlans.map(cardOfNeed), ...mine.tasks.map((x) => ({ type: 'task' as const, id: x.id }))] : []
+		mine ? [...decisions.map((d) => (d.kind === 'question' ? { type: 'question' as const, id: d.item.id } : d.kind === 'review' ? { type: 'review' as const, id: d.item.taskID } : cardOfNeed(d.item))), ...mine.tasks.map((x) => ({ type: 'task' as const, id: x.id }))] : []
+	);
+	/** Questions, reviews and plans are in the stack; blocked and due work is not a decision. */
+	const otherNeeds = $derived(needs.filter((n) => n.kind !== 'question' && n.kind !== 'review' && n.kind !== 'plan'));
+	const myTasks = $derived(mine?.tasks ?? []);
+	/** Requests with controls of their own take their place in the stack by their time. */
+	const extras = $derived<StackRef[]>([
+		...requestRefs({
+			confirmations: confirmationCards.map((c) => ({ item: c.item, done: !!c.result })),
+			bundles: bundleCards.map((b) => ({ id: b.id, item: b.item, done: !!b.outcome })),
+			access: accessRequests,
+			roles: roleAsks
+		}),
+		...assistantAsks.map((a) => ({ id: `assistant:${a.id}`, createdAt: a.createdAt, label: t('stack.request.assistant') }))
+	]);
+	/** Whether the stack shows anything; null until it has loaded. */
+	let stackShows = $state<boolean | null>(null);
+	const besideStack = $derived(otherNeeds.length > 0 || myTasks.length > 0 || (!!onchat && chatCount > 0));
+	const extraShows = $derived(extras.length > 0);
+	/** Nothing anywhere: one word for the whole page, the stack stays mounted underneath. */
+	const quiet = $derived(
+		posts.length === 0 && !extraShows && waitingOf(workspace.attention).length === 0 &&
+			(theme.decisionStack ? stackShows === false && !besideStack : needs.length === 0 && mineCount === 0 && chatCount === 0)
 	);
 	/** The cards in display order: what the window's up/down arrows step through. */
-	const orderedCards = $derived(uniqueCards([...confirmationCards.map((c) => cardOfConfirmation(c.item)), ...bundleCards.map((b) => ({ type: 'task' as const, id: b.item.taskID })), ...(segment === 'mine' ? mineCards : needs.map(cardOfNeed)), ...posts.map(cardOfPost)]));
-	const roleIn = (projectID: string) => {
-		const project = workspace.projects.find((p) => p.id === projectID);
-		return project ? roleOf(project) : 'read';
-	};
+	const orderedCards = $derived(uniqueCards([
+		...confirmationCards.map((c) => cardOfConfirmation(c.item)),
+		...(theme.decisionStack
+			? [...otherNeeds.map(cardOfNeed), ...myTasks.map((x) => ({ type: 'task' as const, id: x.id }))]
+			: [...bundleCards.map((b) => ({ type: 'task' as const, id: b.item.taskID })), ...(segment === 'mine' ? mineCards : needs.map(cardOfNeed))]),
+		...posts.map(cardOfPost)
+	]));
 	const responsibilityOf = (n: ForYouNeed) => needResponsibility(n, questions.find((q) => q.id === n.questionID), reviews.find((r) => r.id === n.reviewID));
 	/** Stripes mark a review that comes with files or variants to look at. */
 	const hasSomethingToSee = (r: Review | undefined) => !!r && (!!r.attachmentIDs?.length || variantsOf(r).length > 0);
@@ -130,6 +167,9 @@
 	const projectName = (id: string) => workspace.projects.find((p) => p.id === id)?.name ?? '';
 	let next = $state<string | null>(seen?.next ?? null);
 	let loaded = $state(!!seen);
+	/** The records behind the list are there; without them a decision somebody else has to take would flash up. */
+	let listReady = $state(seen?.listed ?? false);
+	const ready = $derived(loaded && (theme.decisionStack || listReady));
 	let unsupported = $state(false);
 	let loading = $state(false);
 	let busy = $state<Set<string>>(new Set());
@@ -144,6 +184,7 @@
 	function adopt(page: ForYouPage) {
 		if (!sameList(needs, page.needsYou)) needs = page.needsYou;
 		needsTotal = page.needsYouTotal;
+		if (!sameList(cutPlans, page.cutPlans ?? [])) cutPlans = page.cutPlans ?? [];
 		if (!sameList(confirmations, page.confirmations ?? [])) confirmations = page.confirmations ?? [];
 		if (!sameList(bundles, page.confirmationBundles ?? [])) bundles = page.confirmationBundles ?? [];
 		if (!sameList(accessRequests, page.accessRequests ?? [])) accessRequests = page.accessRequests ?? [];
@@ -181,19 +222,21 @@
 	async function loadOnce() {
 		try {
 			const stamp = viewStamp();
-			const { page, own, failure, questions: qs, reviews: rs } = await readForYou(api, { questions, reviews });
+			const lists = !theme.decisionStack;
+			const { page, own, failure, questions: qs, reviews: rs } = await readForYou(api, { lists, fallback: { questions, reviews } });
 			// A card decided while this was under way first finishes collapsing, else it vanishes and the next one jumps up.
 			await settle.collapsed();
 			if (!sameList(questions, qs)) questions = qs;
 			if (!sameList(reviews, rs)) reviews = rs;
 			if (own !== undefined && JSON.stringify(own && { ...own, generatedAt: '' }) !== JSON.stringify(mine && { ...mine, generatedAt: '' })) mine = own;
 			if (own && !settled) {
-				chosen = defaultSegment(forMeCount(own, minePlans(page.needsYou, own)));
+				chosen = defaultSegment(forMeCount(own, minePlans([...page.needsYou, ...(page.cutPlans ?? [])], own)));
 				settled = true;
 			}
 			adopt(page);
+			listReady = lists;
 			unsupported = false;
-			rememberView('forYou', { needs, needsTotal, confirmations, bundles, accessRequests, posts, next, mine, questions, reviews } satisfies ForYouShown, stamp);
+			rememberView('forYou', { needs, needsTotal, cutPlans, confirmations, bundles, accessRequests, posts, next, mine, questions, reviews, listed: lists } satisfies ForYouShown, stamp);
 			// Reported by the caller, after the feed is shown.
 			if (failure) throw failure;
 		} catch (e) {
@@ -227,12 +270,22 @@
 		failed = false;
 		failed = !(await attempt(load));
 		// Said once, next to the button that repeats it, not a second time in the page notice.
-		if (failed && !loaded) {
+		if (failed && !ready) {
 			reason = notice.text;
 			notice.clear();
 		}
 	}
 	onMount(() => void firstLoad());
+	// Another device or an agent (MCP) may have changed how this page is shown.
+	onMount(() => void theme.refresh());
+	/** Switched to the list: load what only the list shows. */
+	$effect(() => {
+		if (!theme.decisionStack && loaded && !listReady) untrack(() => void firstLoad());
+	});
+	function showAsStack(on: boolean) {
+		stackShows = null;
+		theme.setDecisionStack(on);
+	}
 
 	let observer: IntersectionObserver | null = null;
 	$effect(() => {
@@ -281,6 +334,7 @@
 		);
 		if (ok) {
 			needs = needs.filter((n) => n.id !== item.id);
+			cutPlans = cutPlans.filter((n) => n.id !== item.id);
 			needsTotal = Math.max(0, needsTotal - 1);
 			texts[item.id] = '';
 			noteFor = null;
@@ -294,6 +348,7 @@
 	async function answered(item: ForYouNeed, ok: boolean) {
 		if (ok) {
 			needs = needs.filter((n) => n.id !== item.id);
+			cutPlans = cutPlans.filter((n) => n.id !== item.id);
 			needsTotal = Math.max(0, needsTotal - 1);
 		}
 		// Not `attempt`: it would wipe the message of a refused answer.
@@ -316,7 +371,7 @@
 		void attempt(() => workspace.refreshLive());
 	}
 	function onBundleDecided(item: DeletionBundle, decision: Decision, results: DecisionResult[]) {
-		decidedBundles.push({ item, outcome: { decision, results } });
+		decidedBundles.push({ id: openID(item.key), item, outcome: { decision, results } });
 		bundles = bundles.filter((b) => b.key !== item.key);
 		failedBundles = failedBundles.filter((f) => f.item.key !== item.key);
 		const rest = stillOpen(item, results);
@@ -342,6 +397,13 @@
 	const needState = (kind: ForYouNeed['kind']) => (kind === 'overdue' || kind === 'blocked' ? 'late' : kind === 'question' || kind === 'review' || kind === 'plan' ? 'waiting' : 'open');
 </script>
 
+{#snippet stackSwitch()}
+	<label class="flex min-h-9 cursor-pointer items-center gap-2 text-sm font-medium">
+		{t('forYou.stackSwitch')}
+		<Switch checked={theme.decisionStack} onchange={(e) => showAsStack(e.currentTarget.checked)} data-testid="for-you-stack-switch" />
+	</label>
+{/snippet}
+
 {#snippet needCard(item: ForYouNeed)}
 	<!-- Agents write Markdown: a short plain preview here (headline + clamped rest), the card window renders the original. -->
 	{@const preview = previewParts(item.title)}
@@ -350,8 +412,9 @@
 	{@const record = item.kind === 'review' ? reviews.find((r) => r.id === item.reviewID) : undefined}
 	<Card role="article" hatched={hasSomethingToSee(record)} class="flex flex-col gap-3" data-testid="needs-card" data-kind={item.kind}>
 		<Button variant="ghost" class="-m-1 h-auto w-[calc(100%+0.5rem)] min-w-0 flex-col items-start justify-start gap-0.5 p-1 text-left font-normal whitespace-normal [overflow-wrap:anywhere]" aria-labelledby="need-t-{item.id}" aria-describedby="need-r-{item.id} need-d-{item.id}" onclick={() => cardDetail.open(cardOfNeed(item), orderedCards, cardTabOfNeed(item))}>
-			<span class="flex w-full min-w-0 items-center gap-2">
-				<Status state={needState(item.kind)} class="py-0.5">{t(needKindKey(item.kind))}</Status>
+			<span class="flex w-full min-w-0 flex-wrap items-center gap-2">
+				<Status state={item.alarm ? 'late' : needState(item.kind)} class="py-0.5">{item.alarm ? t('question.alarm') : t(needKindKey(item.kind))}</Status>
+				{#if item.kind === 'question' && item.blocking}<span class="text-xs font-semibold" data-testid="need-blocking">{t('cc.question.blocking')}</span>{/if}
 				<span class="text-muted-foreground min-w-0 truncate text-xs" data-tabular><Timestamp value={item.createdAt} label={item.kind === 'question' ? 'time.asked' : item.kind === 'review' ? 'time.requested' : 'time.created'} /></span>
 			</span>
 			<span id="need-t-{item.id}" class="line-clamp-2 text-base leading-snug font-semibold" data-testid="need-title">{preview.lead}</span>
@@ -362,14 +425,14 @@
 			</span>
 		</Button>
 		{#if who}
-			<Responsibility kind={who.kind} id={who.id} projectID={item.projectID} assigneeID={who.assigneeID} assigneeName={who.assigneeName} runner={who.runner} onchanged={changed} />
+			<Responsibility kind={who.kind} id={who.id} projectID={item.projectID} assigneeID={who.assigneeID} assigneeName={who.assigneeName} onchanged={changed} />
 		{/if}
 		{#if item.kind === 'review' && item.taskID}
 			<!-- The same controls as under "Nur an mich": one word and one way for one decision. -->
-			<ReviewActions taskID={item.taskID} projectID={item.projectID} variants={record?.variants} mayDecide={mayDecideReview(who?.assigneeID, auth.user?.id, roleIn(item.projectID))} ondecided={changed} />
+			<ReviewActions taskID={item.taskID} projectID={item.projectID} variants={record?.variants} reviewerID={who?.assigneeID} reviewerName={who?.assigneeName} ondecided={changed} />
 		{:else if item.actions.length > 0}
 			{@const free = item.actions.length === 1 && item.actions[0].requiresInput && item.actions[0].inputField === 'answer'}
-			{#if item.kind === 'question' && item.questionID && item.options.length > 0}
+			{#if item.kind === 'question' && item.questionID && (item.options.length > 0 || decideLock(workspace.projects.find((p) => p.id === item.projectID), { kind: 'question', }))}
 				<QuestionAnswer bare id={item.questionID} countsIn={item.projectID} prompt={item.title} options={item.options} onanswered={(ok) => answered(item, ok)} />
 			{:else if free}
 				<form class="flex gap-2" onsubmit={(e) => { e.preventDefault(); void run(item, item.actions[0]); }}>
@@ -404,28 +467,55 @@
 	</Card>
 {/snippet}
 
+<!-- Requests with controls of their own, as entries of the stack: they are decided by tapping their buttons only. -->
+{#snippet extraCard(id: string)}
+	{@const c = confirmationCards.find((x) => `confirmation:${x.item.id}` === id)}
+	{@const b = bundleCards.find((x) => `bundle:${x.id}` === id)}
+	{@const a = accessRequests.find((x) => `access:${x.id}` === id)}
+	{@const s = assistantAsks.find((x) => `assistant:${x.id}` === id)}
+	{@const r = roleAsks.find((x) => `role:${x.projectID}:${x.userID}` === id)}
+	{#if c}<ConfirmationCard item={c.item} outcome={c.result} ondecided={onDecided} onopen={() => cardDetail.open(cardOfConfirmation(c.item), orderedCards)} />
+	{:else if b}<DeletionBundleCard item={b.item} outcome={b.outcome} note={b.note} ondecided={onBundleDecided} onopen={() => cardDetail.open({ type: 'task', id: b.item.taskID }, orderedCards)} />
+	{:else if a}<AccessRequestCard item={a} ondone={onAccessDone} />
+	{:else if s}<AssistantAskCard item={s} ondone={onAssistantAskDone} />
+	{:else if r}<RoleAskCard item={r} ondone={onRoleAskDone} />{/if}
+{/snippet}
+
 <!-- At the computer one column of at most 720 px (card 5F92BD16): long lines and far-apart buttons are hard to read. -->
 <section class="mx-auto flex w-full max-w-[720px] flex-col gap-4" data-testid="for-you">
-	<PageHeader title={t('forYou.title')} description={t('forYou.hint')} testid="view-heading" />
+	<PageHeader title={t('forYou.title')} description={t('forYou.hint')} testid="view-heading" actions={unsupported ? undefined : stackSwitch} beside />
 	<WaitingDeploys />
 	{#if unsupported}
 		<EmptyState title={t('forYou.unsupported')} icon={Sparkles} />
 		{#if onview}<ForYouMore {onview} />{/if}
-	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && bundleCards.length === 0 && accessRequests.length === 0 && assistantAsks.length === 0 && roleAsks.length === 0 && chatCount === 0 && waitingOf(workspace.attention).length === 0}
-		<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>
-		{#if onview}<ForYouMore {onview} />{/if}
-	{:else if !loaded && failed}
-		<div class="surface-well flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm" role="alert" data-testid="for-you-failed">
-			<span>{reason ?? t('common.loadFailed')}</span>
-			<Button variant="outline" size="sm" onclick={firstLoad}>{t('common.retry')}</Button>
-		</div>
-	{:else if !loaded}
+	{:else if !ready && failed}
+		<LoadFailed text={reason ?? t('common.loadFailed')} onretry={firstLoad} testid="for-you-failed" />
+	{:else if !ready}
 		<div class="skeleton-wait flex flex-col gap-3" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="for-you-loading">
 			<Card loading aria-hidden="true" />
 			<Card loading aria-hidden="true" />
 		</div>
 	{:else}
-		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || bundleCards.length > 0 || accessRequests.length > 0 || assistantAsks.length > 0 || roleAsks.length > 0 || (onchat && chatCount > 0)}
+		{#if quiet}<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>{/if}
+		{#if theme.decisionStack}
+			<div class={['flex flex-col gap-3', stackShows === false && !extraShows && !besideStack && 'hidden']} data-testid="needs-you">
+				{#if !stackShows && !extraShows}<h3 class="label-mono">{t('forYou.needsYou')}</h3>{/if}
+				<DecisionStack {extras} extra={extraCard} onchanged={changed} oncount={(_, shows) => (stackShows = shows)} />
+				<!-- Not decisions: blocked and due work, and cards handed to this person. -->
+				{#each otherNeeds as item (item.id)}
+					<SettleSlot keys={needKeys(item)}>{@render needCard(item)}</SettleSlot>
+				{/each}
+				{#each myTasks as task (task.id)}
+					<Card class="flex flex-col items-start gap-1 [overflow-wrap:anywhere]" data-testid="for-me-card" data-kind="task" onclick={() => cardDetail.open({ type: 'task', id: task.id }, orderedCards)}>
+						<Badge>{t('forYou.kind.task')}</Badge>
+						<span class="line-clamp-2 text-base leading-snug font-semibold">{task.title}</span>
+						<span class="text-muted-foreground text-xs">{[projectName(task.projectID), t(`status.${task.status}`), task.planning?.dueAt ? formatWhen(task.planning.dueAt) : ''].filter(Boolean).join(' · ')}</span>
+					</Card>
+				{/each}
+				{#if mine?.truncated}<p class="text-muted-foreground text-xs">{t('forYou.mineTruncated')}</p>{/if}
+				{#if onchat}<ChatForYou onopen={onchat} />{/if}
+			</div>
+		{:else if needs.length > 0 || mineCount > 0 || extraShows || (onchat && chatCount > 0)}
 			<div class="flex flex-col gap-3" data-testid="needs-you">
 				<div class="flex min-h-9 flex-wrap items-center justify-between gap-2">
 					<h3 class="label-mono flex items-baseline gap-2">
@@ -461,18 +551,20 @@
 						{#if mineCount === 0 && confirmationCards.length === 0 && bundleCards.length === 0 && accessRequests.length === 0}
 							<Card class="text-muted-foreground text-center text-sm">{t('forYou.mineEmpty')}</Card>
 						{/if}
-						{#each mine.questions as q (q.id)}
-							<SettleSlot keys={[settleKey.question(q.id)]}><div class="min-w-0" data-testid="for-me-card" data-kind="question">
-								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? q.askedByName} context={contextOf(q)} projectID={q.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} handoverLeaves onopen={() => cardDetail.open({ type: 'question', id: q.id }, orderedCards)} onanswered={changed} />
-							</div></SettleSlot>
-						{/each}
-						{#each mine.reviews as r (r.id)}
-							<SettleSlot keys={[settleKey.review(r.taskID)]}><div class="min-w-0" data-testid="for-me-card" data-kind="review">
-								<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} attachmentIDs={r.attachmentIDs} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} runner={!!r.agentJobID} hatched={hasSomethingToSee(r)} handoverLeaves context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
-							</div></SettleSlot>
-						{/each}
-						{#each myPlans as item (item.id)}
-							<SettleSlot keys={needKeys(item)}>{@render needCard(item)}</SettleSlot>
+						{#each decisions as d (`${d.kind}:${d.item.id}`)}
+							{#if d.kind === 'question'}
+								{@const q = d.item}
+								<SettleSlot keys={[settleKey.question(q.id)]}><div class="min-w-0" data-testid="for-me-card" data-kind="question">
+									<QuestionAnswer alarm={q.alarm} createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? q.askedByName} context={contextOf(q)} projectID={q.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} handoverLeaves onopen={() => cardDetail.open({ type: 'question', id: q.id }, orderedCards)} onanswered={changed} />
+								</div></SettleSlot>
+							{:else if d.kind === 'review'}
+								{@const r = d.item}
+								<SettleSlot keys={[settleKey.review(r.taskID)]}><div class="min-w-0" data-testid="for-me-card" data-kind="review">
+									<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} attachmentIDs={r.attachmentIDs} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} hatched={hasSomethingToSee(r)} handoverLeaves context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
+								</div></SettleSlot>
+							{:else}
+								<SettleSlot keys={needKeys(d.item)}>{@render needCard(d.item)}</SettleSlot>
+							{/if}
 						{/each}
 						{#each mine.tasks as task (task.id)}
 							<Card class="flex flex-col items-start gap-1 [overflow-wrap:anywhere]" data-testid="for-me-card" data-kind="task" onclick={() => cardDetail.open({ type: 'task', id: task.id }, orderedCards)}>

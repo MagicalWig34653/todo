@@ -11,7 +11,7 @@ import {
 	undoErrorKey,
 	type BrainAuditItem
 } from '../src/lib/brainMandate';
-import { failureKey, outcomeKey, outcomeTone, splitSummary, type ActionRequest } from '../src/lib/forYou';
+import { failureKey, failureText, outcomeKey, outcomeTone, splitSummary, type ActionRequest } from '../src/lib/forYou';
 import { de } from '../src/lib/i18n/de';
 import { t } from '../src/lib/i18n/index';
 import { brainChangeView, grantProjectEntries, duplicateInfo, requestSection, signInNotice, splitRevoked, untilLabel } from '../src/lib/oauth';
@@ -93,7 +93,10 @@ describe('change of a connection by the brain', () => {
 	const projects = [project('P1', 'Heizung'), project('P2', 'Newsletter')];
 	const change = { audit_id: 'A1', kind: 'connection.renewed' as const, at: '2026-12-03T20:40:00Z', quote: 'q', added_project_ids: ['p2', 'P9'], removed_project_ids: ['P1'], added_scopes: ['comments:write', 'projects:read'], undoable: true };
 	it('names added and removed projects and the new rights in German', () => {
-		expect(brainChangeView(change, projects)).toEqual({ added: ['Newsletter'], removed: ['Heizung'], scopes: ['Deine Projekte lesen', 'Kommentare und Rückfragen schreiben'], hidden: 1 });
+		expect(brainChangeView(change, projects)).toEqual({ added: ['Newsletter'], removed: ['Heizung'], subtrees: [], scopes: ['Deine Projekte lesen', 'Kommentare und Rückfragen schreiben'], hidden: 1 });
+	});
+	it('names the projects whose sub-projects came along (card BBD9F607)', () => {
+		expect(brainChangeView({ ...change, subtree_project_ids: ['P1'] }, projects).subtrees).toEqual(['Heizung']);
 	});
 	it('marks projects that came with the change as new in the project line', () => {
 		const g = grant('a', { project_ids: ['P1', 'P2', 'P8'], brain_change: change });
@@ -200,5 +203,16 @@ describe('protocol of connection changes', () => {
 		expect(await createApi(fetchFn).undoBrainAudit('A1')).toEqual({ undone: 1 });
 		expect(calls[0].url).toBe('/v1/settings/brain-mandate/audit/A1/undo');
 		expect(calls[0].init?.method).toBe('POST');
+	});
+});
+
+// Card DD631E39: a request that reaches further than the brain carries a warning of its own.
+describe('confirmation warning', () => {
+	it('keeps the warning line out of the sentence, the card lists it separately', () => {
+		const summary = 'Achtung, mehr Zugriff als das Brain selbst: Projekte: Kubus\nDas Brain möchte „W“ neu anmelden. Begründung (Zitat): „x“';
+		expect(splitSummary(summary, ['Projekte: Kubus'])).toEqual({ consequence: 'Das Brain möchte „W“ neu anmelden.', quote: 'x' });
+	});
+	it('says why a request that grew after it was asked did not run', () => {
+		expect(failureText({ tool: 'connect_service', result: { ok: false, code: 'access_changed' } }, 'W')).toContain('seit der Anfrage geändert');
 	});
 });

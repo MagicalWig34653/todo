@@ -107,7 +107,7 @@ extension Request {
 
     func requireAdmin() async throws -> User {
         let user = try await requireUser()
-        guard user.isAdmin else { throw Abort(.forbidden) }
+        guard user.isAdmin else { throw try await Denial.serverAdminOnly(on: db) }
         return user
     }
 
@@ -122,6 +122,23 @@ extension Request {
 
     /// True when the session is presented by cookie only (browser), i.e. the request needs the CSRF check.
     var sessionPresentedByCookieOnly: Bool { presentedToken?.viaCookie == true }
+}
+
+extension UserSession {
+    /// A changed or withdrawn credential ends every session of the account but the one presented with `token`. OAuth
+    /// connections and runner devices are granted one by one, do not depend on a credential and stay (ADR 0010).
+    static func endOthers(of userID: UUID, keeping token: String, on db: any Database) async throws {
+        try await query(on: db).filter(\.$user.$id == userID).filter(\.$tokenHash != AuthSupport.hash(token)).delete()
+    }
+}
+
+extension Request {
+    /// For use inside a transaction that holds the account lock: the presented session may have been ended meanwhile.
+    func requireLiveSession(on db: any Database) async throws {
+        guard let token = sessionTokenPresented, try await UserSession.query(on: db)
+            .filter(\.$tokenHash == AuthSupport.hash(token)).filter(\.$expiresAt > Date()).count() == 1
+        else { throw Abort(.unauthorized) }
+    }
 }
 
 private struct RenewedSessionCookie: StorageKey { typealias Value = HTTPCookies.Value }

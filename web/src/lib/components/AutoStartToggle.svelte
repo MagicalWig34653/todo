@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { refusal } from '#lib/refusal.js';
+	import { whoSentence } from '#lib/lockSentences.js';
+	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { onMount } from 'svelte';
 	import { api, type PlanningTask } from '#lib/api.js';
 	import { isOwner } from '#lib/access.js';
@@ -99,9 +102,9 @@
 			ownVersion = r.task.task.version;
 			ownEnabled = r.task.autoStart ?? next;
 			info = next ? t('autostart.enabled') : t('autostart.disabled');
-			await onchanged?.(r.task);
+			onchanged?.(r.task);
 		} else {
-			error = t(r.key);
+			error = refusal(r.error) ?? t(r.key);
 		}
 	}
 	const id = $derived(`autostart-${taskID}`);
@@ -109,13 +112,11 @@
 
 <div class="flex flex-col gap-1.5 text-sm" data-testid="autostart-toggle">
 	<label class="flex items-start gap-2" for={id}>
-		<input
+		<Switch
 			{id}
-			type="checkbox"
-			role="switch"
-			class="focus-visible:ring-ring mt-0.5 size-4 shrink-0 rounded focus-visible:ring-2 focus-visible:outline-none"
 			checked={enabled}
 			{disabled}
+			loading={busy}
 			aria-describedby="{id}-hint"
 			data-testid="autostart-switch"
 			onchange={(ev) => toggle((ev.currentTarget as HTMLInputElement).checked)}
@@ -126,7 +127,7 @@
 		{#if !enabled && block}
 			<p data-testid="autostart-reason">{t(block)}</p>
 		{:else if !owner}
-			<p data-testid="autostart-reason">{t('autostart.block.owner')}</p>
+			<p data-testid="autostart-reason">{project ? whoSentence('lock.autoStart', project) : t('autostart.block.owner')}</p>
 		{:else}
 			<p>{t('autostart.toggle.hint')}</p>
 		{/if}

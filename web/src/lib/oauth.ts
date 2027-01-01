@@ -1,4 +1,4 @@
-import type { BrainChange, OAuthGrant, Project, ProjectConnection, Role } from './api.js';
+import type { BrainChange, OAuthGrant, Project } from './api.js';
 import type { ActionRequest, ForYouConfirmation } from './forYou.js';
 import { de } from './i18n/de.js';
 import { formatWhen } from './planning.js';
@@ -11,7 +11,7 @@ export function scopeLabel(scope: string): string {
 }
 
 // Order of OAuthController.scopes: rights read the same on every connection, whatever order the server stored them in.
-const SCOPE_ORDER = ['projects:read', 'projects:write', 'tasks:read', 'tasks:write', 'comments:write', 'attachments:read', 'attachments:write', 'agents:read', 'labels:read', 'labels:write', 'filters:read', 'filters:write', 'sharing:read', 'sharing:write', 'teams:read', 'teams:write', 'account:read', 'account:write', 'admin:read', 'admin:write', 'runs:read', 'runs:write', 'channels:read', 'channels:write'];
+const SCOPE_ORDER = ['projects:read', 'projects:write', 'tasks:read', 'tasks:write', 'comments:write', 'attachments:read', 'attachments:write', 'agents:read', 'labels:read', 'labels:write', 'filters:read', 'filters:write', 'sharing:read', 'sharing:write', 'teams:read', 'teams:write', 'account:read', 'account:write', 'admin:read', 'admin:write', 'runs:read', 'runs:write', 'channels:read', 'channels:write', 'machines:write'];
 export function scopeLabels(scopes: string[]): string[] {
 	const rank = (s: string) => (SCOPE_ORDER.includes(s) ? SCOPE_ORDER.indexOf(s) : SCOPE_ORDER.length);
 	return [...scopes].sort((a, b) => rank(a) - rank(b)).map(scopeLabel);
@@ -31,29 +31,6 @@ export const scopeList = (scopes: string[]) => quoteList(scopeLabels(scopes));
 export function splitRevoked(grants: OAuthGrant[]): { active: OAuthGrant[]; revoked: OAuthGrant[] } {
 	const gone = (g: OAuthGrant) => g.revoked && g.revoked_reason !== 'replay' && g.revoked_reason !== 'brain';
 	return { active: grants.filter((g) => !gone(g)), revoked: grants.filter(gone) };
-}
-
-/** Schemes a consent redirect must never navigate to, even if a client registered them. */
-const FORBIDDEN_SCHEMES = new Set(['javascript:', 'data:', 'vbscript:', 'file:', 'blob:']);
-
-/** Returns the URL when it is safe to navigate to after consent, otherwise null. */
-export function safeRedirect(url: string): string | null {
-	try {
-		const parsed = new URL(url);
-		return FORBIDDEN_SCHEMES.has(parsed.protocol) ? null : parsed.toString();
-	} catch {
-		return null;
-	}
-}
-
-/** `host` of an http(s) redirect, or the whole scheme for app redirects; shown so users see where they return to. */
-export function redirectTarget(url: string): string {
-	try {
-		const parsed = new URL(url);
-		return parsed.host ? `${parsed.protocol}//${parsed.host}` : parsed.protocol;
-	} catch {
-		return url;
-	}
 }
 
 /** Active grants first (stable otherwise). */
@@ -95,13 +72,6 @@ export function connectionsForProject(grants: OAuthGrant[], projectID: string): 
 		.filter((g) => !g.revoked)
 		.map((grant) => ({ grant, allowed: grant.project_ids.includes(projectID) }))
 		.sort((a, b) => Number(b.allowed) - Number(a.allowed) || connectionName(a.grant).localeCompare(connectionName(b.grant), 'de'));
-}
-
-/** The viewer's own connections that reach `projectID`, shaped like the participants list (used when the viewer cannot list others'). */
-export function connectionRows(grants: OAuthGrant[], projectID: string, role?: Role | null): ProjectConnection[] {
-	return connectionsForProject(grants, projectID)
-		.filter((c) => c.allowed)
-		.map((c) => ({ grantID: c.grant.id, name: connectionName(c.grant), clientName: c.grant.client_name ?? null, ownerID: '', ownerName: null, isOwn: true, role: role ?? null, scopes: c.grant.scopes, lastUsedAt: c.grant.last_used_at ?? null }));
 }
 
 /** Card 5DE65616: requests of the brain to sign a service in again (or anew) that wait for the person's tap. */
@@ -200,6 +170,8 @@ const lower = (id: string) => id.toLowerCase();
 export interface BrainChangeView {
 	/** Names of the projects that came with the change. */
 	added: string[];
+	/** Projects whose sub-projects came along, later ones too. */
+	subtrees: string[];
 	removed: string[];
 	/** New rights in German, in the fixed order. */
 	scopes: string[];
@@ -219,7 +191,8 @@ export function brainChangeView(change: BrainChange, projects: Project[]): Brain
 		});
 	const added = names(change.added_project_ids);
 	const removed = names(change.removed_project_ids);
-	return { added, removed, scopes: scopeLabels(change.added_scopes), hidden };
+	const subtrees = names(change.subtree_project_ids ?? []);
+	return { added, removed, subtrees, scopes: scopeLabels(change.added_scopes), hidden };
 }
 
 /** The project line of a connection; projects that came with the brain's latest change are marked new (not only by colour). */

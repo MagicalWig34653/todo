@@ -5,6 +5,7 @@ import { expect, test, type Locator, type Page, type Request } from './support/s
 import { forgetPages } from './support/device';
 import { signedInPage } from './support/session';
 import { openView } from './support/project';
+import { bringUp, SENT } from './support/stack';
 
 // Card 0923C344: "Denksekunde" when opening any PWA sub page. Measures click → content on screen (no placeholder, no busy
 // marker) for every area on a phone with a realistic network (API 120 ms late, throttled CPU) and demands the first visit of
@@ -246,7 +247,7 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
 			await page.keyboard.press('Escape');
 			await expect(page.getByRole('dialog')).toHaveCount(0);
 			await settle();
-			result[`Für dich ${visit}`] = await tapUntilText(page, wide ? page.getByTestId('area-forYou') : page.getByTestId('tab-forYou'), '[data-testid="needs-you"]', 'Welche Farbe');
+			result[`Für dich ${visit}`] = await tapUntilText(page, wide ? page.getByTestId('area-forYou') : page.getByTestId('tab-forYou'), '[data-testid="needs-you"] [data-testid="decision-card"]', '');
 			for (const [name, href, marker] of [
 				['Aktivität', '/activity', '[data-testid="activity-feed"]:has([data-testid="feed-item"])'],
 				['Kosten', '/costs', '[data-testid="costs-view"]:not(:has([data-testid="costs-loading"]))'],
@@ -315,9 +316,11 @@ test('after an own change the kept page is not played back (answered question st
 	await page.getByTestId('cc-section-questions').click();
 	await expect(page.getByTestId('cc-questions')).toContainText('Welche Farbe');
 	await page.getByTestId('area-forYou').click();
-	const need = page.getByTestId('needs-card').filter({ hasText: 'Welche Farbe' });
+	const need = await bringUp(page, { hasText: 'Welche Farbe' });
+	const answered = page.waitForResponse((r) => r.url().includes('/answer'), SENT);
 	await need.getByRole('button', { name: 'Rot', exact: true }).click();
-	await expect(page.getByTestId('needs-card').filter({ hasText: 'Welche Farbe' })).toHaveCount(0, { timeout: 15_000 });
+	await expect(need).toHaveCount(0);
+	await answered;
 	await sleep(SEEN_LATENCY_MS * 4);
 	await openProject('Gartenhaus');
 	await openView(page, 'overview');

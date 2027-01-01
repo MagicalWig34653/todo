@@ -9,10 +9,13 @@ import type { DeletionBundle } from './deletionBundles.js';
  */
 type Api = ReturnType<typeof createApi>;
 
-/** "Für dich": the feed and what is mine first; open questions and reviews only if the feed shows such a card. */
-export async function readForYou(api: Pick<Api, 'forYou' | 'forMe' | 'listQuestions' | 'listReviews'>, fallback: { questions: Question[]; reviews: Review[] } = { questions: [], reviews: [] }) {
+/**
+ * "Für dich": the feed and what is mine first. The list also needs the open questions and reviews behind the feed's cards;
+ * the decision stack reads its entries itself (`lists: false`).
+ */
+export async function readForYou(api: Pick<Api, 'forYou' | 'forMe' | 'listQuestions' | 'listReviews'>, { lists, fallback = { questions: [], reviews: [] } }: { lists: boolean; fallback?: { questions: Question[]; reviews: Review[] } }) {
 	const [page, { own, failure }] = await Promise.all([api.forYou({ limit: 30 }), settleForMe(api.forMe())]);
-	const needsKind = (kind: string) => page.needsYou.some((n) => n.kind === kind);
+	const needsKind = (kind: string) => lists && page.needsYou.some((n) => n.kind === kind);
 	// Loaded before the cards are shown, so a decision somebody else has to take never flashes up.
 	const [questions, reviews] = await Promise.all([
 		needsKind('question') ? api.listQuestions({ state: 'open', limit: MAX_LIST_LIMIT }).catch(() => fallback.questions) : [],
@@ -23,8 +26,10 @@ export async function readForYou(api: Pick<Api, 'forYou' | 'forMe' | 'listQuesti
 
 /** What "Für dich" keeps of its last visit. */
 export type ForYouShown = {
-	needs: ForYouNeed[]; needsTotal: number; confirmations: NonNullable<ForYouPage['confirmations']>; bundles: DeletionBundle[];
-	accessRequests: NonNullable<ForYouPage['accessRequests']>; posts: ForYouPage['posts']; next: string | null; mine: ForMe | null; questions: Question[]; reviews: Review[];
+	needs: ForYouNeed[]; needsTotal: number; cutPlans: ForYouNeed[]; confirmations: NonNullable<ForYouPage['confirmations']>; bundles: DeletionBundle[];
+	accessRequests: NonNullable<ForYouPage['accessRequests']>; posts: ForYouPage['posts']; next: string | null; mine: ForMe | null;
+	/** Only filled while the list was shown (`listed`). */
+	questions: Question[]; reviews: Review[]; listed: boolean;
 };
 
 export const readDashboardCenter = (api: Pick<Api, 'commandCenter'>) =>

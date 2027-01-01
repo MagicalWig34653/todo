@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { api } from '#lib/api.js';
+	import { checkOwnMachines, ownsMachines } from '#lib/ownMachines.svelte.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { FOR_YOU_MORE } from '#lib/areas.js';
 	import { buildPath, type RouteView } from '#lib/routing.js';
@@ -14,6 +15,7 @@
 	 */
 	let { onview }: { onview: (v: RouteView) => void } = $props();
 	let brain = $state(false);
+	$effect(() => checkOwnMachines());
 	$effect(() => {
 		let alive = true;
 		Promise.all([api.listBrainMandates().catch(() => []), api.brainMessages().catch(() => ({ items: [] }))]).then(([m, page]) => {
@@ -38,7 +40,7 @@
 			{#each views as v (v)}
 				<li class={[v === 'now' && 'menu:hidden']}>
 					<Button variant="ghost" class="h-auto min-h-11 w-full justify-start gap-2 px-3 text-left font-medium" href={buildPath({ view: v })} onclick={(e) => open(e, v)}>
-						<span class="min-w-0 flex-1 truncate">{t(`nav.${v}` as MessageKey)}</span>
+						<span class="min-w-0 flex-1 truncate">{t(v === 'machines' && ownsMachines() !== true ? 'running.title' : (`nav.${v}` as MessageKey))}</span>
 						<ChevronRight class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
 					</Button>
 				</li>

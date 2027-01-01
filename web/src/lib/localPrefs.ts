@@ -19,7 +19,16 @@ export function writeJSON(key: string, value: unknown): void {
 	}
 }
 
+export function removeKey(key: string): void {
+	try {
+		localStorage.removeItem(key);
+	} catch {
+		/* storage unavailable: nothing was stored */
+	}
+}
+
 export const KEYS = {
 	collapsed: 'todo.collapsedProjects',
-	sidebar: 'todo.sidebarCollapsed'
+	sidebar: 'todo.sidebarCollapsed',
+	sidebarWidth: 'todo.sidebarWidth'
 } as const;

@@ -13,12 +13,12 @@ const shift = (page: Page, testid: string) =>
 
 test('the catalog shows every building block', async ({ page }) => {
 	await open(page);
-	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'radio', 'tabs', 'stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'dot-glyph'])
+	for (const id of ['lock-note', 'button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'radio', 'stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'task-mode', 'dot-glyph', 'resize-handle'])
 		await expect(page.getByTestId(`block-${id}`)).toBeVisible();
 });
 
 // The blocks of the Toddler element catalog. With SHOTS each one is also written as a picture, light and dark.
-const PICTURED = ['stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'dot-glyph'];
+const PICTURED = ['stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'dot-glyph', 'task-mode'];
 for (const mode of ['light', 'dark'] as const) {
 	test(`a picture of each block (${mode})`, async ({ page }) => {
 		test.skip(!process.env.SHOTS, 'pictures are written for CI and for people, not compared');
@@ -308,6 +308,9 @@ for (const mode of ['light', 'cream', 'dark'] as const) {
 			await open(page);
 			const canvas = page.getByTestId('display-normal').locator('canvas');
 			await expect(canvas).toHaveAttribute('data-moving', 'false', { timeout: 10_000 });
+			// The committed pictures predate the card pile (card 8D7100AF) and the resize handle (card 857461E8): both are left out
+			// here and seen in decision-stack.spec.ts and sidebar-width.spec.ts.
+			await page.addStyleTag({ content: '[data-testid="block-swipe-deck"], [data-testid="block-resize-handle"] { display: none !important; }' });
 			if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/catalog-${device}-${mode}.png`, fullPage: true });
 			await expect(page).toHaveScreenshot(`catalog-${device}-${mode}.png`, { fullPage: true, maxDiffPixelRatio: 0.02 });
 		});
@@ -366,4 +369,15 @@ test('a sign is coloured only while chosen or hovered, and a missing action is a
 	const fresh = page.getByRole('group', { name: 'Aktion für kontakt.html' });
 	await expect(fresh.getByRole('button')).toHaveCount(2);
 	await expect(fresh.locator('[data-slot="segmented-absent"]')).toHaveCount(1);
+});
+
+test('a stacked switch goes back side by side when its labels fit again', async ({ page }) => {
+	await page.goto('/catalog');
+	const range = page.getByRole('group', { name: 'Zeitraum' }).first();
+	await expect(range).not.toHaveAttribute('data-stacked');
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.addStyleTag({ content: 'html { font-size: 200% }' });
+	await expect(range).toHaveAttribute('data-stacked', 'true');
+	await page.addStyleTag({ content: 'html { font-size: 100% !important }' });
+	await expect(range).not.toHaveAttribute('data-stacked');
 });

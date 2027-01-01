@@ -1,9 +1,8 @@
-import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from './support/systemprotokolle';
 import { waitForStableVisuals } from './support/visuals';
 
-// Sign-in, setup, recovery, consent, e-mail confirmation, GitHub return and the help pages in the v2 design (card C6A0549B).
+// Sign-in, setup, recovery, e-mail confirmation, GitHub return and the help pages in the v2 design (card C6A0549B).
 // Needs a fresh backend database: scripts/web-check.sh sign-in-help-design. SIGN_IN_SHOTS=<dir> writes pictures (phone,
 // tablet and desktop, light grey and dark).
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
@@ -79,6 +78,12 @@ test('sign-in, setup, confirm e-mail and the way back from GitHub stand in the d
 	await framed();
 	for (const name of ['Mit Wiederherstellungscode anmelden', 'Ersteinrichtung starten'])
 		await expect(page.getByRole('link', { name })).toHaveAttribute('data-slot', 'button');
+	// No account yet: the first setup is the one main key and stands above the sign-in that cannot work yet.
+	const setup = page.getByRole('link', { name: 'Ersteinrichtung starten' });
+	const passkey = page.getByRole('button', { name: 'Mit Passkey anmelden' });
+	await expect(setup).toHaveClass(/--primary-bottom/);
+	await expect(passkey).not.toHaveClass(/--primary-bottom/);
+	expect((await setup.boundingBox())!.y).toBeLessThan((await passkey.boundingBox())!.y);
 	await check('login');
 
 	await page.goto('/setup');
@@ -105,6 +110,11 @@ test('recovery shows its two steps and a readable error', async () => {
 	await page.getByRole('button', { name: 'Code einlösen' }).click();
 	await expect(page.getByRole('alert')).toBeVisible();
 	await expect(page.getByRole('alert').getByTestId('note-lamp')).toBeVisible();
+	// The message stands at the field, above the key, and the field names it.
+	const field = page.getByLabel('Wiederherstellungscode');
+	await expect(field).toHaveAttribute('aria-invalid', 'true');
+	await expect(field).toHaveAccessibleDescription(/ungültig/);
+	expect((await page.getByRole('alert').boundingBox())!.y).toBeLessThan((await page.getByRole('button', { name: 'Code einlösen' }).boundingBox())!.y);
 	await check('recover-error');
 });
 
@@ -112,6 +122,7 @@ test('setup with a passkey, then the help pages', async () => {
 	removeAuthenticator = await authenticator();
 	await page.goto('/setup#code=' + encodeURIComponent(BOOTSTRAP_TOKEN));
 	await expect(page.getByTestId('setup-code-prefilled').getByTestId('note-lamp')).toHaveAttribute('data-tone', 'ok');
+	await expect(page.getByTestId('setup-code-prefilled')).toHaveText('Der Code aus dem Link ist eingetragen.');
 	await page.getByLabel('Anzeigename').fill('Jonas Berger');
 	await page.getByRole('button', { name: 'Passkey erstellen' }).click();
 	await expect(page.getByTestId('account-menu')).toBeVisible();
@@ -128,6 +139,7 @@ test('setup with a passkey, then the help pages', async () => {
 	await check('help-manual', 'manual-content');
 	await page.goto('/settings/help#about');
 	await expect(page.getByTestId('about-status')).toHaveText('bereit');
+	await expect(page.getByTestId('about')).not.toContainText(/PWA|Commit|Repository/);
 	await check('help-about', 'about');
 	await page.goto('/settings/agent-access#mcp');
 	await page.getByTestId('claude-check').click();
@@ -155,38 +167,4 @@ test('recovery code from the account leads to step 2 and a new passkey', async (
 	await page.getByRole('button', { name: 'Neuen Passkey erstellen' }).click();
 	await expect(page.getByTestId('recovery-done')).toBeVisible();
 	await check('recover-done');
-});
-
-test('consent: sign in, choose a project, both keys', async () => {
-	await page.goto('/');
-	await page.getByRole('button', { name: 'Mit Passkey anmelden' }).click();
-	await expect(page.getByTestId('account-menu')).toBeVisible();
-	const origin = new URL(page.url()).origin;
-	for (const name of ['Hofladen-Webshop', 'Vereinsfest mit einem sehr langen Namen, der umbrechen muss']) {
-		const made = await page.request.post('/v1/projects', { data: { name }, headers: { Origin: origin } });
-		expect(made.ok()).toBeTruthy();
-	}
-	const registered = await page.request.post('/oauth/register', {
-		data: { client_name: 'Claude Code', redirect_uris: ['http://127.0.0.1:59999/callback'], token_endpoint_auth_method: 'none' }
-	});
-	const params = new URLSearchParams({
-		response_type: 'code',
-		client_id: (await registered.json()).client_id,
-		redirect_uri: 'http://127.0.0.1:59999/callback',
-		scope: 'projects:read tasks:read tasks:write comments:write',
-		state: 'design',
-		code_challenge: createHash('sha256').update(randomBytes(32)).digest('base64url'),
-		code_challenge_method: 'S256'
-	});
-	// The PWA route; /oauth/authorize itself is answered by the server's own consent page.
-	await page.goto(`/consent?${params}`);
-	await expect(page.getByTestId('consent-heading')).toBeVisible();
-	await framed();
-	await expect(page.getByTestId('consent-scopes').getByRole('listitem')).toHaveCount(4);
-	await expect(page.getByTestId('consent-projects').getByRole('checkbox')).toHaveCount(2);
-	const box = (await page.getByTestId('consent-projects').getByRole('checkbox').first().boundingBox())!;
-	expect(box.height, 'the checkbox is not stretched').toBeLessThanOrEqual(box.width + 1);
-	await page.getByRole('button', { name: 'Erlauben' }).click();
-	await expect(page.getByTestId('consent-error')).toBeVisible();
-	await check('consent');
 });

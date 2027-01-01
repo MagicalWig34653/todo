@@ -92,7 +92,7 @@ enum AutoStartService {
             try await service.lock()
             try await lockRow(table: TodoTask.schema, id: taskID, on: db)
             let task = try await service.task(taskID, role: .read)
-            _ = try await ProjectAccess(user: user, db: db).startAgent(in: task.projectID)
+            try await ProjectAccess(user: user, db: db).requireAutoStartOwner(in: task.projectID)
             guard task.version == request.version else { throw Abort(.conflict, reason: "version_conflict") }
             let planning = try await TaskPlanning.find(taskID, on: db) ?? TaskPlanning(taskID: taskID)
             if request.enabled {
@@ -148,7 +148,7 @@ enum AutoStartService {
     }
 
     static func isOwner(_ user: User, projectID: UUID, on db: any Database) async throws -> Bool {
-        do { _ = try await ProjectAccess(user: user, db: db).startAgent(in: projectID); return true }
-        catch let error as Abort where error.status == .forbidden || error.status == .notFound { return false }
+        guard let project = try await Project.find(projectID, on: db) else { return false }
+        return try await ProjectAccess(user: user, db: db).ownsProject(project)
     }
 }

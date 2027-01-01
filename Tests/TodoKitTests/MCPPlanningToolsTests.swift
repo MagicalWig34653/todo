@@ -86,7 +86,7 @@ final class MCPPlanningToolsTests: XCTestCase {
             let items = try XCTUnwrap((list.2 as? [String: Any])?["items"] as? [[String: Any]])
             XCTAssertEqual(items.compactMap { $0["taskID"] as? String }, [id])
             let denied = try await call(f, "list_schedule", window.merging(["projectID": try f.other.requireID().uuidString]) { $1 }, token)
-            XCTAssertTrue(denied.0); XCTAssertEqual(denied.1, "not_found")
+            XCTAssertTrue(denied.0); XCTAssertEqual(denied.1, notReleased)
             let wide = try await call(f, "list_schedule", ["from": "2027-01-01T00:00:00Z", "to": "2027-04-01T00:00:00Z"], token)
             XCTAssertTrue(wide.0); XCTAssertEqual(wide.1, "window_too_large")
             // Agents cannot grant the watcher permission; invalid durations fail like REST.
@@ -200,11 +200,19 @@ final class MCPPlanningToolsTests: XCTestCase {
             let scoped = try await call(f, "get_timeline", ["from": "2027-01-01", "to": "2027-07-20", "projectID": try f.project.requireID().uuidString, "limit": 1], token)
             XCTAssertFalse(scoped.0, scoped.1)
             let denied = try await call(f, "get_timeline", ["from": "2027-01-01", "to": "2027-02-01", "projectID": try f.other.requireID().uuidString], token)
-            XCTAssertTrue(denied.0); XCTAssertEqual(denied.1, "not_found")
+            XCTAssertTrue(denied.0); XCTAssertEqual(denied.1, notReleased)
             let missing = try await call(f, "get_timeline", ["from": "2027-01-01"], token)
             XCTAssertTrue(missing.0); XCTAssertEqual(missing.1, "invalid_window")
             let wide = try await call(f, "get_timeline", ["from": "2027-01-01", "to": "2028-03-01"], token)
             XCTAssertTrue(wide.0); XCTAssertEqual(wide.1, "window_too_large")
+            // The real working time from the history reaches agents too (card 7DEEAC43).
+            try await appendActivity(taskID: undated.requireID(), actorType: .person, actorID: owner, kind: "task.claimed", subjectID: nil, on: db)
+            undated.status = "in_progress"; try await undated.save(on: db)
+            let worked = try await call(f, "get_timeline", ["from": "2020-01-01", "to": "2021-01-01"], token)
+            XCTAssertEqual(((worked.2 as? [String: Any])?["rows"] as? [[String: Any]])?.count, 0, "work of today is not in an old window")
+            let today = CalendarDay(Date(), in: TimeZone(identifier: "UTC")!)
+            let now = try await call(f, "get_timeline", ["from": today.adding(days: -7).text, "to": today.adding(days: 7).text], token)
+            XCTAssertNotNil(((now.2 as? [String: Any])?["rows"] as? [[String: Any]])?.first { $0["title"] as? String == "Undated" }?["workStart"] as? String)
         } catch { await f.test.shutdown(); throw error }
         await f.test.shutdown()
     }
@@ -280,7 +288,7 @@ final class MCPPlanningToolsTests: XCTestCase {
                 let scope = try await call(f, name, args(name, hidden: false), noScope)
                 XCTAssertTrue(scope.0, name); XCTAssertEqual(scope.1, "insufficient_scope", name)
                 let grant = try await call(f, name, args(name, hidden: true), writer)
-                XCTAssertTrue(grant.0, name); XCTAssertEqual(grant.1, "not_found", name)
+                XCTAssertTrue(grant.0, name); XCTAssertEqual(grant.1, name.hasSuffix("te_milestone") && name != "create_milestone" ? "not_found" : notReleased, name)
                 let invalid = try await call(f, name, [:], writer)
                 XCTAssertTrue(invalid.0, name)
             }
@@ -429,7 +437,7 @@ final class MCPPlanningToolsTests: XCTestCase {
             XCTAssertEqual(((list.2 as? [[String: Any]])?.first?["tasks"] as? [[String: Any]])?.count, 0)
             for name in ["assign_milestone", "unassign_milestone"] {
                 let result = try await call(f, name, ["taskID": try task.requireID().uuidString, "milestoneID": mid], token)
-                XCTAssertTrue(result.0); XCTAssertEqual(result.1, "not_found")
+                XCTAssertTrue(result.0); XCTAssertEqual(result.1, notReleased, "the person can read the project, the connection was not given it")
             }
             let deletion = try await call(f, "delete_milestone", ["milestoneID": mid], token)
             XCTAssertTrue(deletion.0); XCTAssertEqual(deletion.1, "not_found")

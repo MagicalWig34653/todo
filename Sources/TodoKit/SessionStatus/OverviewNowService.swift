@@ -1,4 +1,5 @@
 import Fluent
+import SQLKit
 import Vapor
 
 struct OverviewNow: Content {
@@ -32,7 +33,7 @@ struct OverviewNow: Content {
         /// building | succeeded | failed; absent when the agent never reported one.
         let status: String?
     }
-    struct Open: Content { let id: UUID; let taskID: UUID; let taskTitle: String; let text: String; let createdAt: String }
+    struct Open: Content { let id: UUID; let taskID: UUID; let taskTitle: String; let text: String; let createdAt: String; var alarm: Bool? = nil }
     struct Event: Content {
         let taskID: UUID; let taskTitle: String; let kind: String; let actorType: String; let createdAt: String
         /// Only for build.added / build.status_changed (from the build artifact); absent otherwise.
@@ -83,6 +84,8 @@ struct OverviewNow: Content {
         let taskTitle: String
         let text: String
         let createdAt: String
+        /// Security alarm: true or absent.
+        var alarm: Bool? = nil
     }
     struct NowDone: Content { let taskID: UUID; let title: String; let projectID: UUID; let projectName: String; let doneAt: String }
     /// `runningPeople` / `runningAgents` (additive, 1.6.0) split `running` by who works: a card a person claimed, or a card an integration or run
@@ -236,7 +239,7 @@ struct OverviewNowService: Sendable {
         if !compact {
             for job in try await AgentJob.query(on: db).filter(\.$projectID ~~ ids).filter(\.$state ~~ Self.activeJobStates).limit(300).all() {
                 jobsByProject[job.projectID, default: []].append(OverviewNow.Job(
-                    jobID: try job.requireID(), taskID: job.taskID, state: job.state, mode: job.mode, progress: String(job.progress.prefix(200))))
+                    jobID: try job.requireID(), taskID: job.taskID, state: job.state, mode: job.mode, progress: String(SecretFilter.redactLong(job.progress).prefix(200))))
             }
         }
 
@@ -247,10 +250,12 @@ struct OverviewNowService: Sendable {
             let task = try q.joined(TodoTask.self)
             touch(task.projectID, q.createdAt)
             questionsByProject[task.projectID, default: []].append(OverviewNow.Open(
-                id: try q.requireID(), taskID: q.taskID, taskTitle: task.title, text: String(q.prompt.prefix(200)), createdAt: iso(q.createdAt ?? clock)))
+                id: try q.requireID(), taskID: q.taskID, taskTitle: task.title, text: String(q.prompt.prefix(200)), createdAt: iso(q.createdAt ?? clock),
+                alarm: q.alarm == true ? true : nil))
             waiting.append((q.createdAt ?? clock, OverviewNow.NowWaiting(
                 kind: "question", id: try q.requireID(), projectID: task.projectID, projectName: projectNames[task.projectID] ?? "", taskID: q.taskID,
-                taskTitle: task.title, text: q.prompt.shortened(Self.nowTextLimit, singleLine: true), createdAt: iso(q.createdAt ?? clock))))
+                taskTitle: task.title, text: q.prompt.shortened(Self.nowTextLimit, singleLine: true), createdAt: iso(q.createdAt ?? clock),
+                alarm: q.alarm == true ? true : nil)))
         }
         var reviewsByProject: [UUID: [OverviewNow.Open]] = [:]
         for r in try await TaskReview.query(on: db).join(TodoTask.self, on: \TaskReview.$taskID == \TodoTask.$id)
@@ -293,7 +298,7 @@ struct OverviewNowService: Sendable {
             running: ordered(nowRunning),
             waiting: waiting.sorted { ($0.0, $0.1.id.uuidString) > ($1.0, $1.1.id.uuidString) }.prefix(cap).map { _, w in
                 OverviewNow.NowWaiting(kind: w.kind, id: w.id, projectID: w.projectID, projectName: clip(w.projectName), taskID: w.taskID,
-                    taskTitle: clip(w.taskTitle), text: clip(w.text), createdAt: w.createdAt)
+                    taskTitle: clip(w.taskTitle), text: clip(w.text), createdAt: w.createdAt, alarm: w.alarm)
             },
             recentlyDone: try doneRows.map { t in
                 OverviewNow.NowDone(taskID: try t.requireID(), title: clip(t.title), projectID: t.projectID,
@@ -303,16 +308,22 @@ struct OverviewNowService: Sendable {
             deploys: compact ? deploys.prefix(cap).map { d in d.shortened(clip) } : Array(deploys.prefix(cap)))
         if compact { return OverviewNow(serverTime: iso(clock), now: block, projects: nil) }
 
-        // Builds and the activity feed are limited per project, so a busy project cannot push out the others.
+        // Builds and the activity feed are limited per project, so a busy project cannot push out the others. Both are read
+        // once for all projects: one statement ranks the rows inside each project, a second one loads the ranked rows.
+        let buildIDs = try await newest(Self.buildLimit, of: BuildArtifact.schema, projects: ids)
+        let eventIDs = try await newest(Self.activityLimit, of: ActivityEvent.schema, projects: ids)
+        let buildRows = try await BuildArtifact.query(on: db).join(TodoTask.self, on: \BuildArtifact.$taskID == \TodoTask.$id)
+            .filter(\.$id ~~ buildIDs).sort(\.$createdAt, .descending).all()
+        let eventRows = try await ActivityEvent.query(on: db).join(TodoTask.self, on: \ActivityEvent.$taskID == \TodoTask.$id)
+            .filter(\.$id ~~ eventIDs).sort(\.$createdAt, .descending).all()
+        let buildsByProject = Dictionary(grouping: buildRows) { (try? $0.joined(TodoTask.self))?.projectID }
+        let eventsByProject = Dictionary(grouping: eventRows) { (try? $0.joined(TodoTask.self))?.projectID }
+        let eventBuilds = Dictionary(uniqueKeysWithValues: try await BuildArtifact.query(on: db)
+            .filter(\.$id ~~ eventRows.filter { Self.buildEventKinds.contains($0.kind) }.compactMap(\.subjectID)).all().compactMap { b in b.id.map { ($0, b) } })
         var entries: [(Date, OverviewNow.Entry)] = []
         for project in projects {
             let pid = try project.requireID()
-            let builds = try await BuildArtifact.query(on: db).join(TodoTask.self, on: \BuildArtifact.$taskID == \TodoTask.$id)
-                .filter(TodoTask.self, \.$projectID == pid).sort(\.$createdAt, .descending).limit(Self.buildLimit).all()
-            let events = try await ActivityEvent.query(on: db).join(TodoTask.self, on: \ActivityEvent.$taskID == \TodoTask.$id)
-                .filter(TodoTask.self, \.$projectID == pid).sort(\.$createdAt, .descending).limit(Self.activityLimit).all()
-            let eventBuilds = Dictionary(uniqueKeysWithValues: try await BuildArtifact.query(on: db)
-                .filter(\.$id ~~ events.filter { Self.buildEventKinds.contains($0.kind) }.compactMap(\.subjectID)).all().compactMap { b in b.id.map { ($0, b) } })
+            let builds = buildsByProject[pid] ?? [], events = eventsByProject[pid] ?? []
             for b in builds { touch(pid, b.createdAt) }
             for e in events { touch(pid, e.createdAt) }
             let runningTasks = runningByProject[pid] ?? [], sessions = sessionsByProject[pid] ?? [], jobs = jobsByProject[pid] ?? []
@@ -331,5 +342,19 @@ struct OverviewNowService: Sendable {
                 })))
         }
         return OverviewNow(serverTime: iso(clock), now: block, projects: entries.sorted { $0.0 > $1.0 }.map(\.1))
+    }
+
+    /// Ids of the newest `limit` rows per project of a table whose rows belong to a card. Cards in the trash do not count
+    /// (ADR 0054); Fluent's filter for them does not reach this hand-written statement.
+    private func newest(_ limit: Int, of table: String, projects: [UUID]) async throws -> [UUID] {
+        guard let sql = db as? any SQLDatabase else { throw Abort(.internalServerError, reason: "sql_database_required") }
+        let rows = try await sql.raw("""
+            SELECT id FROM (
+                SELECT r.id AS id, ROW_NUMBER() OVER (PARTITION BY t.project_id ORDER BY r.created_at DESC) AS position
+                FROM \(ident: table) r INNER JOIN \(ident: TodoTask.schema) t ON t.id = r.task_id
+                WHERE t.project_id IN (\(binds: projects)) AND t.deleted_at IS NULL
+            ) ranked WHERE position <= \(literal: limit)
+            """).all()
+        return try rows.map { try $0.decode(column: "id", as: UUID.self) }
     }
 }

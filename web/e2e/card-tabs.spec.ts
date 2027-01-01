@@ -216,7 +216,7 @@ test('confirmation cards (no task) have no tab bar', async () => {
 });
 
 for (const [label, size] of [['desktop', { width: 1280, height: 800 }], ['mobile', { width: 390, height: 844 }]] as const) {
-	test(`${label}: no overlap, no layout jump between tabs, tab bar scrolls on phones, light and dark screenshots`, async () => {
+	test(`${label}: no overlap, no layout jump between tabs, tab bar fits on phones, light and dark screenshots`, async () => {
 		await page.setViewportSize(size);
 		for (const scheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
@@ -247,7 +247,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 800 }], ['mobile
 				const pb = (await panel().boundingBox())!;
 				expect(pb.y).toBeGreaterThanOrEqual(list.y + list.height - 1);
 				await noOverflow(`${label} ${scheme} ${name}`);
-				// The selected tab is fully visible inside the tab bar (scrolled into view on phones).
+				// The selected tab is fully visible inside the tab bar (never cut off).
 				const tb = (await tab(name).boundingBox())!;
 				expect(tb.x).toBeGreaterThanOrEqual(list.x - 1);
 				expect(tb.x + tb.width).toBeLessThanOrEqual(list.x + list.width + 1);

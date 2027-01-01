@@ -1,0 +1,62 @@
+openapi: 3.0.3
+info:
+  title: Todolino card modes (Normal, fast lane, Zerg)
+  version: 1.0.0
+  description: 'Card E0F78191, docs/TASK-MODES.md. REST is for signed-in persons (session/bearer). MCP: get_task_modes
+    (tasks:read), set_task_mode and report_zerg (tasks:write); MCP never starts Zerg (zerg_needs_person). Task objects of
+    every answer carry mode (omitted when normal) and zerg (only for a Zerg card with a report).'
+paths:
+  /v1/tasks/{id}/mode:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      responses:
+        '200':
+          description: The card's mode and what this person may do
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskModeState'}
+        '401': {description: Not signed in}
+        '404': {description: Card unknown or not readable}
+    put:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode: {type: string, enum: [normal, fast, zerg]}
+      responses:
+        '200':
+          description: The new state
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskModeState'}
+        '400': {description: invalid_mode}
+        '403': {description: 'No edit right, or zerg_holder_only (starting, ending or changing Zerg is the quota holder''s)'}
+        '409': {description: 'task_done: a finished card keeps no mode'}
+components:
+  schemas:
+    ZergReport:
+      type: object
+      description: Only what the orchestrator reported; absent values are unknown and are not shown.
+      required: [reportedAt]
+      properties:
+        agents: {type: integer, minimum: 0, maximum: 10}
+        quotaPercent: {type: integer, minimum: 0, maximum: 100}
+        reportedAt: {type: string, format: date-time}
+    TaskModeState:
+      type: object
+      required: [mode, canChange, canZerg]
+      properties:
+        mode: {type: string, enum: [normal, fast, zerg]}
+        zerg: {$ref: '#/components/schemas/ZergReport'}
+        canChange: {type: boolean}
+        canZerg: {type: boolean}
+        movedToFast:
+          type: object
+          description: Only in the answer to a Zerg start that moved another card to the fast lane. No title if that card is no longer readable.
+          properties:
+            title: {type: string}

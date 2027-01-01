@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { accessRows, can, participants, roleOf, type AccessRow } from '#lib/access.js';
+	import { accessRows, participants, type AccessRow } from '#lib/access.js';
 	import { api, type Project } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { ui } from '#lib/ui.svelte.js';
@@ -14,20 +14,14 @@
 	/** Only the newest request may publish its result (an older, slower response must not overwrite newer grants). */
 	let loadSeq = 0;
 	const projectKey = $derived(project.id);
-	const manage = $derived(can(roleOf(project), 'share'));
 	$effect(() => {
 		void projectKey;
 		void ui.accessTick;
 		const id = projectKey;
 		const seq = ++loadSeq;
-		if (!manage) {
-			rows = [];
-			return;
-		}
-		// Grants are only readable with the manage role; everyone else sees the owner and themselves at most.
-		api.listGrants(id).then(
+		api.listAccess(id).then(
 			(g) => {
-				if (seq === loadSeq && id === project.id) rows = accessRows(g, [], (x) => x.principalID.slice(0, 8));
+				if (seq === loadSeq && id === project.id) rows = accessRows(g, (x) => x.principalID.slice(0, 8));
 			},
 			() => {
 				if (seq === loadSeq) rows = [];

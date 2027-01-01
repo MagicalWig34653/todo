@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Button } from '#lib/components/ui/button/index.js';
 	import DotMeter from '#lib/components/ui/DotMeter.svelte';
 	import ViaMark from '../ViaMark.svelte';
 	import Timestamp from '../Timestamp.svelte';
@@ -9,8 +10,6 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
-	import QuestionAnswer from './QuestionAnswer.svelte';
-	import ReviewDecision from './ReviewDecision.svelte';
 	import FileViewer from '../files/FileViewer.svelte';
 	import type { ViewedFile } from '#lib/attachments.js';
 	import Bot from '@lucide/svelte/icons/bot';
@@ -20,12 +19,10 @@
 
 	interface Props {
 		card: CommandCard;
-		/** Shown as a badge (list view); the kanban lane already says it. */
-		showLane?: boolean;
 		onopen: (card: CommandCard) => void;
 		onchanged: () => void | Promise<void>;
 	}
-	let { card, showLane = false, onopen, onchanged }: Props = $props();
+	let { card, onopen, onchanged }: Props = $props();
 
 	const percent = $derived(percentOf(card.progress));
 	const counter = $derived(progressCounter(card.progress));
@@ -34,7 +31,6 @@
 			? t(`cc.card.progressSource.${counter.kind}` as MessageKey, { done: counter.done, total: counter.total })
 			: t(`cc.card.progressSource.${card.progress.source}` as MessageKey, { done: 0, total: 0 })
 	);
-	const hiddenQuestions = $derived(Math.max(0, card.openQuestionCount - card.questions.length));
 	let viewingBuild = $state<ViewedFile | null>(null);
 	const buildFiles = $derived(card.builds.map((b): ViewedFile => ({ id: b.id, filename: b.label || b.filename, mediaType: 'image/png' })));
 	const hiddenBuilds = $derived(Math.max(0, card.buildCount - card.builds.length));
@@ -42,7 +38,7 @@
 	const who = (label: string | null | undefined) => label || t('cc.card.agentUnknown');
 </script>
 
-<article class="bg-card text-card-foreground shadow-card flex min-w-0 flex-col gap-2.5 rounded-xl border p-3" data-testid="oc-card" data-task-id={card.task.id} data-lane={card.lane}>
+<article class="surface-module text-card-foreground flex min-w-0 flex-col gap-2.5 rounded-2xl p-3" data-testid="oc-card" data-task-id={card.task.id} data-lane={card.lane}>
 	<header class="flex flex-col gap-1">
 		<div class="flex flex-wrap items-center gap-1.5 text-xs">
 			<span class="inline-flex min-w-0 items-center gap-1.5" data-testid="oc-project">
@@ -51,7 +47,6 @@
 			</span>
 			<ViaMark via={card.task.createdVia} name={card.task.createdViaName} />
 			{#if card.isFeature}<Badge variant="accent"><Layers aria-hidden="true" />{t('cc.card.feature')}</Badge>{/if}
-			{#if showLane}<Badge data-testid="oc-lane">{t(`cc.lane.${card.lane}` as MessageKey)}</Badge>{/if}
 		</div>
 		<button type="button" class="text-left text-sm leading-snug font-semibold break-words hover:underline" title={t('cc.card.open')} data-testid="oc-title" onclick={() => onopen(card)}>
 			{card.task.title}
@@ -106,15 +101,12 @@
 		</div>
 	{/if}
 
-	{#each card.questions as q (q.id)}
-		<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? who(null)} projectID={card.project.id} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID || q.askedByType === 'Run'} onanswered={onchanged} />
-	{/each}
-	{#if hiddenQuestions > 0}
-		<button type="button" class="text-ui-accent-ink text-left text-xs underline underline-offset-2" onclick={() => onopen(card)}>{t('cc.card.moreQuestions', { count: hiddenQuestions })}</button>
+	<!-- Questions and reviews are decided in the stack or in the card itself, never a second time on the board. -->
+	{#if card.openQuestionCount > 0 || card.questions.length > 0}
+		<Button variant="outline" size="sm" class="h-auto min-h-9 max-w-full self-start py-1.5 whitespace-normal [overflow-wrap:anywhere]" data-testid="oc-question-waits" onclick={() => cardDetail.open({ type: 'task', id: card.task.id })}>{t('cc.card.questionWaits')}</Button>
 	{/if}
-
 	{#if card.pendingReview}
-		<ReviewDecision createdAt={card.pendingReview.createdAt} taskID={card.task.id} summary={card.pendingReview.summary} requestedBy={card.pendingReview.requestedByLabel ?? who(null)} variants={card.pendingReview.variants} attachmentIDs={card.pendingReview.attachmentIDs} reviewID={card.pendingReview.id} projectID={card.project.id} reviewerID={card.pendingReview.reviewerID} assigneeName={card.pendingReview.assigneeName} runner={!!card.pendingReview.agentJobID} ondecided={onchanged} />
+		<Button variant="outline" size="sm" class="h-auto min-h-9 max-w-full self-start py-1.5 whitespace-normal [overflow-wrap:anywhere]" data-testid="oc-review-waits" onclick={() => cardDetail.open({ type: 'task', id: card.task.id })}>{t('cc.card.reviewWaits')}</Button>
 	{/if}
 
 	{#if card.subtasks.length > 0}

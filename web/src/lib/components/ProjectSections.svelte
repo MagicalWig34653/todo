@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { api, type Project } from '#lib/api.js';
+	import { api, type OAuthGrant, type Project } from '#lib/api.js';
+	import type { BrainMandate } from '#lib/brainMandate.js';
 	import { t } from '#lib/i18n/index.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { buildTree, flatten, type DropPlan } from '#lib/projectTree.js';
 	import { isOwner } from '#lib/access.js';
@@ -49,7 +51,9 @@
 	let addGroups = $state<ProjectGroup[]>([]);
 	let addGroupIDs = $state<string[]>([]);
 	// Card 72C56880: own connections that get the new project; the last choice is remembered in this browser.
-	let addAccess = $state<AccessChoice[]>([]);
+	let addGrants = $state<OAuthGrant[]>([]);
+	let addMandates = $state<BrainMandate[]>([]);
+	const addAccess = $derived<AccessChoice[]>(accessChoices(addGrants, addMandates, workspace.projects, addParent || null));
 	let addAccessIDs = $state<string[]>([]);
 	const ACCESS_KEY = 'todo.newProjectAccess';
 	function rememberedAccess(): RememberedAccess | null {
@@ -89,14 +93,15 @@
 			(g) => (addGroups = g),
 			() => (addGroups = [])
 		);
-		addAccess = [];
+		addGrants = [];
 		addAccessIDs = [];
 		Promise.all([api.listOAuthGrants(), api.listBrainMandates()]).then(
 			([grants, mandates]) => {
-				addAccess = accessChoices(grants, mandates);
+				addMandates = mandates;
+				addGrants = grants;
 				addAccessIDs = checkedByDefault(addAccess, rememberedAccess());
 			},
-			() => (addAccess = [])
+			() => (addGrants = [])
 		);
 	}
 	async function createProject(e: Event) {
@@ -107,7 +112,7 @@
 		const ok = await attempt(async () => {
 			const project = await api.createProject(name, addParent || null);
 			created = project;
-			workspace.projects = [...workspace.projects, project];
+			workspace.adoptProject(project);
 			if (addGroupIDs.length) await api.setGroupsOfProject(project.id, $state.snapshot(addGroupIDs));
 			if (addAccess.length) await share(project.id, { known: addAccess.map((c) => c.grantID), checked: $state.snapshot(addAccessIDs) });
 		});
@@ -124,28 +129,28 @@
 		const { checked } = choice;
 		if (!checked.length) return;
 		const [grants, mandates, projects] = await Promise.all([api.listOAuthGrants(), api.listBrainMandates(), api.listProjects()]);
-		const plan = sharePlan(projectID, checked, grants, mandates, projects.map((p) => p.id));
+		const plan = sharePlan(projectID, checked, grants, mandates, projects.map((p) => p.id), projects);
 		for (const grantID of plan.connect) await api.addProjectConnection(projectID, grantID);
 		for (const m of plan.mandates) await api.putBrainMandateSelection(m.grantID, m.selection);
 	}
 
-	const patch = (updated: Project) => (workspace.projects = workspace.projects.map((p) => (p.id === updated.id ? updated : p)));
-	const reload = () => workspace.reloadProjects();
-	const rename = (p: Project, name: string) => attempt(async () => patch(await api.renameProject(p, name)), reload);
-	const move = (p: Project, parentID: string | null) => attempt(async () => patch(await api.moveProject(p, parentID)), reload);
+	const reload = workspace.refreshProjects;
+	const rename = (p: Project, name: string) => workspace.changeProject(p.id, (x) => ({ ...x, name }), (now) => api.renameProject(now, name));
+	const move = (p: Project, parentID: string | null) => attempt(async () => workspace.adoptProject(await api.moveProject(p, parentID)), reload);
 	const addSub = (parentID: string, name: string) =>
-		attempt(async () => (workspace.projects = [...workspace.projects, await api.createProject(name, parentID)]));
-	const favorite = (p: Project) => attempt(() => workspace.toggleFavorite(p.id));
+		attempt(async () => workspace.adoptProject(await api.createProject(name, parentID)));
+	const favorite = (p: Project) => workspace.toggleFavorite(p.id);
 	/** Own order only unless the parent changes (then `manage` is needed and the project version is sent). */
 	const reorder = (p: Project, plan: DropPlan) =>
 		attempt(async () => {
 			await api.putProjectPosition(p, plan.index, plan.reparent ? plan.parentID : undefined);
-			await workspace.reloadProjects();
+			instant.refresh([workspace.refreshProjects]);
 		}, reload);
 	const remove = (p: Project) =>
 		attempt(async () => {
 			await api.deleteProject(p.id);
-			await Promise.all([workspace.reloadProjects(), workspace.reloadTasks()]);
+			workspace.projects = workspace.projects.filter((x) => x.id !== p.id);
+			instant.refresh([workspace.refreshProjects, workspace.refreshTasks]);
 		}, reload);
 </script>
 
@@ -174,7 +179,8 @@
 
 <section aria-label={t('projects.mine')}>
 	<div class={sectionHead}>
-		<h2 class="label-mono">{t('projects.mine')}</h2>
+		<!-- Never wraps: beside both keys it needs a few px of the right padding at the narrowest panel width. -->
+		<h2 class="label-mono whitespace-nowrap">{t('projects.mine')}</h2>
 		<span class="flex items-center gap-0.5">
 			<Button variant="ghost" size="icon-xs" class="hit-area tactile-row {tree.length ? quiet : ''}" aria-label={t('projects.addProject')} data-testid="add-project" onclick={() => openAdd()}>
 				<Plus class="size-4" aria-hidden="true" />

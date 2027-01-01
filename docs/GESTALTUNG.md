@@ -15,6 +15,7 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 |---|---|
 | Taste | `button` |
 | Karte | `card` |
+| Kartenstapel: oberste Karte, Kanten dahinter, Wischen mit Wort (rechts, links, unten) | `swipe-deck` |
 | Umschalter | `segmented` |
 | Menüzeile | `menu-item` |
 | Eingabefeld | `input`, `textarea` |
@@ -34,7 +35,7 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Seitenkopf | `page-header` |
 | Punktschrift mit Doppelpunkt | `dot-text` |
 | Eins von mehreren | `radio` |
-| Reiter einer Seite (Zähler, Pfeiltasten) | `tabs` |
+| Reiter einer Seite (Zähler, Pfeiltasten) | `segmented` mit `tabs` |
 | Kürzel | `avatar` |
 | Erklärung zu Seite oder Abschnitt | `explainer` |
 | Leerer Zustand | `empty-state` |
@@ -66,7 +67,7 @@ Importwege). Sie ziehen beim Umbau der Seiten um.
 - **Gelochte Taste, Leertaste, Taste mit Lampe, einrastende Taste:** an/aus macht der Schalter, Ansichten der Umschalter; eine eigene Leertaste braucht keine Webseite.
 - **Drehbarer Knopf:** kein Wert der App wird gedreht; der Ring zeigt nur den Stand (`dial`), Werte stellt der Strichregler.
 
-Die Ladefehler einzelner Abschnitte („… nicht geladen“ mit „Erneut versuchen“) ziehen mit dem Umbau ihrer Seite auf `message` um.
+Ladefehler zeigt überall `app/LoadFailed` (`message` mit roter Lampe und „Erneut versuchen“) dort, wo der Inhalt stünde (Abnahme f-4349bb37, 26.12.2026).
 
 **Katalogseite:** `/catalog` im Entwicklungsserver (`npm run dev`), jeder Baustein mit seinen Zuständen und Beispielcode.
 In der gebauten App gibt es sie nicht, und nichts verlinkt dorthin.
@@ -110,8 +111,8 @@ Schwarz, Weiß und Grau tragen die Oberfläche. Farbe hat je genau eine Bedeutun
 - **Projektfarbe** nur als kleiner Punkt vor dem Projektnamen.
 - Fortschritt, Tagesanzeige, Haken, Auswahl und Fokusring stehen in der Textfarbe (`tick-on`, `ring`).
 
-Umgesetzt für Rahmen, Projektseite und Board sowie Haken und Fokusring überall. `tabs`, `switch`, `dial` und einzelne
-Stellen anderer Seiten nutzen noch `ui-accent`; sie folgen mit dem Umbau dieser Seiten.
+Umgesetzt auf allen Seiten der Web-App: `--ui-accent` ist neutral (Tinte), Orange liegt nur noch auf `--accent-default`
+der Sprechtaste und der Abspieltaste gesprochener Antworten. Bildlauf über alle Seiten: `web/e2e/polish-pages.spec.ts`.
 - **Keine Farbwahl, kein Leuchteffekt** (Lino 23.12.2026): der Akzent ist für alle fest orange `#ff6a1a`, die Ampelfarben zeigen Status.
 - **Status als Ampel** Grün/Gelb/Rot/Grau, Rot kühler und dunkler als der Akzent, nie nur über Farbe: `ui/status`
   trägt je Zustand Zeichen und Wort, `plain` in Zeilen (liest als Text, ist kein Knopf).
@@ -149,7 +150,8 @@ Stellen anderer Seiten nutzen noch `ui-accent`; sie folgen mit dem Umbau dieser 
 
 ## Seite und Rahmen
 
-- **Gehäuse:** Rand, Seitenleiste und Seiteninhalt sind drei erhabene Körper nebeneinander (`page-body`, ab 768 px). Am
+- **Gehäuse:** Rand, Seitenleiste und Seiteninhalt sind drei erhabene Körper nebeneinander (`page-body`, ab 768 px). Die
+  Seitenleiste lässt sich an ihrem rechten Rand breiter und schmaler ziehen (`ui/resize-handle`). Am
   Handy ist der ganze Bildschirm das Gehäuse; oben steht keine Leiste, die Seite beginnt mit ihrem Titel.
 - **Kopf einer Projektseite:** eine Zeile. Name mit „⋯“ daneben, rechts der Umschalter (Board, Liste, Überblick im
   Projektmanagement, Chat, Deploy mit Ziel; am Handy Board, Liste, Chat). Was nicht passt oder nicht im Umschalter steht,
@@ -166,6 +168,7 @@ Stellen anderer Seiten nutzen noch `ui-accent`; sie folgen mit dem Umbau dieser 
 
 ## Weitere Regeln
 
+- **Ein Tipp wirkt sofort** (Karte AC2D6402): Aktionen laufen über `instant.run` bzw. `taskChanges.ts`, nie mit gesperrter Taste und nie mit Warten auf das Neuladen von Listen. Nur Hochladen, Löschen, Rechte und Anmeldung warten auf den Server; ihre Taste zeigt das mit `loading`.
 - **Seitenhülle** (Lino 23.12.2026): am Handy steht oben keine Leiste; Assistent, „+“ und Konto sitzen unten. Wo „Neue Aufgabe“ sitzt,
   steht oben unter „Neue Aufgabe“.
 - **Fortschritt** als `Ticks`; der Wert steht daneben oder im Namen. Striche tragen nie allein eine Information.

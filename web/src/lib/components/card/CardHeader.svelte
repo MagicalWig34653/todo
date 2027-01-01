@@ -45,8 +45,8 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<header class="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b px-3 py-2 md:px-5" data-testid="card-header" {onkeydown}>
-	<nav class="flex min-w-0 flex-1 items-center gap-1 text-sm" aria-label={t('card.breadcrumb')} data-testid="card-breadcrumb">
+<header class="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2 md:px-5" data-testid="card-header" {onkeydown}>
+	<nav class="flex min-w-40 flex-1 items-center gap-1 text-sm" aria-label={t('card.breadcrumb')} data-testid="card-breadcrumb">
 		{#each chain as p, i (p.id)}
 			{#if i > 0}<span class="text-muted-foreground" aria-hidden="true">/</span>{/if}
 			<Button
@@ -66,7 +66,7 @@
 			</Button>
 		{/if}
 	</nav>
-	<div class="flex shrink-0 items-center gap-0.5">
+	<div class="ml-auto flex shrink-0 items-center gap-0.5">
 		<Button variant="ghost" size="icon-sm" class={btn} aria-label={t('card.prev')} title={t('card.prev')} disabled={!nav.prev} data-testid="card-prev" onclick={() => cardDetail.step(-1)}>
 			<ChevronUp class="size-5" aria-hidden="true" />
 		</Button>

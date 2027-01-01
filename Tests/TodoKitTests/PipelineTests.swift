@@ -168,7 +168,7 @@ final class PipelineTests: XCTestCase {
                                  ("set_pipeline_step", ["step": "planner", "state": "running"])] as [(String, [String: Any])] {
                 var a = args; a["taskID"] = outside
                 let r = try await call(e, e.brain, name, a)
-                XCTAssertEqual(r.text, "not_found", name)
+                XCTAssertEqual(r.text, notReleased, name)
             }
             let readOnly = try await e.f.tokens(scope: "tasks:read").access
             let task = try await newTask(e)
@@ -629,7 +629,7 @@ final class PipelineTests: XCTestCase {
             for id in [task, other] {
                 expect(try await putPlan(e, id, ["body": "A"]), .ok)
             }
-            try await TodoTask.find(UUID(uuidString: task), on: e.db)?.delete(on: e.db)
+            try await TodoTask.find(UUID(uuidString: task), on: e.db)?.delete(force: true, on: e.db)
             for table in Self.tables {
                 let left = try await rows(e, table)
                 XCTAssertGreaterThan(left, 0, table)
@@ -686,7 +686,7 @@ final class PipelineTests: XCTestCase {
     func testContractAndManualDescribeThePipeline() async throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let contract = (try? String(contentsOf: root.appendingPathComponent("contracts/pipeline.yaml"), encoding: .utf8)) ?? ""
-        XCTAssertTrue(contract.contains("version: 1.2.0"))
+        XCTAssertTrue(contract.contains("version: 1.3.0"))
         let app = try await Application.make(.testing)
         do { try routes(app) } catch { try? await app.asyncShutdown(); throw error }
         let registered = Set(app.routes.all.map { r in r.method.rawValue + " /" + r.path.map(\.description).joined(separator: "/") })

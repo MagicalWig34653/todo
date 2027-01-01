@@ -39,7 +39,8 @@
 	const kindKey = $derived(KNOWN.includes(item.tool) ? `confirm.kind.${item.tool}` : 'confirm.kind.other');
 
 	// Card 5DE65616 (acceptance nit 14): consequence and quoted reason apart.
-	const parts = $derived(splitSummary(item.summary));
+	const excess = $derived(item.tool === 'connect_service' ? (item.impact.excess ?? []) : []);
+	const parts = $derived(splitSummary(item.summary, excess));
 	// Card 5DE65616 V2 (Lino 4.12.: „Keine Sperrliste, du streichst im Antrag“): the requested projects with a tick each;
 	// the struck ones go with the tap and the connection does not get them.
 	const projects = $derived(item.tool === 'connect_service' ? (item.impact.projects ?? []) : []);
@@ -78,7 +79,7 @@
 </script>
 
 {#snippet head()}
-	<Badge variant={oneTap ? 'warning' : 'destructive'}>{t(kindKey as MessageKey)}</Badge>
+	<Badge variant={oneTap && !excess.length ? 'warning' : 'destructive'}>{t(kindKey as MessageKey)}</Badge>
 	<!-- A connection request already starts with "Das Brain möchte …"; the lead line would repeat it. -->
 	{#if item.tool !== 'connect_service'}<span class="text-muted-foreground text-xs" data-testid="confirm-by">{t('confirm.by', { agent: item.agentLabel || t('confirm.agentFallback') })}</span>{/if}
 	<span id="confirm-t-{item.id}" class="flex flex-col gap-1" data-testid="confirm-summary">
@@ -96,6 +97,19 @@
 		<Button variant="ghost" class="-m-1.5 h-auto w-[calc(100%+0.75rem)] min-w-0 flex-col items-start justify-start gap-1 p-1.5 text-left font-normal whitespace-normal" aria-labelledby="confirm-t-{item.id}" onclick={onopen}>{@render head()}</Button>
 	{:else}
 		<div class="flex w-full min-w-0 flex-col items-start gap-1">{@render head()}</div>
+	{/if}
+
+	{#if !outcome && excess.length > 0}
+		<div class="bg-destructive/10 flex min-w-0 items-start gap-2 rounded-lg px-3 py-2 text-sm" data-testid="confirm-excess">
+			<CircleAlert class="text-destructive mt-0.5 size-4 shrink-0" aria-hidden="true" />
+			<div class="flex min-w-0 flex-col gap-1">
+				<strong class="text-destructive">{t('confirm.excess.title')}</strong>
+				<ul class="list-disc pl-4">
+					{#each excess as line (line)}<li>{line}</li>{/each}
+				</ul>
+				<span class="text-muted-foreground text-xs">{t('confirm.excess.hint')}</span>
+			</div>
+		</div>
 	{/if}
 
 	{#if !outcome && projects.length > 0}
@@ -127,7 +141,7 @@
 		<Choices
 			class="gap-2"
 			disabled={busy}
-			items={[{ key: 'confirm', label: t(item.tool === 'connect_service' ? 'confirm.confirm.connect' : 'confirm.confirm'), primary: oneTap }, { key: 'reject', label: t('confirm.reject') }]}
+			items={[{ key: 'confirm', label: t(excess.length ? 'confirm.confirm.connectExcess' : item.tool === 'connect_service' ? 'confirm.confirm.connect' : 'confirm.confirm'), primary: oneTap && !excess.length }, { key: 'reject', label: t('confirm.reject') }]}
 			onpick={(k) => (k === 'confirm' ? (oneTap ? void decide('confirm') : (step = 'confirm')) : void decide('reject'))}
 		/>
 	{:else}

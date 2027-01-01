@@ -74,7 +74,8 @@ for _ in $(seq 1 40); do curl -fs "http://127.0.0.1:$backend_port/health/ready" 
 
 status=0
 (cd web && E2E_PORT="$port" BACKEND_URL="http://127.0.0.1:$backend_port" E2E_DEPLOY_SFTP_PORT="$TODO_TEST_DEPLOY_SFTP_PORT" \
-  E2E_DEPLOY_FTPS_PORT="$TODO_TEST_DEPLOY_FTP_PORT" E2E_DEPLOY_FTPS_CERT="$TODO_TEST_DEPLOY_DIR/ftp-cert.pem" \
+  E2E_DEPLOY_FTPS_PORT="$TODO_TEST_DEPLOY_FTP_PORT" E2E_DEPLOY_FTP_ONE_PORT="$TODO_TEST_DEPLOY_FTP_ONE_PORT" \
+  E2E_DEPLOY_FTPS_CERT="$TODO_TEST_DEPLOY_DIR/ftp-cert.pem" \
   E2E_GITHUB_URL="http://127.0.0.1:$github_port" E2E_GITHUB_BARE="$scratch/site.git" \
   npx playwright test $specs --project=chromium --reporter=line) || status=$?
 # No secret may reach the backend log (the spec types these passwords).

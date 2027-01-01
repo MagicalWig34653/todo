@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from './support/systemprotokolle';
 import { inProjectMenu } from './support/project';
+import { bringUpExtra } from './support/stack';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/connections.spec.ts --project=chromium
@@ -66,12 +67,12 @@ test('consent page asks for a name, default is the client name', async () => {
 		response_type: 'code', client_id: clientID, redirect_uri: 'https://client.example/cb', scope: 'projects:read tasks:read tasks:write',
 		state: 's', resource: `${ORIGIN}/mcp`, code_challenge: challenge, code_challenge_method: 'S256'
 	});
-	// The PWA consent route: field prefilled with the client name, changed to a custom name.
-	await page.goto(`/consent?${query}`);
-	const field = page.getByTestId('consent-name');
+	// The consent page: field prefilled with the client name, changed to a custom name.
+	await page.goto(`/oauth/authorize?${query}`);
+	const field = page.getByRole('textbox', { name: 'Name der Verbindung' });
 	await expect(field).toHaveValue('Claude Code');
 	await field.fill('Mac mini Claude Code');
-	await page.getByLabel('Freigegeben').check();
+	await page.getByRole('checkbox', { name: 'Freigegeben', exact: true }).check();
 	await page.getByRole('button', { name: 'Erlauben' }).click();
 	await page.waitForURL(/client\.example\/cb\?.*code=/);
 	const code = new URL(page.url()).searchParams.get('code');
@@ -103,6 +104,8 @@ test('settings: rename, last used, scopes and projects of the connection', async
 	await expect(page.getByTestId('oauth-info')).toContainText('nicht leer sein');
 });
 
+const notReleased = (noticeSent: boolean) => ({ isError: true, text: expect.stringMatching(new RegExp(`"project_not_released".*"noticeSent":${noticeSent}`)) });
+
 test('share dialog: the connection appears next to people and teams and can be added and removed', async () => {
 	await page.goto(`/project/${open.id}`);
 	await (await inProjectMenu(page, 'share-open')).click();
@@ -125,35 +128,35 @@ test('share dialog: the connection appears next to people and teams and can be a
 	await added.getByTestId('mcp-remove').click();
 	await added.getByTestId('mcp-remove-confirm').getByRole('button', { name: 'Zugriff entziehen' }).click();
 	await expect(page.getByTestId('mcp-connection')).toHaveCount(0);
-	expect(await mcp('list_tasks', { projectID: locked.id })).toEqual({ isError: true, text: 'not_found' });
+	expect(await mcp('list_tasks', { projectID: locked.id })).toEqual(notReleased(true));
 	await page.keyboard.press('Escape');
 });
 
 test('agent asks for a project outside its grant: notice in Für dich, allow or ignore', async () => {
-	// Same answer as before; nothing about the project leaks.
+	// Card BBD9F607: the person can read it, so the answer says it is not released; it names nothing of the project.
 	const denied = await mcp('list_tasks', { projectID: locked.id });
-	expect(denied).toEqual({ isError: true, text: 'not_found' });
-	expect(await mcp('list_tasks', { projectID: ignored.id })).toEqual({ isError: true, text: 'not_found' });
+	expect(denied).toEqual(notReleased(true));
+	expect(await mcp('list_tasks', { projectID: ignored.id })).toEqual(notReleased(true));
 	for (let i = 0; i < 5; i++) await mcp('list_tasks', { projectID: locked.id });
 	expect(await mcp('list_tasks', { projectID: '00000000-0000-4000-8000-000000000001' })).toEqual({ isError: true, text: 'not_found' });
 
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/for-you');
 	const cards = page.getByTestId('access-card');
-	await expect(cards).toHaveCount(2);
-	const card = cards.filter({ hasText: 'Gesperrt' });
+	await expect(page.getByTestId('stack-count')).toContainText('2 Entscheidungen');
+	const card = await bringUpExtra(page, 'access-card', { hasText: 'Gesperrt' });
 	await expect(card.getByTestId('access-title')).toHaveText('Build-Mac wollte auf Gesperrt zugreifen');
 	await expect(card).not.toContainText('Geheime Aufgabe');
 	await expect(page.getByRole('button', { name: /^Für dich 2 warten auf dich/ })).toBeVisible();
 
 	// One click allows; the agent reads the project right away.
 	await card.getByTestId('access-allow').click();
-	await expect(cards).toHaveCount(1);
+	await expect(cards.filter({ hasText: 'Gesperrt' })).toHaveCount(0);
 	expect((await mcp('list_tasks', { projectID: locked.id })).isError).toBe(false);
 	// Ignoring silences the other one.
-	await cards.getByTestId('access-ignore').click();
+	await (await bringUpExtra(page, 'access-card')).getByTestId('access-ignore').click();
 	await expect(cards).toHaveCount(0);
-	expect(await mcp('list_tasks', { projectID: ignored.id })).toEqual({ isError: true, text: 'not_found' });
+	expect(await mcp('list_tasks', { projectID: ignored.id })).toEqual(notReleased(false));
 });
 
 test('screenshots at 390 px, light and dark', async () => {

@@ -47,11 +47,13 @@ function compared(files: unknown[] = displayFiles) {
 		onDefaultBranch: true, committedAt: '2026-11-29T10:30:00Z' }, files };
 }
 
+const github = { ok: true, repositories: ['acme/example-site'], repository: 'acme/example-site', defaultBranch: 'main', branches: ['main'], more: false };
+
 async function mockServer(extra: MockRule[] = []) {
 	const base = `/v1/deploy-targets/${targetID}`;
 	await setMocks(page, [
 		...extra,
-		{ url: `${base}/github`, json: { ok: true, repositories: ['acme/example-site'], repository: 'acme/example-site', defaultBranch: 'main', branches: ['main'], more: false } },
+		{ url: `${base}/github`, json: github },
 		{ url: `${base}/compare`, json: compared() },
 		{ url: `${base}/diff`, json: { ok: true, path: 'about.php', serverPath: 'about.php', ...about, repoEol: 'lf', serverEol: 'lf', binary: false } }
 	]);
@@ -72,7 +74,8 @@ async function scheme(mode: 'light' | 'dark') {
 	// No fade-in running while the picture is taken (a picture in the middle of it looks washed out).
 	await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
 	await page.evaluate((m) => localStorage.setItem('todo.theme', m), mode);
-	await page.reload();
+	// Firefox sometimes aborts a reload that meets a navigation of the app itself (NS_BINDING_ABORTED); then reload again.
+	await expect(async () => { await page.reload(); }).toPass({ timeout: 15_000 });
 	await expect(view()).toBeVisible();
 	if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 	else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
@@ -113,6 +116,10 @@ test('a new file is included in the transfer selection on the Deploy tab', async
 	await expect(newFile).toHaveAttribute('data-status', 'new');
 	await expect(newFile.getByTestId('deploy-action-upload')).toHaveAttribute('aria-pressed', 'true');
 	await expect(view().getByTestId('deploy-transfer')).toBeEnabled();
+	const grid = view().getByTestId('deploy-action-grid');
+	await expect(grid).toHaveCSS('height', '52px');
+	await expect.poll(() => grid.locator('span').count()).toBeGreaterThan(10);
+	await expect(grid.locator('[data-action-dot]')).toHaveCount(3);
 	await expect(view()).toContainText('Ob die Seite funktioniert, wird dann nicht geprüft.');
 });
 
@@ -139,7 +146,7 @@ test('with a target Deploy is the last tab and compares without a separate dialo
 	await expect(row('about.php')).toContainText('Konflikt');
 	await expect(row('about.php').getByTestId('deploy-action-skip')).toHaveAttribute('aria-pressed', 'true');
 	await expect(row('designer.html').getByTestId('deploy-action-skip')).toHaveAttribute('aria-pressed', 'true');
-	await expect(view().getByTestId('deploy-transfer')).toHaveText('1 Änderung mit Beispiel Test synchronisieren');
+	await expect(view().getByTestId('deploy-transfer')).toHaveText('1 Datei auf Beispiel Test hochladen');
 	await expect(page.getByTestId('deploy-targets-dialog')).toHaveCount(0);
 	await row('about.php').getByTestId('deploy-sync-open').click();
 	await expect(view().getByTestId('deploy-diff')).toContainText('Grün kommt auf den Server');
@@ -164,14 +171,44 @@ test('the Deploy tab counts the differing files on the dot screen, on a phone wi
 	await mockServer();
 	await page.goto(`/project/${project.id}/deploy`);
 	const screen = view().getByTestId('deploy-screen');
+	const actionBar = view().getByTestId('deploy-action-bar');
+	await expect(actionBar).toHaveCSS('box-shadow', 'none');
 	await expect(screen).toContainText('3');
 	await expect(screen).toContainText('Dateien unterschiedlich');
-	for (const bar of ['Neu 1', 'Nur Server 1', 'Konflikt 1']) await expect(screen.getByText(bar)).toBeVisible();
+	for (const label of ['1 hochladen', '1 noch zu entscheiden', '1 überspringen']) {
+		await expect(screen.getByText(label, { exact: true })).toBeVisible();
+		await expect(view().getByTestId('deploy-action-bar').getByText(label, { exact: true })).toHaveCount(0);
+	}
+	const dot = (tone: string) => screen.locator(`[data-action-dot="${tone}"]`).first();
+	await row('designer.html').getByTestId('deploy-action-delete').click();
+	await expect(dot('delete')).toHaveCSS('background-color', 'rgb(255, 90, 102)');
+	await expect(screen.getByText('1 auf dem Server löschen', { exact: true }).locator('span'))
+		.toHaveCSS('background-color', 'rgb(255, 90, 102)');
+	await row('about.php').getByTestId('deploy-action-fetch').click();
+	await expect(dot('get')).toHaveCSS('background-color', 'rgb(255, 200, 31)');
+	await expect(dot('put')).toHaveCSS('background-color', 'rgb(51, 176, 108)');
+	await row('about.php').getByTestId('deploy-action-skip').click();
+	await expect(dot('conflict')).toHaveCSS('background-color', 'rgb(255, 106, 26)');
+	await row('designer.html').getByTestId('deploy-action-fetch').click();
+	await expect(screen.getByText('1 holen (nur auf dem Server)', { exact: true })).toBeVisible();
+	await expect(screen.getByText('1 überspringen', { exact: true })).toHaveCount(0);
+	await row('designer.html').getByTestId('deploy-action-skip').click();
+	await expect(view().getByRole('group', { name: 'Dateien filtern' }).getByRole('button', { name: /Geändert/ })).toContainText('0');
 	const size = page.viewportSize()!;
 	await page.setViewportSize({ width: 390, height: 844 });
 	await noOverflow('deploy tab 390');
+	await expect(screen.getByTestId('deploy-action-grid')).toHaveCSS('height', '30px');
+	await expect(actionBar).toHaveCSS('box-shadow', 'none');
 	await expect(view().getByTestId('deploy-transfer')).toBeInViewport({ ratio: 1 });
 	await expect(view().getByTestId('deploy-sync-file').first()).toBeInViewport();
+	// Really visible: the fixed bottom bar must not lie over the first file name. Checked 44 px short of the phone height,
+	// as reserve for wider fonts.
+	await page.setViewportSize({ width: 390, height: 800 });
+	await expect.poll(() => view().getByTestId('deploy-sync-open').first().evaluate((name) => {
+		const box = name.getBoundingClientRect();
+		const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+		return !!hit && name.contains(hit);
+	}), 'first file name uncovered on a phone').toBe(true);
 	// The description of a sign stays inside the screen, also at its edges (767067B2).
 	for (const width of [320, 390]) {
 		await page.setViewportSize({ width, height: 844 });
@@ -427,6 +464,8 @@ test('without a connection the result of Holen names the next step only', async 
 		await page.setViewportSize({ width, height: 900 });
 		await mockServer([pullRequestRule(branchPr), { url: '/handover-connection', method: 'GET', status: 200, json: {} }]);
 		await page.goto(`/project/${project.id}/deploy`);
+		// Firefox aborts a reload that starts while this navigation is still loading.
+		await expect(row('kontakt.php')).toBeVisible();
 		await scheme(mode);
 		await row('kontakt.php').getByTestId('deploy-action-skip').click();
 		await row('about.php').getByTestId('deploy-action-fetch').click();
@@ -513,6 +552,7 @@ test('mixed selection: the pull request exists even when the upload question is 
 	// The pull request is named above the upload question, and the question is about the upload only.
 	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
 	await expect(approval.getByRole('heading')).toHaveText('1 Änderung mit Beispiel Test synchronisieren?');
+	await expect(approval.getByTestId('deploy-approval-confirm')).toHaveText('Freigeben: 1 Änderung mit Beispiel Test synchronisieren');
 	expect(await fetched()).toEqual([{ repository: 'acme/example-site', paths: ['about.php'] }]);
 	// Befund 4: nothing is written without the answer; closing the question rejects only the upload.
 	await approval.getByTestId('deploy-approval-cancel').click();
@@ -544,6 +584,153 @@ test('mixed selection: a failed Holen is said plainly and the upload is still as
 	await expect(view().getByTestId('deploy-approval')).toBeVisible();
 	await expect(view().getByTestId('deploy-fetch-error')).toContainText('Holen ist fehlgeschlagen');
 	await expect(view().getByTestId('deploy-branch-result')).toHaveCount(0);
+});
+
+/** Card FCA347CA: one file the compare holds back for its content, one that only the plan finds out. */
+const heldFiles = [
+	...displayFiles.filter((file) => file.path !== 'about.php'),
+	{ path: 'config.php', serverPath: 'config.php', status: 'new', uploadState: 'new', repoSize: 40, held: 'secret_content' },
+	{ path: 'mail.php', serverPath: 'mail.php', status: 'new', uploadState: 'new', repoSize: 40 },
+	{ path: 'angebot.php', serverPath: 'angebot.php', status: 'changed', uploadState: 'conflict', repoSize: 40, serverSize: 52,
+		repoModified: '2026-11-19T10:00:00Z', serverModified: '2026-11-24T10:00:00Z' }
+];
+const planFiles = (...paths: string[]) => ({ ...mixedPlan(), findings: [] as unknown[],
+	files: paths.map((path) => ({ action: 'upload', path, serverPath: path, reason: 'new' })), summary: { upload: paths.length, delete: 0 } });
+
+test('a held file says why and the rest goes up; a file the plan drops is named and can be left out (card FCA347CA)', async () => {
+	const base = `/v1/deploy-targets/${targetID}`;
+	const short = { ...planFiles('kontakt.php'), findings: [{ path: 'mail.php', serverPath: 'mail.php', reason: 'secret_content' }] };
+	await mockServer([
+		{ url: `${base}/compare`, json: compared(heldFiles) },
+		{ url: `${base}/plans`, method: 'POST', record: true, json: { ok: true, plan: short } }
+	]);
+	await page.goto(`/project/${project.id}/deploy`);
+	await expect(row('config.php')).toContainText('Geschützt');
+	await expect(row('config.php')).toContainText('Enthält möglicherweise ein Passwort oder einen Schlüssel.');
+	await expect(row('config.php').getByTestId('deploy-action-upload')).toHaveCount(0);
+	await expect(row('angebot.php')).toContainText('Auf dem Server nach dem letzten Stand im Repo geändert.');
+	await view().getByTestId('deploy-transfer').click();
+	const problem = view().getByTestId('deploy-transfer-error');
+	await expect(problem).toContainText('mail.php');
+	await expect(problem).toContainText('Enthält möglicherweise ein Passwort oder einen Schlüssel.');
+	// One state and one way on: the dropped file is shown as held at once, and only the message offers the upload.
+	await expect(row('mail.php')).toContainText('Geschützt');
+	await expect(row('mail.php').getByTestId('deploy-action-upload')).toHaveCount(0);
+	await expect(view().getByTestId('deploy-transfer')).toHaveCount(0);
+	const directory = process.env.E2E_REVIEW_SHOTS;
+	if (directory) {
+		mkdirSync(directory, { recursive: true });
+		for (const width of [1280, 390]) {
+			await page.setViewportSize({ width, height: 900 });
+			for (const mode of ['light', 'dark'] as const) {
+				await scheme(mode);
+				// Switching the scheme reloads the page, so the plan is asked again.
+				await view().getByTestId('deploy-transfer').click();
+				await expect(problem).toBeVisible();
+				await noOverflow(`held ${mode} ${width}`);
+				await page.screenshot({ path: join(directory, `fca347ca-held-${width}-${mode}.png`), fullPage: true, animations: 'disabled' });
+			}
+		}
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await scheme('light');
+		await view().getByTestId('deploy-transfer').click();
+	}
+	const before = (await sentBodies(page, `${base}/plans`)).length;
+	await mockServer([
+		{ url: `${base}/compare`, json: compared(heldFiles), delayMs: 1500 },
+		{ url: `${base}/plans`, method: 'POST', record: true, json: { ok: true, plan: planFiles('kontakt.php') } },
+		{ url: `/v1/deploy-plans/${mixedID}/request`, method: 'POST', json: planFiles('kontakt.php') },
+		{ url: `/v1/deploy-plans/${mixedID}/approve`, method: 'POST', json: { ...planFiles('kontakt.php'), state: 'succeeded', written: ['kontakt.php'] } }
+	]);
+	await problem.getByTestId('deploy-leave-out').click();
+	await expect(view().getByTestId('deploy-result')).toBeVisible();
+	await expect(view().getByTestId('deploy-transfer')).toContainText('vergleiche');
+	const sent = (await sentBodies(page, `${base}/plans`)).slice(before);
+	expect(sent.map((request) => (request as { only: string[] }).only)).toEqual([['kontakt.php']]);
+});
+
+test('every message about held, newer and compared files goes away again, also after an error (card FCA347CA)', async () => {
+	const base = `/v1/deploy-targets/${targetID}`;
+	const directory = process.env.E2E_REVIEW_SHOTS;
+	const picture = async (name: string) => {
+		if (!directory) return;
+		mkdirSync(directory, { recursive: true });
+		await page.screenshot({ path: join(directory, `fca347ca-gate-${name}.png`), fullPage: true, animations: 'disabled' });
+	};
+	const without = heldFiles.filter((file) => file.path !== 'angebot.php');
+	const short = { ...planFiles('kontakt.php'), findings: [{ path: 'mail.php', serverPath: 'mail.php', reason: 'secret_content' }] };
+	const newer = view().getByTestId('deploy-server-newer');
+	const problem = view().getByTestId('deploy-transfer-error');
+	const button = view().getByTestId('deploy-transfer');
+	const again = () => view().getByRole('button', { name: 'Neu vergleichen' }).click();
+
+	// The reason on a newer server file: not there, there, gone once the comparison has no conflict.
+	await mockServer([{ url: `${base}/compare`, json: compared(without) }]);
+	await page.goto(`/project/${project.id}/deploy`);
+	await expect(row('kontakt.php')).toBeVisible();
+	await expect(newer).toHaveCount(0);
+	await picture('newer-before');
+	await mockServer([{ url: `${base}/compare`, json: compared(heldFiles) }]);
+	await again();
+	await expect(newer).toBeVisible();
+	await picture('newer-during');
+	await mockServer([{ url: `${base}/compare`, json: compared(without) }]);
+	await again();
+	await expect(row('angebot.php')).toHaveCount(0);
+	await expect(newer).toHaveCount(0);
+	await picture('newer-after');
+
+	// The message about dropped files: gone after comparing again ("nothing new"), and replaced by a failed second try.
+	await mockServer([
+		{ url: `${base}/compare`, json: compared(heldFiles) },
+		{ url: `${base}/plans`, method: 'POST', json: { ok: true, plan: short } }
+	]);
+	await again();
+	await expect(row('angebot.php')).toBeVisible();
+	await expect(problem).toHaveCount(0);
+	await picture('dropped-before');
+	await button.click();
+	await expect(problem).toContainText('mail.php');
+	await picture('dropped-during');
+	await again();
+	await expect(problem).toHaveCount(0);
+	await expect(button).toBeEnabled();
+	await picture('dropped-after');
+	await button.click();
+	await expect(problem).toContainText('mail.php');
+	await mockServer([
+		{ url: `${base}/compare`, json: compared(heldFiles) },
+		{ url: `${base}/plans`, method: 'POST', abort: true }
+	]);
+	await view().getByTestId('deploy-leave-out').click();
+	await expect(problem).not.toContainText('mail.php');
+	await expect(view().getByTestId('deploy-leave-out')).toHaveCount(0);
+	await expect(button).toBeEnabled();
+
+	// The button label while comparing again after an upload: there only during the comparison, also if it fails.
+	for (const failing of [false, true]) {
+		await mockServer([
+			{ url: `${base}/compare`, json: compared(heldFiles) },
+			{ url: `${base}/plans`, method: 'POST', json: { ok: true, plan: planFiles('kontakt.php', 'mail.php') } },
+			{ url: `/v1/deploy-plans/${mixedID}/request`, method: 'POST', json: planFiles('kontakt.php', 'mail.php') },
+			{ url: `/v1/deploy-plans/${mixedID}/approve`, method: 'POST', json: { ...planFiles('kontakt.php', 'mail.php'), state: 'succeeded', written: ['kontakt.php', 'mail.php'] } }
+		]);
+		await again();
+		await expect(button).toContainText('hochladen');
+		await expect(button).not.toContainText('vergleiche');
+		if (!failing) await picture('comparing-before');
+		await mockServer([
+			{ url: `${base}/compare`, json: compared(heldFiles), delayMs: 2500, ...(failing ? { abort: true } : {}) },
+			{ url: `${base}/plans`, method: 'POST', json: { ok: true, plan: planFiles('kontakt.php', 'mail.php') } },
+			{ url: `/v1/deploy-plans/${mixedID}/request`, method: 'POST', json: planFiles('kontakt.php', 'mail.php') },
+			{ url: `/v1/deploy-plans/${mixedID}/approve`, method: 'POST', json: { ...planFiles('kontakt.php', 'mail.php'), state: 'succeeded', written: ['kontakt.php', 'mail.php'] } }
+		]);
+		await button.click();
+		await expect(button).toContainText('vergleiche');
+		if (!failing) await picture('comparing-during');
+		await expect(button).not.toContainText('vergleiche', { timeout: 15_000 });
+		if (!failing) await picture('comparing-after');
+	}
 });
 
 test('chosen sections are fetched before the upload is asked (Blöcke holen)', async () => {
@@ -580,6 +767,50 @@ test('on another branch Holen says it works from the default branch only (Befund
 	await expect(view().getByTestId('deploy-fetch-default-only')).toHaveText('Holen ist vom Standard-Branch „main“ aus möglich. Wechsle dazu unter „Stand ändern“.');
 });
 
+test('a project with only production waits for a choice but opens a linked proposal', async () => {
+	const fixture = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Nur Produktion' } })).json();
+	const made = await page.request.post(`/v1/projects/${fixture.id}/deploy-targets`, {
+		...json,
+		data: { name: 'Live', stage: 'prod', protocol: 'ftps', host: '203.0.113.11', username: 'deploy', password: 'prod-fixture' }
+	});
+	expect(made.status()).toBe(201);
+	const productionID = (await made.json()).id;
+	const proposalID = '896443cb-4d70-4c64-b527-ac2dcb554904';
+	const base = `/v1/deploy-targets/${productionID}`;
+	const route = `/project/${fixture.id}/deploy`;
+	await setMocks(page, [
+		{ url: `${base}/github`, json: github },
+		{ url: `${base}/compare`, json: compared(), record: true },
+		{ url: `${base}/plans`, json: { items: [{
+			id: proposalID, targetID: productionID, targetName: 'Live', stage: 'prod', kind: 'upload',
+			state: 'requested', createdAt: '2026-12-30T21:40:00Z',
+			files: [{ action: 'upload', path: 'kontakt.php', serverPath: 'kontakt.php', reason: 'new' }],
+			written: [], findings: [], summary: { upload: 1, delete: 0, unchanged: 0 }, blockers: [], blocked: false
+		}] } }
+	]);
+	await page.goto(route);
+	const production = view().getByRole('button', { name: 'Live · Prod', exact: true });
+	await expect(production).toHaveAttribute('aria-pressed', 'false');
+	await expect(view().getByTestId('deploy-screen')).toHaveCount(0);
+	expect(await sentBodies(page, `${base}/compare`)).toEqual([]);
+	await production.focus();
+	await production.press('Enter');
+	await expect(production).toBeFocused();
+	await expect(view().getByTestId('deploy-production-band')).toBeVisible();
+	await expect(view().getByTestId('deploy-screen')).toBeVisible();
+
+	await page.goto(`${route}?target=${productionID}`);
+	await expect(production).toHaveAttribute('aria-pressed', 'false');
+	await expect(view().getByTestId('deploy-screen')).toHaveCount(0);
+
+	await page.goto(`${route}?target=${productionID}&plan=${proposalID}`);
+	const history = view().getByTestId('deploy-plans');
+	await expect(history.getByTestId('deploy-production-stage').locator('svg')).toBeVisible();
+	await expect(history.getByTestId('deploy-plan')).toHaveAttribute('aria-current', 'true');
+	await history.getByTestId('deploy-plans-back').click();
+	await expect(production).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('production uses the dedicated approval view and never submits from the main button', async () => {
 	const previous = targetID;
 	const made = await page.request.post(`/v1/projects/${project.id}/deploy-targets`, {
@@ -597,32 +828,80 @@ test('production uses the dedicated approval view and never submits from the mai
 	};
 	try {
 		await mockServer([
+			{ url: `/v1/deploy-targets/${previous}/github`, json: github },
+			{ url: `/v1/deploy-targets/${previous}/compare`, json: compared() },
 			{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: true, plan } },
 			{ url: `/v1/deploy-plans/${id}/request`, method: 'POST', record: true, json: { ...plan, state: 'requested' } },
 			{ url: `/v1/deploy-plans/${id}/approve`, method: 'POST', record: true,
 				json: { ...plan, state: 'succeeded', written: ['kontakt.php'], healthStatus: 200 } }
 		]);
 		await page.goto(`/project/${project.id}/deploy`);
-		await view().getByRole('button', { name: 'Prod', exact: true }).click();
+		const picker = view().getByRole('group', { name: 'Ziel' });
+		const testTarget = picker.getByRole('button').first();
+		const production = picker.getByRole('button', { name: 'Prod', exact: true });
+		await expect(testTarget).toHaveText(/Test/);
+		await expect(testTarget).toHaveAttribute('aria-pressed', 'true');
+		await expect(production).toHaveAttribute('aria-pressed', 'false');
+		await expect(production.locator('svg')).toBeVisible();
+		const pictures = process.env.E2E_REVIEW_SHOTS;
+		if (pictures && page.context().browser()?.browserType().name() === 'chromium') {
+			mkdirSync(pictures, { recursive: true });
+			const originalSize = page.viewportSize()!;
+			for (const width of [390, 820, 1280]) {
+				await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+				for (const mode of ['light', 'dark'] as const) {
+					await page.goto(`/project/${project.id}/deploy`);
+					await scheme(mode);
+					await expect(testTarget).toHaveAttribute('aria-pressed', 'true');
+					await expect(view().getByTestId('deploy-screen').getByText('1 noch zu entscheiden')).toBeVisible();
+					await waitForStableVisuals(page);
+					await page.screenshot({ path: join(pictures, `test-vorauswahl-${width}-${mode}.png`), animations: 'disabled' });
+					await production.click();
+					await expect(view().getByTestId('deploy-screen').getByText('1 hochladen')).toBeVisible();
+					await expect(production).toHaveAttribute('aria-pressed', 'true');
+					await noOverflow(`production ${width} ${mode}`);
+					expect(await textContrast(production)).toBeGreaterThanOrEqual(4.5);
+					expect(await textContrast(view().getByTestId('deploy-production-band'))).toBeGreaterThanOrEqual(4.5);
+					await waitForStableVisuals(page);
+					await page.screenshot({ path: join(pictures, `prod-aktionspunkte-${width}-${mode}.png`), animations: 'disabled' });
+				}
+			}
+			await page.setViewportSize(originalSize);
+			await page.goto(`/project/${project.id}/deploy`);
+		}
+		await production.click();
+		await expect(view().getByTestId('deploy-production-band')).toContainText('Produktion');
 		const transfer = view().getByTestId('deploy-transfer');
-		await expect(transfer).toHaveText('Synchronisieren · 1 Änderung zur Freigabe');
+		await expect(transfer).toHaveText('1 Datei auf Prod hochladen');
+		await expect(transfer.locator('svg')).toBeVisible();
 		await transfer.click();
 		const approval = view().getByTestId('deploy-approval');
-		await expect(approval.getByRole('heading')).toHaveText('1 Änderung mit Prod synchronisieren?');
+		await expect(approval.getByRole('heading')).toHaveText('1 Datei auf Prod hochladen?');
 		await expect(approval.getByRole('heading')).toBeFocused();
+		await expect(approval.getByTestId('deploy-production-band')).toContainText('Änderungen sind sofort für alle sichtbar');
+		await expect(approval.getByText(/^Ziel „Prod“/)).toBeVisible();
+		await expect(approval).not.toContainText('Die Änderung ist sofort live.');
 		await expect(approval.getByRole('button', { name: 'Abbrechen' })).toBeVisible();
 		expect(await sentBodies(page, '/request')).toEqual([]);
 		expect(await sentBodies(page, '/approve')).toEqual([]);
-		await approval.getByRole('button', { name: 'Freigeben: 1 Änderung mit Prod synchronisieren' }).click();
+		await approval.getByRole('button', { name: 'Freigeben: 1 Datei auf Prod hochladen' }).click();
 		await expect(view().getByTestId('deploy-result')).toContainText('Die geprüften Seiten sind erreichbar.');
 		expect(await sentBodies(page, '/approve')).toEqual([{ overrideDrift: false, confirmProd: true }]);
+		await page.reload();
+		await expect(testTarget).toHaveAttribute('aria-pressed', 'true');
+		await expect(production).toHaveAttribute('aria-pressed', 'false');
+
+		await page.goto(`/project/${project.id}/deploy?target=${targetID}`);
+		await expect(testTarget).toHaveAttribute('aria-pressed', 'false');
+		await expect(production).toHaveAttribute('aria-pressed', 'false');
+		await expect(view().getByTestId('deploy-screen')).toHaveCount(0);
 	} finally {
 		await page.request.delete(`/v1/deploy-targets/${targetID}`, { ...json, data: {} });
 		targetID = previous;
 	}
 });
 
-for (const width of [320, 390, 1280]) {
+for (const width of [320, 390, 820, 1024, 1280]) {
 	for (const mode of ['light', 'dark'] as const) {
 		test(`${width} px, ${mode}: comparison, text actions and diff fit`, async () => {
 			await mockServer();
@@ -630,6 +909,9 @@ for (const width of [320, 390, 1280]) {
 			await page.goto(`/project/${project.id}/deploy`);
 			await expect(view().getByTestId('deploy-sync-file')).toHaveCount(3);
 			await scheme(mode);
+			// Next to the sidebar the head row is narrow: the connection lines must not be squeezed to a letter per line.
+			const source = (await view().getByTestId('deploy-sync-source').boundingBox())!;
+			expect(source.width, 'width of the connection lines').toBeGreaterThan(150);
 			await row('about.php').getByTestId('deploy-sync-open').click();
 			await expect(view().getByTestId('deploy-diff')).toContainText('Grün kommt auf den Server');
 			await noOverflow(`${width} px ${mode}`);
@@ -716,7 +998,8 @@ test('a pending agent proposal opens the same approval from the comparison and h
 	await expect(history).toContainText('wartet auf Freigabe');
 	await expect(history.getByRole('button', { name: 'Ablehnen' })).toHaveCount(0);
 	await history.getByRole('button', { name: 'Vorschlag prüfen' }).click();
-	await expect(approval.getByRole('heading')).toHaveText('1 Änderung mit Beispiel Test synchronisieren?');
+	await expect(approval.getByRole('heading')).toHaveText('1 Datei auf Beispiel Test hochladen?');
+	await expect(approval.getByTestId('deploy-approval-confirm')).toHaveText('Freigeben: 1 Datei auf Beispiel Test hochladen');
 	await expect(approval.getByRole('button', { name: 'Ablehnen' })).toBeVisible();
 });
 
@@ -748,7 +1031,7 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 	const planID = '896443cb-4d70-4c64-b527-ac2dcb554903';
 	const requestURL = `/v1/deploy-plans/${planID}/request`;
 	const held = { path: 'config.php', serverPath: 'config.php', status: 'changed', held: 'secret_name', repoSize: 1200, serverSize: 1100 };
-	for (const width of [390, 1280]) {
+	for (const width of [390, 820, 1280]) {
 		for (const mode of ['light', 'dark'] as const) {
 			const viewport = { width, height: width < 600 ? 1280 : 900 };
 			await page.setViewportSize(viewport);
@@ -756,7 +1039,24 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await scheme(mode);
 			async function shot(state: string) {
 				await noOverflow(state);
+				// A tall page is shot in a tall window, so the fixed bottom bar does not lie across the middle of the picture.
+				const full = await page.evaluate(() => document.documentElement.scrollHeight);
+				await page.setViewportSize({ width, height: Math.max(viewport.height, full) });
+				// The target form scrolls inside its dialog: grow the window until nothing of it is hidden.
+				for (let round = 0; round < 3; round++) {
+					const hidden = await page.evaluate(() => {
+						let most = 0;
+						for (let e = document.querySelector('[data-testid="deploy-form"]'); e && e !== document.body; e = e.parentElement) {
+							if (/auto|scroll/.test(getComputedStyle(e).overflowY)) most = Math.max(most, e.scrollHeight - e.clientHeight);
+						}
+						return most;
+					});
+					if (!hidden) break;
+					await page.setViewportSize({ width, height: page.viewportSize()!.height + Math.ceil(hidden * 1.2) });
+				}
+				await waitForStableVisuals(page);
 				await page.screenshot({ path: join(directory!, `${state}-${width}-${mode}.png`), fullPage: true, animations: 'disabled' });
+				await page.setViewportSize(viewport);
 			}
 			await page.goto(`/project/${empty.id}/deploy`);
 			await expect(view().getByRole('heading', { name: /Mit welchem Server/ })).toBeVisible();
@@ -769,6 +1069,11 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await page.goto(route);
 			await expect(view().getByTestId('deploy-transfer')).toBeEnabled();
 			await shot('ohne-pruefadresse');
+
+			await mockServer([{ url: projectTargets, delayMs: 30000, json: { items: [original] } }]);
+			await page.goto(route);
+			await expect(view().locator('[data-slot="card"][aria-busy="true"]')).toBeVisible();
+			await shot('initial-loading');
 
 			await mockServer([{ url: `${base}/compare`, delayMs: 30000, json: compared() }]);
 			await page.goto(route);
@@ -785,6 +1090,21 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await expect(row('config.php')).toContainText('Geschützt');
 			await expect(row('about.php')).toContainText('Konflikt');
 			await shot('konflikt-und-gesperrt');
+
+			const conflicting = (path: string) => ({ path, serverPath: path, status: 'changed', uploadState: 'conflict' });
+			await mockServer([{ url: `${base}/compare`, json: compared([
+				...displayFiles, conflicting('shop.php'), conflicting('newsletter.php')
+			]) }]);
+			await page.goto(route);
+			await row('designer.html').getByTestId('deploy-action-delete').click();
+			await row('shop.php').getByTestId('deploy-action-overwrite').click();
+			await row('about.php').getByTestId('deploy-action-fetch').click();
+			const actionScreen = view().getByTestId('deploy-screen');
+			await expect(actionScreen.getByText('1 Server überschreiben')).toBeVisible();
+			await expect(actionScreen.getByText('1 auf dem Server löschen')).toBeVisible();
+			await expect(actionScreen.getByText('1 holen', { exact: true })).toBeVisible();
+			await expect(actionScreen.getByText('1 noch zu entscheiden')).toBeVisible();
+			await shot('aktionsfarben-kontrast');
 
 			const deleted = { id: planID, targetID, targetName: original.name, stage: 'test', kind: 'upload',
 				files: [{ path: 'designer.html', serverPath: 'designer.html', action: 'delete' }],
@@ -812,16 +1132,58 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await shot('loeschen-bestaetigen');
 
 			const production = { ...deleted, targetName: 'Prod', stage: 'prod',
-				files: [{ path: 'kontakt.php', serverPath: 'kontakt.php', action: 'upload' }], summary: { upload: 1, delete: 0 } };
+				files: [{ path: 'kontakt.php', serverPath: 'kontakt.php', action: 'upload' }], summary: { upload: 1, delete: 0, unchanged: 0 } };
 			await mockServer([
 				{ url: projectTargets, json: { items: [{ ...original, name: 'Prod', stage: 'prod' }] } },
+				{ url: `${base}/plans`, method: 'GET', json: { items: [
+					{ ...production, state: 'succeeded', createdAt: '2026-12-30T21:40:00Z', written: ['kontakt.php'], findings: [] }
+				] } },
 				{ url: `${base}/plans`, method: 'POST', json: { ok: true, plan: production } },
 				{ url: requestURL, method: 'POST', json: { ...production, state: 'requested' } }
 			]);
 			await page.goto(route);
+			const prodPicker = view().getByRole('button', { name: 'Prod', exact: true });
+			await expect(prodPicker).toHaveAttribute('aria-pressed', 'false');
+			await expect(view().getByTestId('deploy-screen')).toHaveCount(0);
+			await shot('nur-prod-keine-auswahl');
+			await prodPicker.click();
 			await view().getByTestId('deploy-transfer').click();
-			await expect(view().getByRole('button', { name: 'Freigeben: 1 Änderung mit Prod synchronisieren' })).toBeVisible();
+			await expect(view().getByRole('button', { name: 'Freigeben: 1 Datei auf Prod hochladen' })).toBeVisible();
 			await shot('prod-freigabe');
+
+			await page.goto(`${route}?target=${targetID}&plan=${planID}`);
+			const prodHistory = view().getByTestId('deploy-plans');
+			await expect(prodHistory.getByTestId('deploy-production-stage').locator('svg')).toBeVisible();
+			await expect(prodHistory.getByTestId('deploy-plan')).toHaveAttribute('aria-current', 'true');
+			await shot('prod-verlauf');
+
+			const numerous = Array.from({ length: 420 }, (_, index) => {
+				const path = `bilder/galerie-${index}.webp`;
+				return { path, serverPath: path, status: 'new', repoSize: 1200 };
+			});
+			await mockServer([{ url: `${base}/compare`, json: compared([...displayFiles, ...numerous]) }]);
+			await page.goto(route);
+			const dots = view().getByTestId('deploy-screen');
+			await expect(dots.getByText('421 hochladen', { exact: true })).toBeVisible();
+			await expect(dots.getByText('1 noch zu entscheiden', { exact: true })).toBeVisible();
+			await expect(dots.getByText('1 überspringen', { exact: true })).toBeVisible();
+			await expect(dots.locator('[data-action-dot="put"]').first()).toBeVisible();
+			await expect(dots.locator('[data-action-dot="conflict"]')).toHaveCount(1);
+			await expect(dots.locator('[data-action-dot="skip"]')).toHaveCount(1);
+			await expect.poll(() => dots.locator('[data-action-dot]').count()).toBeGreaterThan(10);
+			await expect.poll(() => dots.locator('[data-action-dot]').count()).toBeLessThan(423);
+			const grid = dots.getByTestId('deploy-action-grid');
+			const gridHeight = width === 390 ? '30px' : '52px';
+			await expect(grid).toHaveCSS('height', gridHeight);
+			await shot('aktionspunkte-anteilig');
+
+			await mockServer([{ url: `${base}/compare`, json: compared([]) }]);
+			await page.goto(route);
+			await expect(dots).toContainText('Lokal und Server sind gleich.');
+			await expect(grid).toHaveCSS('height', gridHeight);
+			await expect(grid.locator('[data-action-dot]')).toHaveCount(0);
+			await expect.poll(() => grid.locator('span').count()).toBeGreaterThan(10);
+			await shot('aktionspunkte-leeres-raster');
 
 			await mockServer([{ url: `${base}/plans`, method: 'GET', json: { items: [agentProposal()] } }]);
 			await page.goto(route);
@@ -942,13 +1304,15 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await reader.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
 			await reader.setViewportSize(viewport);
 			await reader.goto(route);
-			await expect(reader.getByTestId('deploy-tab')).toContainText('Zum Vergleichen brauchst du das Recht „Bearbeiten“.');
+			await expect(reader.getByTestId('deploy-locked')).toContainText('Deploys starten und freigeben braucht „Bearbeiten“.');
 			await expect(reader.locator('html')).toHaveCSS('color-scheme', mode);
+			await waitForStableVisuals(reader);
 			await reader.screenshot({ path: join(directory!, `ohne-bearbeitungsrecht-${width}-${mode}.png`), fullPage: true, animations: 'disabled' });
 
 			await reader.goto(`/project/${empty.id}/deploy`);
 			await expect(reader.getByTestId('deploy-tab')).toContainText('Bitte jemanden mit der Rolle „Verwalten“');
 			await expect(reader.getByRole('button', { name: 'Ziel einrichten' })).toHaveCount(0);
+			await waitForStableVisuals(reader);
 			await reader.screenshot({ path: join(directory!, `bearbeiterin-ohne-ziel-${width}-${mode}.png`), fullPage: true, animations: 'disabled' });
 
 			const long = Array.from({ length: 84 }, (_, i) => {
@@ -1114,7 +1478,7 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			await view().getByTestId('deploy-transfer').click();
 			await expect(view().getByTestId('deploy-transfer')).toHaveText('Lege Branch an …');
 			await mark('deploy-action-bar');
-			await snap('laden');
+			await snap('creating-branch');
 			await expect(view().getByTestId('deploy-branch-result')).toBeVisible({ timeout: 15000 });
 
 			// 7c. Later or after a reload: the server still knows the pull request.

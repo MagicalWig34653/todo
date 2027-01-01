@@ -81,7 +81,7 @@ final class MCPActivityToolsTests: XCTestCase {
             // Outside the grant, bad input.
             let out = try await makeTask(f, project: f.other)
             let hidden = try await call(f, "update_comment", ["taskID": try out.requireID().uuidString, "commentID": cid, "version": 1, "body": "x"], access)
-            XCTAssertEqual(hidden.text, "not_found")
+            XCTAssertEqual(hidden.text, notReleased)
             for args: [String: Any] in [["taskID": tid, "commentID": cid, "version": 1.5, "body": "x"], ["taskID": tid, "commentID": cid, "version": 1, "body": ""],
                                          ["taskID": tid, "commentID": "bad", "version": 1, "body": "x"], ["taskID": tid, "commentID": cid, "version": 1e40, "body": "x"]] {
                 let r = try await call(f, "update_comment", args, access); XCTAssertTrue(r.isError, r.text)
@@ -106,7 +106,7 @@ final class MCPActivityToolsTests: XCTestCase {
             let stale = try await call(f, "delete_comment", ["taskID": tid, "commentID": XCTUnwrap(again.object?["id"] as? String), "version": 5], access)
             XCTAssertEqual(stale.text, "version_conflict")
             let out = try await makeTask(f, project: f.other)
-            let hidden = try await call(f, "delete_comment", ["taskID": try out.requireID().uuidString, "commentID": cid], access); XCTAssertEqual(hidden.text, "not_found")
+            let hidden = try await call(f, "delete_comment", ["taskID": try out.requireID().uuidString, "commentID": cid], access); XCTAssertEqual(hidden.text, notReleased)
             let noScope = try await f.tokens(scope: "tasks:read")
             let denied = try await call(f, "delete_comment", ["taskID": tid, "commentID": cid], noScope.access); XCTAssertEqual(denied.text, "insufficient_scope")
         }
@@ -142,7 +142,7 @@ final class MCPActivityToolsTests: XCTestCase {
             // Outside the grant and malformed input.
             let other = try f.other.requireID().uuidString
             for (name, args) in [("list_project_comments", ["projectID": other]), ("add_project_comment", ["projectID": other, "body": "x"])] as [(String, [String: Any])] {
-                let r = try await call(f, name, args, access); XCTAssertEqual(r.text, "not_found", name)
+                let r = try await call(f, name, args, access); XCTAssertEqual(r.text, notReleased, name)
             }
             for args: [String: Any] in [["projectID": pid, "limit": 0], ["projectID": pid, "limit": 201], ["projectID": pid, "limit": 1e40]] {
                 let r = try await call(f, "list_project_comments", args, access); XCTAssertTrue(r.isError)
@@ -168,7 +168,7 @@ final class MCPActivityToolsTests: XCTestCase {
             XCTAssertEqual(all.count, 3)
             XCTAssertTrue(all.allSatisfy { $0["projectID"] as? String == f.project.id?.uuidString })
             XCTAssertFalse(second.text.contains("Excluded"))
-            let denied = try await call(f, "list_activity", ["projectID": try f.other.requireID().uuidString], access); XCTAssertEqual(denied.text, "not_found")
+            let denied = try await call(f, "list_activity", ["projectID": try f.other.requireID().uuidString], access); XCTAssertEqual(denied.text, notReleased)
             for args: [String: Any] in [["limit": 0], ["limit": 101], ["limit": 1.5], ["before": "garbage"], ["projectID": "bad"]] {
                 let r = try await call(f, "list_activity", args, access); XCTAssertTrue(r.isError, "\(args)")
             }
@@ -338,7 +338,7 @@ final class MCPActivityToolsTests: XCTestCase {
             let out = try await makeTask(f, project: f.other)
             let sha = String(repeating: "a", count: 64)
             let begin = try await call(f, "begin_task_upload", ["taskID": try out.requireID().uuidString, "filename": "a.png", "role": "result", "mediaType": "image/png", "size": 4, "checksum": sha], access)
-            XCTAssertEqual(begin.text, "not_found")
+            XCTAssertEqual(begin.text, notReleased)
             let foreign = Attachment(); foreign.id = UUID(); foreign.taskID = try out.requireID(); foreign.ownerID = try f.user.requireID()
             foreign.filename = "x.png"; foreign.role = "result"; foreign.mediaType = "image/png"; foreign.size = 12; foreign.checksum = sha
             foreign.status = "complete"; foreign.objectKey = "k"

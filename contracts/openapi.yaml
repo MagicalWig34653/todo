@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino API
-  version: 0.3.0
+  version: 0.3.1
   description: 'Implemented health, AuthController and PlanningController API. Other areas are maintained
     in separate contracts/<area>.yaml files.
 
@@ -297,6 +297,8 @@ paths:
       tags:
         - Auth
       description: Requires password login enabled; otherwise 403 password_login_disabled before authentication.
+        Success ends every other session of the account; the presented one stays. OAuth connections and runner devices
+        stay.
       requestBody:
         required: true
         content:
@@ -491,6 +493,7 @@ paths:
         - Planning
       description: Cascades to subprojects and tasks. No expected version is checked. No body is read;
         cookie authentication still requires Content-Type application/json.
+        Runner history (jobs, runs, bindings) of the deleted projects and their cards is removed with them.
       responses:
         '204':
           description: No content
@@ -504,6 +507,12 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'project_has_open_agent_job: a runner job in the project or a subproject is still open (nothing is deleted); subtree_ownership_required.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
   /v1/tasks:
@@ -657,11 +666,14 @@ paths:
           $ref: '#/components/responses/InternalError'
     delete:
       operationId: deleteTask
-      summary: Delete a task
+      summary: Move a task to the trash
       tags:
         - Planning
-      description: No expected version is checked. No body is read; cookie authentication still requires
-        Content-Type application/json.
+      description: |
+        Needs edit rights on the project (ADR 0054). The card disappears from every list and can be restored for 30 days;
+        then cleanup-expired removes it together with its attachments. Refused with 409 task_has_open_agent_job while a
+        runner job of the card is open. No expected version is checked. No body is read; cookie authentication still
+        requires Content-Type application/json.
       responses:
         '204':
           description: No content
@@ -671,10 +683,68 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          description: task_has_open_agent_job (stop or finish the card's runner work first).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/trash:
+    get:
+      operationId: listTrash
+      summary: List the cards in the trash
+      tags:
+        - Planning
+      description: Only cards of projects where the caller may edit, newest deletion first (ADR 0054).
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TrashEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/tasks/{id}/restore:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: restoreTask
+      summary: Restore a card from the trash
+      tags:
+        - Planning
+      description: Needs edit rights on the project. 404 if the card is not in the trash or not visible. No body is read;
+        cookie authentication still requires Content-Type application/json.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           $ref: '#/components/responses/InternalError'
 components:
@@ -745,6 +815,16 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    TrashEntry:
+      type: object
+      required: [id, title, projectID, projectName, deletedAt, purgeAt]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string}
+        projectID: {type: string, format: uuid}
+        projectName: {type: string}
+        deletedAt: {type: string, format: date-time}
+        purgeAt: {type: string, format: date-time, description: When cleanup removes the card and its attachments for good.}
     Health:
       type: object
       required:
@@ -779,6 +859,10 @@ components:
           const: true
         reason:
           type: string
+        sentence:
+          type: string
+          description: Only on 403 answers about a permission (card 5FB995A1). German sentence for the person, saying what
+            is missing and who can change it; show it as it is.
     VersionConflictError:
       type: object
       required:
@@ -939,6 +1023,13 @@ components:
         isOwner:
           type: boolean
           description: True if the viewer owns the project (directly or as administrator of the owning team).
+        agentStart:
+          type: string
+          enum: [owner, manage, edit]
+          description: Who may start agents in this project (contracts/sharing.yaml); set on list and detail responses.
+        canStartAgent:
+          type: boolean
+          description: True if the viewer may start agents in this project.
         ownerType:
           type: string
           enum: [person, team]

@@ -6,6 +6,7 @@ import { devices, expect, test, type Page, type Locator } from './support/system
 import { installMocks, setMocks } from './support/fetchMock.js';
 import { signedInPage } from './support/session.js';
 import { waitForStableVisuals } from './support/visuals';
+import { bringUp } from './support/stack';
 
 // Card 0127E0DD (Lino 5.12.): some cards made the PWA on the phone far too wide, the page scrolled sideways. The card here
 // carries what real deploy and agent cards carry: long URLs, commit titles, file paths without spaces, code blocks with
@@ -130,7 +131,7 @@ test.afterAll(async () => {
  * Measures one view the way it scrolls on the phone: the page, and every wide scroll box (the card window scrolls in its
  * own box, so a too wide card moves inside it, not the page). Everything is scrolled once from top to bottom first, so
  * lazy images and content further down count too. Sideways strips meant to scroll (code blocks, tab bar, thumbnail strip,
- * board lanes) are fine; a wide box that scrolls or cuts its content sideways is not. Logs the measurement per view.
+ * board lanes, the Deploy file filters: decision 30.12., card 1115D023) are fine; a wide box that scrolls or cuts its content sideways is not. Logs the measurement per view.
  */
 async function expectNoSidewaysScroll(where: string) {
 	await page.evaluate(async () => {
@@ -149,7 +150,7 @@ async function expectNoSidewaysScroll(where: string) {
 		const doc = document.documentElement;
 		const width = doc.clientWidth;
 		const name = (el: Element) => `${el.tagName} [${el.getAttribute('data-testid') ?? ''}] ${String(el.getAttribute('class')).slice(0, 60)}`;
-		const meant = (el: Element) => el.matches('pre, [role=tablist], [data-testid=board], [data-testid=cc-board], [data-testid=card-gallery] *');
+		const meant = (el: Element) => el.matches('pre, [role=tablist], [data-testid=board], [data-testid=cc-board], [data-testid=card-gallery] *, [data-testid=deploy-filters]');
 		const held = (el: Element) => {
 			for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
 				if (p.classList.contains('truncate')) return true;
@@ -191,7 +192,7 @@ async function expectNoSidewaysScroll(where: string) {
 		const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 		for (let n = walker.nextNode(); n; n = walker.nextNode()) {
 			const text = n.textContent ?? '';
-			if (!/\S{25,}/.test(text) || !n.parentElement || n.parentElement.closest('pre, script, style, [aria-hidden=true]')) continue;
+			if (!/\S{25,}/.test(text) || !n.parentElement || n.parentElement.closest('pre, script, style, .sr-only, [aria-hidden=true]')) continue;
 			const range = document.createRange();
 			range.selectNodeContents(n);
 			const right = Math.max(0, ...[...range.getClientRects()].map((r) => r.right));
@@ -283,7 +284,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		await page.setViewportSize({ width: 375, height: 812 });
 		await page.emulateMedia({ colorScheme: scheme });
 		await page.goto('/for-you');
-		await expect(page.getByText(/Deploy fertig/).first()).toBeVisible();
+		await bringUp(page, { hasText: /Deploy fertig/ });
 		await shot('fuer-dich', scheme);
 		await expectNoSidewaysScroll('for you');
 		for (const [path, name] of [['/', 'home'], ['/now', 'now'], ['/activity', 'activity'], [`/search?q=${NOBREAK.slice(0, 30)}`, 'search']]) {
@@ -317,6 +318,13 @@ for (const scheme of ['light', 'dark'] as const) {
 		await openFirstFile(view);
 		await shot('deploy-vergleich', scheme);
 		await expectNoSidewaysScroll('deploy comparison, 335 files');
+		// The filters are one row to swipe: the row stays on the screen and its last filter can be brought into it.
+		const filters = view.getByTestId('deploy-filters');
+		const strip = (await filters.boundingBox())!;
+		expect(strip.x + strip.width, 'filter strip inside the screen').toBeLessThanOrEqual(375);
+		await view.getByTestId('deploy-filter-same').scrollIntoViewIfNeeded();
+		await expect(view.getByTestId('deploy-filter-same')).toBeInViewport({ ratio: 1 });
+		await filters.evaluate((el) => { el.scrollLeft = 0; });
 
 		await view.getByTestId('deploy-sync-open').first().click();
 		await expect(view.getByTestId('deploy-diff')).toBeVisible();
@@ -361,7 +369,7 @@ test('375 px: every text field has at least 16 px, so iOS does not zoom in and p
 		await expectNoZoomingFields(`card window ${tab}`);
 	}
 	await page.goto('/for-you');
-	await expect(page.getByText(/Deploy fertig/).first()).toBeVisible();
+	await bringUp(page, { hasText: /Deploy fertig/ });
 	await expectNoZoomingFields('for you');
 	await page.goto(`/project/${ids.project}`);
 	await expect(page.getByText(/Deploy-Notizen/).first()).toBeVisible();

@@ -308,12 +308,12 @@ struct PlanningService: Sendable {
         if jobs.contains(where: { PipelineExecution.openJobStates.contains($0.state) || $0.state == "awaiting_review" }) { throw refused }
         if !jobs.isEmpty {
             for run in try await AgentRun.query(on: db).filter(\.$jobID ~~ jobs.map { try $0.requireID() }).filter(\.$endedAt == nil).all() {
-                // A device that is revoked, or whose owner no longer owns the project, may never confirm the end of its
+                // A device that is revoked, or whose owner lost the start right, may never confirm the end of its
                 // process; such a run must not pin the card forever (it can still be confirmed after the move).
                 guard let device = try await RunnerDevice.find(run.deviceID, on: db), device.revokedAt == nil,
                       let owner = try await User.find(device.ownerID, on: db),
                       let source = try await Project.find(project, on: db) else { continue }
-                if try await SharingAccess(user: owner, db: db).visibility(source).canTransferOwnership { throw refused }
+                if try await SharingAccess(user: owner, db: db).visibility(source).canStartAgent { throw refused }
             }
         }
         if try await TaskPipelineExecution.query(on: db).filter(\.$taskID ~~ ids).filter(\.$projectID == project)

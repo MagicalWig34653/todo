@@ -3,9 +3,10 @@ import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
+import { bringUp, SENT, stackToast } from './support/stack';
 
 // Card 05B87E9E: as soon as the free-text field of a review holds text, nothing can accept that review any more (button,
-// variant choice, bulk action, "Für dich" action, keys, and the function that sends the decision). Empty or blanks only
+// variant choice, the decision stack of "Für dich" and of the project, keys, and the function that sends the decision). Empty or blanks only
 // unlocks. Needs a fresh backend database:
 //   npx playwright test e2e/review-note-lock.spec.ts --project=chromium
 // The tests are independent so that each one reports on its own; the account is registered once and its session is reused
@@ -27,7 +28,7 @@ async function post<T>(path: string, data: unknown): Promise<T> {
 async function reviewCard(name: string, extra: Record<string, unknown> = {}) {
 	const title = `${name} ${Date.now().toString(36)}-${++serial}`;
 	const task = await post<{ id: string }>('/v1/tasks', { projectID, title });
-	const review = await post<{ id: string }>(`/v1/tasks/${task.id}/review`, { summary: 'Fertig zum Ansehen.', agentName: 'Claude Code', ...extra });
+	const review = await post<{ id: string }>(`/v1/tasks/${task.id}/review`, { harmless: true, summary: 'Fertig zum Ansehen.', agentName: 'Claude Code', ...extra });
 	return { title, taskID: task.id, reviewID: review.id };
 }
 const VARIANTS = { variants: [{ id: 'a', label: 'Windkarte' }, { id: 'b', label: 'Radarkarte' }] };
@@ -40,6 +41,8 @@ async function server(card: Card) {
 async function stillPending(...cards: Card[]) {
 	// Deliberate negative observation window for a forbidden decision request, not a readiness wait.
 	await page.waitForTimeout(700);
+	// A stack decision waits 8 s before it is sent: the toast would already announce it.
+	await expect(stackToast(page).filter({ hasText: 'wird gesendet' })).toHaveCount(0);
 	expect(decisions, 'decision requests').toEqual([]);
 	for (const card of cards) expect((await server(card)).state, card.title).toBe('pending');
 }
@@ -53,7 +56,7 @@ const forceClick = (button: Locator) =>
 const paint = (button: Locator) => button.evaluate((el) => `${getComputedStyle(el).backgroundColor}|${getComputedStyle(el).opacity}`);
 async function locked(button: Locator, hint = HINT) {
 	await expect(button).toBeDisabled();
-	await expect(button).toHaveAccessibleDescription(hint);
+	await expect.soft(button).toHaveAccessibleDescription(hint);
 }
 async function unlocked(button: Locator) {
 	await expect(button).toBeEnabled();
@@ -73,12 +76,7 @@ async function openReviews() {
 const row = (card: Card) => page.getByTestId('review-row').filter({ hasText: card.title });
 async function openForYou(card: Card) {
 	await page.goto('/for-you');
-	const all = page.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' });
-	await expect(page.getByTestId('needs-you')).toBeVisible();
-	if (await all.isVisible()) await all.click();
-	const entry = page.getByTestId('needs-card').filter({ hasText: card.title });
-	await expect(entry).toBeVisible();
-	return entry;
+	return bringUp(page, { hasText: card.title });
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -253,34 +251,37 @@ test('bulk: text typed into a selected review locks the confirmation step too; c
 	expect((await server(other)).state).toBe('pending');
 });
 
-test('"Für dich": text in the note field locks "Freigeben", keys never accept, emptied it accepts', async () => {
+test('"Für dich": text in the change field locks "Freigeben", keys never accept, emptied it accepts', async () => {
 	const card = await reviewCard('Feed');
 	const second = await reviewCard('Feed andere');
 	const entry = await openForYou(card);
-	const accept = entry.getByRole('button', { name: 'Freigeben', exact: true });
-	const field = entry.getByTestId('review-note');
+	const accept = entry.getByTestId('decision-yes');
+	await expect(accept).toHaveText('Freigeben');
+	await entry.getByTestId('decision-no').click();
+	const field = entry.getByTestId('decision-field');
 	await unlocked(accept);
 	await field.fill(BLANK);
 	await unlocked(accept);
 	await field.fill('Bitte größer');
 	await locked(accept);
-	await expect(entry.getByTestId('review-lock-hint')).toHaveText(HINT);
-	await expect(entry.getByTestId('review-changes')).toBeEnabled();
+	await expect(entry.getByText(HINT)).toBeVisible();
 	await field.press('Enter'); // plain Enter only breaks the line
 	await forceClick(accept);
 	await stillPending(card, second);
 	// The other card is not affected.
-	const neighbour = page.getByTestId('needs-card').filter({ hasText: second.title });
-	await expect(neighbour.getByRole('button', { name: 'Freigeben', exact: true })).toBeEnabled();
+	await expect((await bringUp(page, { hasText: second.title })).getByTestId('decision-yes')).toBeEnabled();
+	await bringUp(page, { hasText: card.title });
 	await field.fill('');
 	await unlocked(accept);
 	await expect(entry.getByText(HINT)).toHaveCount(0);
 	await accept.click();
-	await expect.poll(async () => (await server(card)).state).toBe('accepted');
+	await expect.poll(async () => (await server(card)).state, SENT).toBe('accepted');
 	// Cmd/Ctrl+Enter sends the note as a change request, as in the card; keys never accept.
-	await neighbour.getByTestId('review-note').fill('Bitte nachbessern');
-	await neighbour.getByTestId('review-note').press('Control+Enter');
-	await expect.poll(async () => (await server(second)).state).toBe('changes_requested');
+	const neighbour = await bringUp(page, { hasText: second.title });
+	await neighbour.getByTestId('decision-no').click();
+	await neighbour.getByTestId('decision-field').fill('Bitte nachbessern');
+	await neighbour.getByTestId('decision-field').press('Control+Enter');
+	await expect.poll(async () => (await server(second)).state, SENT).toBe('changes_requested');
 	expect(decisions.map((d) => JSON.parse(d).decision)).toEqual(['accept', 'request_changes']);
 });
 
@@ -289,11 +290,13 @@ test('"Für dich": "Änderungen anfordern" with text sends it; question options 
 	const task = await post<{ id: string }>('/v1/tasks', { projectID, title: `Feedfrage ${Date.now()}` });
 	await post(`/v1/tasks/${task.id}/questions`, { prompt: 'Welche Farbe soll es sein?', options: ['Rot', 'Blau'] });
 	const entry = await openForYou(card);
-	await entry.getByTestId('review-note').fill('Bitte größer');
-	const question = page.getByTestId('needs-card').filter({ hasText: 'Welche Farbe soll es sein?' }).first();
-	for (const b of await question.getByTestId('question-option').all()) await expect(b).toBeEnabled();
-	await entry.getByTestId('review-changes').click();
-	await expect.poll(async () => (await server(card)).state).toBe('changes_requested');
+	await entry.getByTestId('decision-no').click();
+	await entry.getByTestId('decision-field').fill('Bitte größer');
+	const question = await bringUp(page, { hasText: 'Welche Farbe soll es sein?' });
+	for (const b of await question.getByTestId('decision-option').all()) await expect(b).toBeEnabled();
+	await bringUp(page, { hasText: card.title });
+	await entry.getByTestId('decision-send').click();
+	await expect.poll(async () => (await server(card)).state, SENT).toBe('changes_requested');
 	expect((await server(card)).decisionNote).toBe('Bitte größer');
 });
 
@@ -338,8 +341,9 @@ test('pictures: locked and active at all places, light and dark, 1280 and narrow
 				await page.getByTestId('review-bulk-note').blur();
 				await shoot(`sammel-${state}-${tag}`, row(bulk));
 				const entry = await openForYou(feed);
-				await entry.getByTestId('review-note').fill(value);
-				await entry.getByTestId('review-note').blur();
+				await entry.getByTestId('decision-no').click();
+				await entry.getByTestId('decision-field').fill(value);
+				await entry.getByTestId('decision-field').blur();
 				await shoot(`fuer-dich-${state}-${tag}`, entry);
 			}
 		}

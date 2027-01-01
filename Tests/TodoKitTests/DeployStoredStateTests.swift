@@ -23,14 +23,14 @@ final class DeployStoredStateTests: XCTestCase {
     func testALargeFileThatMatchesTheStoredSizeAndTimeIsNoDrift() {
         let known = ["big.bin": DeployManifestState(path: "big.bin", sha256: sha("v1"), size: 50_000_000, modified: iso(uploaded))]
         let state = ["big.bin": DeployServerFileState(sha256: "?", size: 50_000_000)]
-        let out = DeployPlanner.upload(wanted: wanted(["big.bin": "v1"]), last: known, states: state, modified: ["big.bin": uploaded], since: committed)
+        let out = DeployPlanner.upload(wanted: wanted(["big.bin": "v1"]), last: known, states: state, modified: ["big.bin": uploaded], since: ["big.bin": committed, "a.php": committed])
         XCTAssertEqual(out.blockers, [], "same size, same stored time: nothing changed on the server")
         XCTAssertEqual(out.items, [])
         XCTAssertEqual(out.summary.unchanged, 1)
         XCTAssertEqual(out.manifest["big.bin"], known["big.bin"], "the stored state stays")
         XCTAssertEqual(out.observed["big.bin"], "?", "the run reads the file the same way as the plan did")
         // A known file the repo no longer holds is checked the same way.
-        let gone = DeployPlanner.upload(wanted: [:], last: known, states: state, modified: ["big.bin": uploaded], since: committed)
+        let gone = DeployPlanner.upload(wanted: [:], last: known, states: state, modified: ["big.bin": uploaded], since: ["big.bin": committed, "a.php": committed])
         XCTAssertEqual(gone.blockers, [])
     }
 
@@ -38,7 +38,7 @@ final class DeployStoredStateTests: XCTestCase {
         let known = ["big.bin": DeployManifestState(path: "big.bin", sha256: sha("v1"), size: 50_000_000, modified: iso(uploaded))]
         for (size, time) in [(50_000_001, uploaded), (50_000_000, uploaded.addingTimeInterval(60))] {
             let state = ["big.bin": DeployServerFileState(sha256: "?", size: size)]
-            let out = DeployPlanner.upload(wanted: wanted(["big.bin": "v1"]), last: known, states: state, modified: ["big.bin": time], since: committed)
+            let out = DeployPlanner.upload(wanted: wanted(["big.bin": "v1"]), last: known, states: state, modified: ["big.bin": time], since: ["big.bin": committed, "a.php": committed])
             XCTAssertEqual(out.blockers.map(\.reason), ["unverified"], "\(size) \(time)")
         }
     }
@@ -47,7 +47,7 @@ final class DeployStoredStateTests: XCTestCase {
     func testALargeFileTheRepoChangesStaysLockedBecauseItCannotBeBackedUp() {
         let known = ["big.bin": DeployManifestState(path: "big.bin", sha256: sha("v1"), size: 50_000_000, modified: iso(uploaded))]
         let out = DeployPlanner.upload(wanted: wanted(["big.bin": "v2"]), last: known, states: ["big.bin": DeployServerFileState(sha256: "?", size: 50_000_000)],
-                                       modified: ["big.bin": uploaded], since: committed)
+                                       modified: ["big.bin": uploaded], since: ["big.bin": committed, "a.php": committed])
         XCTAssertEqual(out.blockers.map(\.reason), ["unverified"])
     }
 
@@ -55,7 +55,7 @@ final class DeployStoredStateTests: XCTestCase {
     func testWithoutAStoredTimeALargeFileStaysUnverified() {
         let known = ["big.bin": DeployManifestState(path: "big.bin", sha256: sha("v1"))]
         let out = DeployPlanner.upload(wanted: wanted(["big.bin": "v1"]), last: known, states: ["big.bin": DeployServerFileState(sha256: "?", size: 9)],
-                                       modified: ["big.bin": uploaded], since: committed)
+                                       modified: ["big.bin": uploaded], since: ["big.bin": committed, "a.php": committed])
         XCTAssertEqual(out.blockers.map(\.reason), ["unverified"])
     }
 
@@ -63,12 +63,12 @@ final class DeployStoredStateTests: XCTestCase {
     func testTheUploadTimeAfterTheCommitIsNoDriftWhenTheContentIsStillTheStoredOne() {
         let known = ["a.php": DeployManifestState(path: "a.php", sha256: sha("v1"), size: 2, modified: iso(uploaded))]
         let out = DeployPlanner.upload(wanted: wanted(["a.php": "v2"]), last: known, states: read(["a.php": "v1"]),
-                                       modified: ["a.php": uploaded.addingTimeInterval(3600)], since: committed)
+                                       modified: ["a.php": uploaded.addingTimeInterval(3600)], since: ["big.bin": committed, "a.php": committed])
         XCTAssertEqual(out.blockers, [])
         XCTAssertEqual(out.items.map(\.reason), ["changed"])
         // The way round: an old date does not hide a change somebody made on the server.
         let edited = DeployPlanner.upload(wanted: wanted(["a.php": "v2"]), last: known, states: read(["a.php": "von Hand"]),
-                                          modified: ["a.php": committed.addingTimeInterval(-86_400)], since: committed)
+                                          modified: ["a.php": committed.addingTimeInterval(-86_400)], since: ["big.bin": committed, "a.php": committed])
         XCTAssertEqual(edited.blockers.map(\.reason), ["server_changed"])
     }
 }

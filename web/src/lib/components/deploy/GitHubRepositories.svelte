@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { untrack } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
 	import { can, roleOf } from '#lib/access.js';
@@ -108,12 +110,9 @@
 	<section class="flex min-w-0 flex-col gap-3 border-t pt-4" aria-labelledby="github-repos-title" data-testid="github-repos">
 		<h3 class="label-mono" id="github-repos-title">{t('github.repos.title')}</h3>
 		{#if status === 'loading'}
-			<p class="text-muted-foreground min-h-10 text-sm" role="status">{t('github.loading')}</p>
+			<LoadingPlaceholder label={t('github.loading')} testid="git-hub-repositories-loading" blocks={['col-span-2 h-10']} />
 		{:else if status === 'failed'}
-			<div class="flex flex-wrap items-center gap-2" role="alert">
-				<span class="text-sm">{t('github.loadFailed')}</span>
-				<Button size="sm" variant="outline" onclick={() => void load(projectID)}>{t('common.retry')}</Button>
-			</div>
+			<LoadFailed text={t('github.loadFailed')} onretry={() => load(projectID)} />
 		{:else}
 			<p class="text-muted-foreground text-xs">{t('github.repos.hint')}</p>
 			{#if assigned.length === 0}

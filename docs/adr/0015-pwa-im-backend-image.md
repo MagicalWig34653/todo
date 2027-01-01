@@ -4,7 +4,7 @@ Status: umgesetzt (30.10.2026).
 
 ## Anlass
 
-Das GHCR-Image enthielt nur die Swift-API; unter `https://todo.linolaske.de/` kam deshalb `{"error":true,"reason":"Not Found"}`. Die SvelteKit-PWA (`web/`, adapter-static) wurde nirgends ausgeliefert. Passkeys binden an `RP_ID`/`RP_ORIGIN`; die PWA muss daher unter derselben Origin wie die API laufen.
+Das GHCR-Image enthielt nur die Swift-API; unter der Produktionsadresse kam deshalb `{"error":true,"reason":"Not Found"}`. Die SvelteKit-PWA (`web/`, adapter-static) wurde nirgends ausgeliefert. Passkeys binden an `RP_ID`/`RP_ORIGIN`; die PWA muss daher unter derselben Origin wie die API laufen.
 
 ## Entscheidung
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReport, CARD_TABS, parseCardTab, tabAfterKey } from '../src/lib/cardTabs';
+import { buildReport, CARD_TABS, parseCardTab } from '../src/lib/cardTabs';
 import type { Question, Review } from '../src/lib/api';
 import { buildPath, parseRoute } from '../src/lib/routing';
 
@@ -19,14 +19,6 @@ describe('card tabs', () => {
 		expect(parseCardTab('report')).toBe('history');
 		for (const old of ['pipeline', 'changes', 'tests']) expect(parseCardTab(old)).toBe('tech');
 		for (const bad of ['', 'Report', 'x', '../', null, undefined]) expect(parseCardTab(bad)).toBeNull();
-	});
-	it('moves with arrows (wrapping), Home and End; ignores other keys', () => {
-		expect(tabAfterKey('overview', 'ArrowRight')).toBe('history');
-		expect(tabAfterKey('tech', 'ArrowRight')).toBe('overview');
-		expect(tabAfterKey('overview', 'ArrowLeft')).toBe('tech');
-		expect(tabAfterKey('history', 'Home')).toBe('overview');
-		expect(tabAfterKey('history', 'End')).toBe('tech');
-		expect(tabAfterKey('history', 'Enter')).toBeNull();
 	});
 	it('carries ?tab= next to ?card= in the route, default tab stays out of the URL, old tab names are rewritten', () => {
 		const r = parseRoute('/for-you', `?card=task:${ID}&tab=history`);

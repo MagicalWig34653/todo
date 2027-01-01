@@ -1,9 +1,23 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.26.0
+  version: 1.31.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
+
+    1.31.0 (Karte CD765F30, additiv): Ziele haben optional maxConnections (1-32, nur FTP/FTPS; fehlt = keine Obergrenze). Anfrage:
+    fehlt = unverändert, null = entfernen. Obergrenze für gleichzeitige Verbindungen je Ziel, rclone und curl eingeschlossen; Läufe
+    gegen denselben Server warten aufeinander. Neuer Code deploy_too_many_connections (FTP 421 oder 530 mit Höchstzahl), Fehlercode
+    deploy_max_connections_invalid. MCP set_deploy_target_connections.
+
+    1.30.0 (Karte FCA347CA, Verhalten geändert, keine neuen Felder): Eine nie hochgeladene, abweichende Server-Datei gilt nur noch als
+    alter Stand (`uploadState: older`, Planzeile `older` ohne Sperre), wenn ihr Inhalt in der Git-Geschichte der Datei steht oder sie
+    auf dem Server nicht neuer ist als der letzte Commit genau dieser Datei (vorher: als der verglichene Commit). Sonst `conflict`,
+    nicht vorgewählt, im Plan `server_newer`; ohne ermittelbares Datum `unknown_server_state`.
+
+    1.29.0 (Karte FCA347CA, additiv): POST .../compare und MCP compare_deploy_target melden mit Repository-Stand aus GitHub
+    `held: secret_content` schon im Vergleich für abweichende Dateien, deren Inhalt wie ein Geheimnis aussieht (dieselbe Prüfung wie
+    beim Plan). Mit einem Manifest des Aufrufers (ohne Inhalt) nennt sie erst der Plan in `findings`.
 
     1.25.0 (Karte C9EAE63B, additiv): POST .../pull und MCP pull_server_changes nennen `startCommits`, die zuletzt hochgeladenen Commits
     der geholten Dateien (leer ohne bekannten Upload). Wer den Branch selbst anlegt, startet bei der ältesten gemeinsamen Basis seines
@@ -28,8 +42,8 @@ info:
     Rechte: Ziele anlegen, ändern, löschen und den SFTP-Host-Schlüssel bestätigen nur Personen (Sitzung; OAuth-Zugriffstoken = 401)
     mit der Rolle manage am Projekt. Lesen: read. Deploy-Recht (1.13.0): Verbindungstest, Abgleich, Freigeben, Ablehnen, Hochladen, Holen,
     Löschen und Rückweg verlangen edit (Rolle „Bearbeiten“), nicht mehr manage; Ziel, Zugangsdaten und Host-Schlüssel bleiben bei manage. Agenten nutzen MCP (list_deploy_targets,
-    test_deploy_target, compare_deploy_target, Scope projects:read, Projekt im Grant) und sehen nur id, name, stage, protocol,
-    hostKeyConfirmed und Ergebnisse, nie Host, Port, Pfad, Benutzer oder Zugangsdaten.
+    compare_deploy_target mit Scope projects:read; test_deploy_target seit 1.28.0 mit projects:write, weil der Test eine Probedatei schreibt; Projekt im Grant) und sehen seit 1.27.0 (ADR 0055) wie
+    ihre Person id, name, stage, protocol, host, port, basePath, username, hostKeyConfirmed und Ergebnisse, nie Passwort oder Schlüssel.
 
     Zugangsdaten: password oder privateKey (+ optional privateKeyPassphrase) werden mit AES-256-GCM (SETTINGS_ENCRYPTION_KEY,
     Zusatzdaten todolino.deploy.v1:<Ziel-ID>:secret) gespeichert und nie zurückgegeben. Ohne Schlüssel 409 encryption_key_missing.
@@ -46,7 +60,7 @@ info:
     Ziel-Host (1.5.0, ADR 0039 Nachtrag): geprüft beim Speichern und vor jeder Verbindung, über alle Adressen des Namens.
     Öffentliche und interne Adressen (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7): alle Konten, ohne Freigabe (1.13.0, ADR 0039
     Nachtrag 3.12.2026). deploy_target_not_allowed wird nicht mehr ausgegeben (nur noch in Plänen und Clients älterer Versionen lesbar); die
-    Servereinstellung security.deployPrivateTargets wird weiter angenommen und hat keine Wirkung; saved_by wird nicht mehr geprüft.
+    Servereinstellung security.deployPrivateTargets ist seit 1.28.0 entfernt; saved_by wird nicht mehr geprüft.
     Immer abgelehnt (Klartext: was, warum, und dass niemand es aufheben kann), ab 1.15.0 (Abnahme f-6b118920 Runde 2) je Grund ein Code:
     deploy_target_loopback (127/8, 0/8, ::1, ::, localhost), deploy_target_metadata (Cloud-Metadaten, etwa 169.254.169.254, 100.100.100.200,
     fd00:ec2::254), deploy_target_link_local (169.254.0.0/16, fe80::/10), deploy_target_blocked (nur noch reservierte Bereiche: Multicast,
@@ -151,7 +165,7 @@ info:
     Repository-ID (deploy_github_repository_changed), Schreibrecht derselben GitHub-Nutzer-ID (deploy_github_repository_access_lost).
     Der Zielserver wird erst danach gelesen. Ein Webhook ist nicht nötig. Konto löschen entfernt Verbindungen und Zuordnungen.
 
-    Fehlercodes der Verbindung: deploy_host_key_unconfirmed, deploy_host_key_mismatch, deploy_tls_untrusted, deploy_auth_failed,
+    Fehlercodes der Verbindung: deploy_host_key_unconfirmed, deploy_host_key_mismatch, deploy_tls_untrusted, deploy_auth_failed, deploy_too_many_connections (FTP 421 oder 530 mit Höchstzahl),
     deploy_base_path_missing, deploy_unreachable, deploy_target_loopback, deploy_target_metadata, deploy_target_link_local, deploy_target_blocked, deploy_target_unresolvable, deploy_target_own_server, deploy_target_not_allowed (veraltet), deploy_transport_unavailable (rclone fehlt),
     deploy_secret_unreadable (Schlüssel rotiert), deploy_failed. Antworten und Logs enthalten nie Zugangsdaten oder Ausgaben von rclone.
 
@@ -715,7 +729,7 @@ components:
         ok: {type: boolean}
         code: {type: string, description: 'deploy_github_not_configured, deploy_github_config_invalid, deploy_github_repository_not_allowed, deploy_github_repository_required, deploy_github_repository_public, deploy_github_assignment_revoked, deploy_github_installation_removed, deploy_github_installation_suspended, deploy_github_repository_removed, deploy_github_repository_changed, deploy_github_repository_access_lost, deploy_github_base_unknown, deploy_pull_nothing, deploy_github_auth_failed, deploy_github_forbidden, deploy_github_not_found, deploy_github_unavailable, deploy_github_failed, deploy_github_branch_exists, deploy_github_pr_failed (branch und commit sind gesetzt), deploy_pull_already_open (genau dieser Server-Stand liegt schon im offenen Pull Request aus pullRequest; ab 1.17.0) oder ein Fehlercode der Verbindung'}
         repository: {type: string, example: owner/repo}
-        branch: {type: string, example: server/kubus-test-2026-11-28}
+        branch: {type: string, example: server/shop-test-2026-11-28}
         baseBranch: {type: string}
         baseCommit: {type: string}
         commit: {type: string}
@@ -732,7 +746,7 @@ components:
       properties:
         ok: {type: boolean}
         code: {type: string}
-        branch: {type: string, example: server/kubus-test-2026-11-27}
+        branch: {type: string, example: server/shop-test-2026-11-27}
         commitMessage: {type: string}
         baseCommit: {type: string, description: 'nur beim Stand aus GitHub'}
         repository: {type: string, description: 'nur beim Stand aus GitHub'}
@@ -782,6 +796,7 @@ components:
         port: {type: integer, description: 'Vorgabe 22 (sftp), 21 (ftp, ftps), 990 (ftps-implicit)'}
         basePath: {type: string, description: 'relativ zum Login-Verzeichnis oder absolut; ohne ..'}
         username: {type: string}
+        maxConnections: {type: integer, minimum: 1, maximum: 32, nullable: true, description: 'nur ftp, ftps, ftps-implicit: höchstens so viele Verbindungen gleichzeitig. Fehlt = unverändert (beim Anlegen kein Limit), null entfernt das Limit (1.31.0).'}
         password: {type: string, nullable: true, writeOnly: true}
         privateKey: {type: string, nullable: true, writeOnly: true, description: 'nur sftp, PEM/OpenSSH'}
         privateKeyPassphrase: {type: string, nullable: true, writeOnly: true}
@@ -804,6 +819,7 @@ components:
         basePath: {type: string}
         username: {type: string}
         authMethod: {type: string, enum: [password, key]}
+        maxConnections: {type: integer, minimum: 1, maximum: 32, description: 'nur gesetzt, wenn das Ziel ein Limit hat (1.31.0)'}
         hostKey: {type: object, required: [confirmed], properties: {confirmed: {type: boolean}, type: {type: string}, fingerprint: {type: string}}}
         tlsCertificatePinned: {type: boolean}
         healthURL: {type: string, format: uri, description: 'Erste Prüfadresse für ältere Clients'}
@@ -824,6 +840,7 @@ components:
         protocol: {type: string}
         hostKeyConfirmed: {type: boolean}
         healthCheckCount: {type: integer, minimum: 0, maximum: 8}
+        maxConnections: {type: integer, minimum: 1, maximum: 32, description: 'nur gesetzt, wenn das Ziel ein Limit hat (1.31.0)'}
     DeployTestResult:
       type: object
       required: [ok]
@@ -917,7 +934,7 @@ components:
               path: {type: string}
               serverPath: {type: string}
               status: {type: string, enum: [same, new, changed, serverOnly, unverified]}
-              uploadState: {type: string, enum: [new, changed, older, conflict, unverified], description: 'Einstufung für die Vorauswahl anhand des letzten bekannten Serverstands und Commit-Datums (1.13.0)'}
+              uploadState: {type: string, enum: [new, changed, older, conflict, unverified], description: 'Einstufung für die Vorauswahl anhand des letzten bekannten Serverstands und des letzten Commits der Datei (1.13.0, ab 1.30.0 je Datei)'}
               takenOverIn: {type: integer, description: 'Karte DE32C0E7: Änderung eines geschlossenen Server-PRs ist im Commit; Nummer, die sie brachte (0 unbekannt)'}
               repoSize: {type: integer}
               repoModified: {type: string, format: date-time, description: 'Letzter Git-Commit der Datei im verglichenen Stand, soweit im Vorschau-Budget ermittelbar'}
@@ -929,4 +946,4 @@ components:
                 description: 'Ab 1.17.0 (Karte D784060E): Der Server-Stand dieser Datei (gleiche Größe und Änderungszeit) liegt seit einem Holen in diesem Pull Request. Nicht erneut holen.'
                 properties: {number: {type: integer}, url: {type: string}}
               serverModified: {type: string, format: date-time, description: '1.9.0: Änderungsdatum auf dem Server, wenn der Server es meldet'}
-              held: {type: string, enum: [secret_name, blocked_path], description: '1.9.0: wird nie hochgeladen, geholt, angezeigt oder gelöscht; die Sync-Ansicht bietet keine Aktion an'}
+              held: {type: string, enum: [secret_name, blocked_path, secret_content], description: '1.9.0 (secret_content ab 1.29.0): wird nie hochgeladen, geholt, angezeigt oder gelöscht; die Sync-Ansicht bietet keine Aktion an'}

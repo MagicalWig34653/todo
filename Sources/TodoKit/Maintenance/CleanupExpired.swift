@@ -20,6 +20,9 @@ struct ExpiredCleanup: Sendable {
     /// Session statuses without a card (ADR 0034) are invisible after this long; the rows are deleted then.
     var sessionStatusRetention: TimeInterval = OverviewNowService.hiddenAfter
 
+    /// Removes the files of purged cards; the running app passes its configured storage.
+    var attachments = AttachmentService()
+
     struct Report: Sendable, Equatable {
         var sessions = 0, challenges = 0, invitations = 0, recoveries = 0
         var rateLimits = 0, oauthSecrets = 0, pairings = 0, oauthClients = 0
@@ -32,8 +35,10 @@ struct ExpiredCleanup: Sendable {
         var liveSessions = 0
         /// Session statuses without a card older than 24 hours deleted (ADR 0034).
         var sessionStatuses = 0
+        /// Cards purged from the trash after 30 days (ADR 0054).
+        var trashedTasks = 0
         var syncTotal: Int { syncTombstones + syncSuperseded + syncMutations }
-        var total: Int { sessions + challenges + invitations + recoveries + rateLimits + oauthSecrets + pairings + oauthClients + actionRequests + accessNotices + liveSessions + sessionStatuses + syncTotal }
+        var total: Int { sessions + challenges + invitations + recoveries + rateLimits + oauthSecrets + pairings + oauthClients + actionRequests + accessNotices + liveSessions + sessionStatuses + trashedTasks + syncTotal }
     }
 
     private func purge<M: Model>(_ type: M.Type, on db: any Database, _ condition: (QueryBuilder<M>) -> QueryBuilder<M>) async throws -> Int
@@ -72,6 +77,7 @@ struct ExpiredCleanup: Sendable {
         _ = try await purge(DotCall.self, on: db) { $0.filter(\.$createdAt < now.addingTimeInterval(-90 * 86_400)) }
         let hiddenSince = now.addingTimeInterval(-sessionStatusRetention)
         r.sessionStatuses = try await purge(SessionStatus.self, on: db) { $0.filter(\.$updatedAt <= hiddenSince) }
+        r.trashedTasks = try await Trash.purge(on: db, now: now, attachments: attachments)
         r.oauthClients = try await purgeUnusedClients(on: db, olderThan: now.addingTimeInterval(-unusedClientRetention))
         if let retention = syncRetention {
             let sync = try await SyncRetention(batchSize: batchSize).run(on: db, olderThan: now.addingTimeInterval(-retention))
@@ -140,8 +146,9 @@ struct CleanupExpiredCommand: AsyncCommand {
         let days = signature.syncRetentionDays ?? context.application.settings.syncRetentionDays
         guard days >= 0 else { throw Abort(.badRequest, reason: "invalid_sync_retention") }
         if days > 0 { cleanup.syncRetention = TimeInterval(days) * 86_400 }
+        cleanup.attachments = AttachmentService(settings: context.application.settings)
         let r = try await cleanup.run(on: context.application.db)
-        context.console.print("Removed \(r.total) expired rows (sessions \(r.sessions), challenges \(r.challenges), invitations \(r.invitations), recovery \(r.recoveries), rate limits \(r.rateLimits), OAuth tokens \(r.oauthSecrets), pairings \(r.pairings), unused OAuth clients \(r.oauthClients), sync log \(r.syncTotal)).")
+        context.console.print("Removed \(r.total) expired rows (sessions \(r.sessions), challenges \(r.challenges), invitations \(r.invitations), recovery \(r.recoveries), rate limits \(r.rateLimits), OAuth tokens \(r.oauthSecrets), pairings \(r.pairings), trashed cards \(r.trashedTasks), unused OAuth clients \(r.oauthClients), sync log \(r.syncTotal)).")
     }
 }
 

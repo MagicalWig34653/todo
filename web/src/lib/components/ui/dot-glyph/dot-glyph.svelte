@@ -4,6 +4,7 @@
 		left: '...#...|..#....|.#.....|#######|.#.....|..#....|...#...',
 		right: '...#...|....#..|.....#.|#######|.....#.|....#..|...#...',
 		dash: '.......|.......|.......|.#####.|.......|.......|.......',
+		check: '.......|......#|.....##|#...##.|##.##..|.###...|..#....',
 		bang: '...#...|...#...|...#...|...#...|...#...|.......|...#...',
 		trash: '..###..|#######|.#...#.|.#.#.#.|.#.#.#.|.#...#.|.#####.'
 	};
@@ -11,10 +12,10 @@
 </script>
 
 <script lang="ts">
-	let { name }: { name: GlyphName } = $props();
+	let { name, class: className = 'size-[25px]' }: { name: GlyphName; class?: string } = $props();
 	const dots = $derived(GLYPHS[name].split('|').flatMap((row, y) => [...row].flatMap((cell, x) => (cell === '#' ? [{ x, y }] : []))));
 </script>
 
-<svg data-slot="dot-glyph" data-glyph={name} class="size-[25px] fill-current" viewBox="0 0 28 28" aria-hidden="true">
+<svg data-slot="dot-glyph" data-glyph={name} class={['fill-current', className]} viewBox="0 0 28 28" aria-hidden="true">
 	{#each dots as dot (`${dot.x}-${dot.y}`)}<circle cx={dot.x * 4 + 2} cy={dot.y * 4 + 2} r="1.85" />{/each}
 </svg>

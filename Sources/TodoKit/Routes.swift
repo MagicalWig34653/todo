@@ -24,12 +24,14 @@ public func routes(_ app: Application) throws {
     app.http.server.configuration.responseCompression = .enabledForCompressibleTypes
     app.middleware.use(ResponseDeliveryMiddleware())
     app.middleware.use(SessionCookieRenewalMiddleware())
+    app.middleware.use(DenialMiddleware())
     try app.register(collection: OAuthController())
     try app.register(collection: AuthController())
     try registerIdentity(app)
     try app.register(collection: AvatarController())
     try registerPreferences(app)
     try app.register(collection: PlanningController())
+    try app.register(collection: TaskModeController())
     try app.register(collection: CollaborationController())
     try app.register(collection: AssistantController())
 
@@ -66,6 +68,7 @@ public func routes(_ app: Application) throws {
     try app.register(collection: ProjectTransferController())
     try app.register(collection: LiveController())
     try app.register(collection: FeedController())
+    try app.register(collection: DecisionStackController())
     try app.register(collection: ActionRequestController())
     try app.register(collection: ConnectionController())
     try app.register(collection: ProjectGroupController())
@@ -74,6 +77,8 @@ public func routes(_ app: Application) throws {
     try app.register(collection: LiveSessionController())
     try app.register(collection: SessionStatusController())
     try app.register(collection: SeatsController())
+    try app.register(collection: MachinesController())
+    try app.register(collection: RunningWorkController())
     try app.register(collection: PipelineController())
     try app.register(collection: UsageController())
     // Apple app-site-association for passkeys in native apps: public, no redirect, JSON.

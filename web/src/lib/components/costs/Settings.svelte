@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { tick } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { describeError } from '#lib/errors.js';
@@ -72,12 +74,9 @@
 	<summary class="cursor-pointer rounded-2xl px-4 py-3 text-base font-semibold">{t('usage.settings.title')}</summary>
 	<div class="border-t p-4">
 		{#if failed}
-			<div role="alert" class="flex flex-col items-start gap-2">
-				<p class="text-sm">{t('usage.settings.error')}</p>
-				<Button variant="outline" onclick={onretry}>{t('usage.retry')}</Button>
-			</div>
+			<LoadFailed text={t('usage.settings.error')} onretry={onretry} />
 		{:else if !settings || !draft}
-			<p class="text-muted-foreground text-sm" role="status">{t('common.loading')}</p>
+			<LoadingPlaceholder label={t('common.loading')} testid="settings-loading" blocks={['col-span-2 h-10']} />
 		{:else}
 			<h4 class="mb-1 text-sm font-semibold">{t('usage.settings.prices')}</h4>
 			<ul class="divide-border mb-5 flex flex-col divide-y divide-dotted">
@@ -103,7 +102,7 @@
 
 			<form onsubmit={save} oninput={() => (savedNote = false)} novalidate>
 				<h4 class="text-sm font-semibold">{t('usage.settings.own')}</h4>
-				<p class="text-muted-foreground mb-2 text-[13px]">{t('usage.settings.ownHint')}</p>
+				<p class="text-muted-foreground mb-2 text-[0.8125rem]">{t('usage.settings.ownHint')}</p>
 				{#if draft.prices.length === 0}<p class="text-muted-foreground mb-2 text-sm">{t('usage.settings.noOwn')}</p>{/if}
 				{#each draft.prices as row, i (i)}
 					<fieldset class="border-border mb-3 min-w-0 rounded-2xl border border-dashed p-3" data-testid="costs-price-row" data-model={row.model}>
@@ -127,7 +126,7 @@
 				<Button variant="outline" size="sm" class="max-menu:h-10" onclick={() => addModel('')}>{t('usage.settings.add')}</Button>
 
 				<h4 class="mt-6 text-sm font-semibold">{t('usage.settings.thresholds')}</h4>
-				<p class="text-muted-foreground mb-2 text-[13px]">{t('usage.settings.thresholdsHint')}</p>
+				<p class="text-muted-foreground mb-2 text-[0.8125rem]">{t('usage.settings.thresholdsHint')}</p>
 				<div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
 					{#each THRESHOLD_KEYS as key (key)}
 						<label class="flex min-w-0 flex-col gap-1 text-xs font-medium">

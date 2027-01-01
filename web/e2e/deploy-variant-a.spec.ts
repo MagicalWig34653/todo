@@ -121,7 +121,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await expect(view).not.toContainText('Benötigt auf dem Server');
 		await expect(view).not.toContainText('jobs-quelle.local.php');
 		await expect(view.getByRole('alert')).toHaveCount(0);
-		await expect(transfer).toHaveText('1 Änderung mit Test synchronisieren');
+		await expect(transfer).toHaveText('1 Datei auf Test hochladen');
 		await expect(transfer).toBeEnabled();
 		await transfer.click();
 		await expect(result.getByRole('status')).toContainText('Die geprüften Seiten sind erreichbar', { timeout: 75_000 });
@@ -157,7 +157,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await exclusions.click();
 	await expect(view.getByText('docs/example.txt', { exact: true })).toBeVisible();
 	await exclusions.click();
-	await expect(transfer).toHaveText('5 Änderungen mit Test synchronisieren');
+	await expect(transfer).toHaveText('5 Dateien auf Test hochladen');
 
 	// Plan and request one real new file, then open the same proposal from the history.
 	const planned = await api.post(`/v1/deploy-targets/${id}/plans`, {
@@ -222,7 +222,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await expect(branch).toHaveValue('broken');
 	await refresh.click();
 	await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, broken');
-	await expect(transfer).toHaveText('1 Änderung mit Test synchronisieren');
+	await expect(transfer).toHaveText('1 Datei auf Test hochladen');
 	await transfer.click();
 	await expect(result.getByRole('alert')).toContainText('HTTP 500', { timeout: 75_000 });
 	expect((await request.get(site)).status()).toBe(500);
@@ -305,7 +305,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await view.getByText('Stand ändern', { exact: true }).click();
 	await branch.selectOption('partial');
 	await refresh.click();
-	await expect(transfer).toHaveText('1 Änderung mit Test synchronisieren');
+	await expect(transfer).toHaveText('1 Datei auf Test hochladen');
 	await transfer.click();
 	await expect(result.getByRole('status')).toContainText('Ohne Prüfadresse prüft Todolino', { timeout: 75_000 });
 	expect(await (await request.get(new URL('/style.css', site).href)).text()).toContain('footer { color: green; }');
@@ -534,7 +534,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await chooseMode(reader, 'management');
 		await openView(reader, 'deploy');
 		const readerView = reader.getByTestId('deploy-tab');
-		await expect(readerView).toContainText('Zum Vergleichen brauchst du das Recht „Bearbeiten“.');
+		await expect(readerView.getByTestId('deploy-locked')).toContainText('Deploys starten und freigeben braucht „Bearbeiten“.');
 		await expect(readerView.getByTestId('deploy-plan-fetch')).toHaveCount(0);
 		await expect(readerView.getByRole('button', { name: 'Verlauf', exact: true })).toHaveCount(0);
 		await capture('ohne-bearbeitungsrecht', [390, 1280], false, reader);

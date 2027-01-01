@@ -72,6 +72,34 @@ final class MCPAccountToolsTests: XCTestCase {
         }
     }
 
+    /// Card 2D66CC0A: agents read and change the choice of "Für dich" like the person does.
+    func testSettingsDecisionStackThroughMCP() async throws {
+        try await fixture { f, access in
+            let first = try await self.call(f, "get_settings", [:], access)
+            XCTAssertEqual(((first.json as? [String: Any])?["forYou"] as? [String: Any])?["decisionStack"] as? Bool, true)
+            let off = try await self.call(f, "update_settings", ["revision": 0, "decisionStack": false], access)
+            XCTAssertFalse(off.isError, off.text)
+            XCTAssertEqual(((off.json as? [String: Any])?["forYou"] as? [String: Any])?["decisionStack"] as? Bool, false)
+            // Partial: another field keeps the choice.
+            let glow = try await self.call(f, "update_settings", ["revision": 1, "glow": "off"], access)
+            XCTAssertEqual(((glow.json as? [String: Any])?["forYou"] as? [String: Any])?["decisionStack"] as? Bool, false)
+            let bad = try await self.call(f, "update_settings", ["revision": 2, "decisionStack": "yes"], access)
+            XCTAssertTrue(bad.isError)
+        }
+    }
+
+    func testSettingsRailGaugeThroughMCP() async throws {
+        try await fixture { f, access in
+            let u = try await self.call(f, "update_settings", ["revision": 0, "railGauge": "load"], access)
+            XCTAssertFalse(u.isError, u.text)
+            XCTAssertEqual(((u.json as? [String: Any])?["rail"] as? [String: Any])?["gauge"] as? String, "load")
+            let kept = try await self.call(f, "update_settings", ["revision": 1, "glow": "off"], access)
+            XCTAssertEqual(((kept.json as? [String: Any])?["rail"] as? [String: Any])?["gauge"] as? String, "load")
+            let bad = try await self.call(f, "update_settings", ["revision": 2, "railGauge": "cpu"], access)
+            XCTAssertTrue(bad.isError)
+        }
+    }
+
     func testNotificationPrefs() async throws {
         try await fixture { f, access in
             let read = try await self.call(f, "get_notification_prefs", [:], access)
@@ -110,7 +138,8 @@ final class MCPAccountToolsTests: XCTestCase {
     }
 
     func testConnectionShowsGrantOnlyWithoutSecrets() async throws {
-        try await fixture { f, access in
+        // Administration is only granted to server admins (ADR 0056).
+        try await fixture(admin: true) { f, access in
             let r = try await self.call(f, "get_connection", [:], access)
             XCTAssertFalse(r.isError, r.text)
             let json = try XCTUnwrap(r.json as? [String: Any])
@@ -124,7 +153,9 @@ final class MCPAccountToolsTests: XCTestCase {
     }
 
     func testAdminReadsOnlyForAdmins() async throws {
-        try await fixture { f, access in   // not an admin
+        // Connected as an administrator, who then lost that right: the scope alone opens nothing.
+        try await fixture(admin: true) { f, access in
+            f.user.isAdmin = false; try await f.user.save(on: f.test.app.db)
             let h6 = try await self.call(f, "list_users", [:], access)
             XCTAssertEqual(h6.text, "forbidden")
             let h7 = try await self.call(f, "list_invitations", [:], access)

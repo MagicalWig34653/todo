@@ -32,6 +32,11 @@
 	--alert-screen: #d4213a;
 	--ok-screen: #33b06c;
 	--bad-screen: #ff7a80;
+	/* Who answers the assistant (card 152C59C9): violet = API, teal = own runner. Text, mark and bubble tint. */
+	--route-api: #5b21b6;
+	--route-api-soft: #f0e9fc;
+	--route-runner: #0b5d56;
+	--route-runner-soft: #d9f2ee;
 	/* The orange everyone has until they pick another accent (lib/theme/accent.ts). */
 	--accent-default: #ff6a1a;
 	/* Deploy action slider (card 767067B2, Lino 23.12.2026): sign of the chosen action, and the word "Konflikt". */
@@ -39,6 +44,11 @@
 	--action-put: #17834a;
 	--action-delete: #b01226;
 	--action-conflict: #d94f00;
+	/* Deploy action colors against dark surfaces, including the comparison screen in light mode. */
+	--action-get-on-dark: #ffc81f;
+	--action-put-on-dark: #33b06c;
+	--action-delete-on-dark: #ff5a66;
+	--action-conflict-on-dark: #ff6a1a;
 	--conflict-text: #b84300;
 	/* The talk key: always the orange of the design template, whatever accent the account picks. */
 	--talk-top: #ff9152;
@@ -57,6 +67,8 @@
 	--key-bottom: #eff0f2;
 	--key-rim: #b4b7bd;
 	--key-highlight: #ffffff;
+	/* Red writing on a key: 4.5:1 over the whole key face (the dark key is lighter than the module). */
+	--bad-key: #8c0f20;
 	--primary-top: #38393c;
 	--primary-bottom: #1d1e20;
 	--primary-text: #ffffff;
@@ -147,6 +159,8 @@
 	--key-bottom: #2d2e31;
 	--key-rim: #0a0a0b;
 	--key-highlight: rgb(255 255 255 / 22%);
+	/* Red writing on a key: 4.5:1 over the whole key face (the dark key is lighter than the module). */
+	--bad-key: #ff959a;
 	--primary-top: #ffffff;
 	--primary-bottom: #dcdcd9;
 	--primary-text: #111111;
@@ -162,11 +176,19 @@
 	--alert-screen: #d4213a;
 	--ok-screen: #33b06c;
 	--bad-screen: #ff7a80;
+	--route-api: #c4b0fa;
+	--route-api-soft: #2b2147;
+	--route-runner: #6fd8c6;
+	--route-runner-soft: #11332e;
 	--accent-default: #ff6a1a;
-	--action-get: #ffc81f;
-	--action-put: #33b06c;
-	--action-delete: #ff5a66;
-	--action-conflict: #ff6a1a;
+	--action-get-on-dark: #ffc81f;
+	--action-put-on-dark: #33b06c;
+	--action-delete-on-dark: #ff5a66;
+	--action-conflict-on-dark: #ff6a1a;
+	--action-get: var(--action-get-on-dark);
+	--action-put: var(--action-put-on-dark);
+	--action-delete: var(--action-delete-on-dark);
+	--action-conflict: var(--action-conflict-on-dark);
 	--conflict-text: #ff6a1a;
 	--talk-top: #ff9152;
 	--talk-bottom: #f25408;

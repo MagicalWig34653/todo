@@ -87,6 +87,28 @@ enum SecretFilter {
         }.joined()
     }
 
+    /// The choices of an agent's question, masked in their order. Choices that read alike afterwards get a number, so each stays
+    /// selectable; `original(of:in:)` finds the way back.
+    static func redactOptions(_ options: [String]) -> [String] {
+        var taken = Set<String>()
+        return options.map { option in
+            let masked = redactLong(option)
+            var label = masked, number = 2
+            while !taken.insert(label).inserted { label = "\(masked) (\(number))"; number += 1 }
+            return label
+        }
+    }
+
+    /// The answer as people see it: a choice under its label, every other text masked.
+    static func shown(_ answer: String, in options: [String]) -> String {
+        options.firstIndex(of: answer).map { redactOptions(options)[$0] } ?? redactLong(answer)
+    }
+
+    /// What the agent offered behind the shown choice; every other text comes back unchanged.
+    static func original(of value: String, in options: [String]) -> String {
+        redactOptions(options).firstIndex(of: value).map { options[$0] } ?? value
+    }
+
     private static func pieces(of text: String) -> [String] {
         let scalars = Array(text.unicodeScalars)
         var result: [String] = []

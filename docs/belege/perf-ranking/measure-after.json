@@ -1,0 +1,138 @@
+{
+ "projects": {
+  "status": 200,
+  "p50": 6.0,
+  "p95": 6.8,
+  "bytes": 1012,
+  "rawBytes": 7477,
+  "queries": 13
+ },
+ "tasks_of_big_project": {
+  "status": 200,
+  "p50": 33.6,
+  "p95": 35.1,
+  "bytes": 59695,
+  "rawBytes": 371288,
+  "queries": 15
+ },
+ "board_big": {
+  "status": 200,
+  "p50": 32.9,
+  "p95": 35.2,
+  "bytes": 30698,
+  "rawBytes": 252859,
+  "queries": 16
+ },
+ "board_small": {
+  "status": 200,
+  "p50": 6.2,
+  "p95": 6.8,
+  "bytes": 11864,
+  "rawBytes": 61879,
+  "queries": 11
+ },
+ "command_center_account": {
+  "status": 200,
+  "p50": 44.9,
+  "p95": 47.2,
+  "bytes": 3299,
+  "rawBytes": 16579,
+  "queries": 41
+ },
+ "command_center_project": {
+  "status": 200,
+  "p50": 30.9,
+  "p95": 32.0,
+  "bytes": 7548,
+  "rawBytes": 29941,
+  "queries": 31
+ },
+ "card_context": {
+  "status": 200,
+  "p50": 14.7,
+  "p95": 15.7,
+  "bytes": 12773,
+  "rawBytes": 68404,
+  "queries": 18
+ },
+ "card_attachments": {
+  "status": 200,
+  "p50": 13.3,
+  "p95": 14.1,
+  "bytes": 16789,
+  "rawBytes": 62857,
+  "queries": 15
+ },
+ "card_comments": {
+  "status": 200,
+  "p50": 21.1,
+  "p95": 21.8,
+  "bytes": 14815,
+  "rawBytes": 93545,
+  "queries": 14
+ },
+ "attachment_preview": {
+  "status": 200,
+  "p50": 6.0,
+  "p95": 6.5,
+  "bytes": 32386,
+  "rawBytes": 32386,
+  "queries": 17
+ },
+ "attachment_download": {
+  "status": 200,
+  "p50": 11.9,
+  "p95": 13.5,
+  "bytes": 982567,
+  "rawBytes": 982567,
+  "queries": 17
+ },
+ "planning_today": {
+  "status": 200,
+  "p50": 16.9,
+  "p95": 18.5,
+  "bytes": 43056,
+  "rawBytes": 228899,
+  "queries": 11
+ },
+ "planning_upcoming": {
+  "status": 200,
+  "p50": 13.4,
+  "p95": 18.7,
+  "bytes": 29081,
+  "rawBytes": 152409,
+  "queries": 11
+ },
+ "planning_up_next": {
+  "status": 200,
+  "p50": 59.9,
+  "p95": 62.3,
+  "bytes": 254770,
+  "rawBytes": 1252613,
+  "queries": 13
+ },
+ "planning_board": {
+  "status": 200,
+  "p50": 31.6,
+  "p95": 32.0,
+  "bytes": 113425,
+  "rawBytes": 592171,
+  "queries": 10
+ },
+ "overview_now": {
+  "status": 200,
+  "p50": 49.4,
+  "p95": 51.1,
+  "bytes": 23570,
+  "rawBytes": 133849,
+  "queries": 30
+ },
+ "feed": {
+  "status": 200,
+  "p50": 30.4,
+  "p95": 32.5,
+  "bytes": 2768,
+  "rawBytes": 22504,
+  "queries": 37
+ }
+}

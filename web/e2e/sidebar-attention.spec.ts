@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { chooseMode } from './support/project';
+import { bringUp } from './support/stack';
 
 // Card 24F7DABC: the sidebar marks projects (and "Für dich") with the number of open questions and reviews that wait
 // for the signed-in person; blocking questions get their own red part with an icon and their own words, the rest a quiet part. Answering removes it at
@@ -216,11 +217,11 @@ test.beforeAll(async ({ browser }) => {
 	const roof = await task(ben, shared, 'Dach planen');
 	await call(ben, 'post', `/v1/tasks/${roof}/questions`, { prompt: 'Ziegel oder Blech?', options: ['Ziegel', 'Blech'], blocking: true, assigneeID: annaID });
 	await call(ben, 'post', `/v1/tasks/${roof}/questions`, { prompt: 'Farbe der Tür?', options: ['Grün', 'Blau'], blocking: false });
-	await call(ben, 'post', `/v1/tasks/${await task(ben, shared, 'Fundament')}/review`, { summary: 'Fundament fertig.', reviewerID: annaID });
+	await call(ben, 'post', `/v1/tasks/${await task(ben, shared, 'Fundament')}/review`, { harmless: true, summary: 'Fundament fertig.', reviewerID: annaID });
 	// Ben's own project, not shared with Anna: its blocking question never shows up for her.
-	await call(ben, 'post', `/v1/tasks/${await task(ben, website, 'Startseite')}/review`, { summary: 'Startseite fertig.', reviewerID: annaID });
+	await call(ben, 'post', `/v1/tasks/${await task(ben, website, 'Startseite')}/review`, { harmless: true, summary: 'Startseite fertig.', reviewerID: annaID });
 	foreign = (await call<{ id: string }>(ben, 'post', '/v1/projects', { name: 'Bens Werkstatt' })).id;
-	await call(ben, 'post', `/v1/tasks/${await task(ben, foreign, 'Werkbank')}/questions`, { prompt: 'Holz?', options: ['Ja', 'Nein'], blocking: true });
+	await call(ben, 'post', `/v1/tasks/${await task(ben, foreign, 'Werkbank')}/questions`, { prompt: 'Holz?', options: ['Ja', 'Nein'], harmless: true, blocking: true });
 });
 test.afterAll(async () => {
 	for (const p of [anna, ben]) await p?.context().close();
@@ -327,11 +328,10 @@ test('pictures of the marks (only with E2E_SHOT_DIR)', async () => {
 
 test('answering the blocking question turns the mark quiet at once, deciding the rest removes it', async () => {
 	await anna.goto('/for-you');
-	await anna.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' }).click();
-	const answered = anna.getByTestId('needs-card').filter({ hasText: 'Ziegel oder Blech?' });
+	const answered = await bringUp(anna, { hasText: 'Ziegel oder Blech?' });
 	await answered.getByRole('button', { name: 'Ziegel', exact: true }).click();
 	const mark = projectRow(anna, 'Gartenhaus').getByTestId('project-attention');
-	await expect(mark).toHaveAttribute('data-blocking', 'false', { timeout: 4000 });
+	await expect(mark).toHaveAttribute('data-blocking', 'false', { timeout: 14_000 });
 	await expect(mark.locator('[data-part=open]')).toHaveText('2');
 	await expect(mark.locator('[data-part=blocking]')).toHaveCount(0);
 	await expect(mark.locator('[data-icon=question]')).toHaveCount(1);
@@ -341,9 +341,9 @@ test('answering the blocking question turns the mark quiet at once, deciding the
 	const dir = process.env.E2E_SHOT_DIR;
 	if (dir) await sidebar(anna).screenshot({ path: `${dir}/1280-light-seitenleiste-nach-antwort.png` });
 
-	await anna.getByTestId('needs-card').filter({ hasText: 'Farbe der Tür?' }).getByRole('button', { name: 'Grün', exact: true }).click();
-	await anna.getByTestId('needs-card').filter({ hasText: 'Fundament' }).getByRole('button', { name: 'Freigeben' }).click();
-	await expect(mark).toHaveCount(0, { timeout: 4000 });
+	await (await bringUp(anna, { hasText: 'Farbe der Tür?' })).getByRole('button', { name: 'Grün', exact: true }).click();
+	await (await bringUp(anna, { hasText: 'Fundament' })).getByTestId('decision-yes').click();
+	await expect(mark).toHaveCount(0, { timeout: 14_000 });
 	// Picture of "everything answered" (acceptance round 3): Gartenhaus without a mark, light and dark.
 	if (dir)
 		for (const scheme of ['light', 'dark'] as const) {
@@ -376,7 +376,7 @@ test('a project somebody else shares with me: owner, mark and task count fit in 
 	yard = (await call<{ id: string }>(ben, 'post', '/v1/projects', { name: 'Hof' })).id;
 	await call(ben, 'put', `/v1/projects/${yard}/grants`, { principalType: 'person', principalID: annaID, role: 'edit' });
 	await call(ben, 'post', `/v1/tasks/${await task(ben, yard, 'Pflaster')}/questions`, { prompt: 'Pflaster grau oder rot?', options: ['Grau', 'Rot'], blocking: true, assigneeID: annaID });
-	await call(ben, 'post', `/v1/tasks/${await task(ben, yard, 'Zaun')}/review`, { summary: 'Zaun steht.', reviewerID: annaID });
+	await call(ben, 'post', `/v1/tasks/${await task(ben, yard, 'Zaun')}/review`, { harmless: true, summary: 'Zaun steht.', reviewerID: annaID });
 	await anna.goto('/for-you');
 	const row = projectRow(anna, 'Hof');
 	const mark = row.getByTestId('project-attention');
@@ -495,7 +495,7 @@ test('a failed reload marks the numbers as not current, readable, with "Neu lade
 		const bar = document.querySelector('[data-testid=attention-stale-tab]')!.getBoundingClientRect();
 		return { toast: el.getBoundingClientRect().bottom, bar: bar.top };
 	});
-	expect(over.toast, JSON.stringify(over)).toBeLessThanOrEqual(over.bar - 4);
+	expect.soft(over.toast, JSON.stringify(over)).toBeLessThanOrEqual(over.bar - 4);
 	if (dir)
 		for (const scheme of ['light', 'dark'] as const) {
 			await anna.emulateMedia({ colorScheme: scheme });
@@ -524,15 +524,15 @@ test('many waiting: big numbers are capped and still fit on the tab and in a sha
 	const batch = async (n: number, f: (i: number) => Promise<unknown>) => {
 		for (let i = 0; i < n; i++) await f(i);
 	};
-	await batch(12, (i) => call(ben, 'post', `/v1/tasks/${ask}/questions`, { prompt: `Blockiert ${i + 1}?`, options: ['Ja', 'Nein'], blocking: true, assigneeID: annaID }));
-	await batch(12, (i) => call(ben, 'post', `/v1/tasks/${ask}/questions`, { prompt: `Frage ${i + 1}?`, options: ['Ja', 'Nein'], blocking: false, assigneeID: annaID }));
-	await batch(100, async (i) => call(ben, 'post', `/v1/tasks/${await task(ben, site, `Abschnitt ${i + 1}`)}/review`, { summary: `Abschnitt ${i + 1} fertig.`, reviewerID: annaID }));
+	await batch(12, (i) => call(ben, 'post', `/v1/tasks/${ask}/questions`, { prompt: `Blockiert ${i + 1}?`, options: ['Ja', 'Nein'], harmless: true, blocking: true, assigneeID: annaID }));
+	await batch(12, (i) => call(ben, 'post', `/v1/tasks/${ask}/questions`, { prompt: `Frage ${i + 1}?`, options: ['Ja', 'Nein'], harmless: true, blocking: false, assigneeID: annaID }));
+	await batch(100, async (i) => call(ben, 'post', `/v1/tasks/${await task(ben, site, `Abschnitt ${i + 1}`)}/review`, { harmless: true, summary: `Abschnitt ${i + 1} fertig.`, reviewerID: annaID }));
 	// A second crowded project with the same first word: both rows must still say which one is which (acceptance round 5).
 	const west = (await call<{ id: string }>(ben, 'post', '/v1/projects', { name: 'Neubau West' })).id;
 	await call(ben, 'put', `/v1/projects/${west}/grants`, { principalType: 'person', principalID: annaID, role: 'edit' });
 	const askWest = await task(ben, west, 'Keller');
-	await batch(10, (i) => call(ben, 'post', `/v1/tasks/${askWest}/questions`, { prompt: `Keller ${i + 1}?`, options: ['Ja', 'Nein'], blocking: true, assigneeID: annaID }));
-	await batch(10, (i) => call(ben, 'post', `/v1/tasks/${askWest}/questions`, { prompt: `Wand ${i + 1}?`, options: ['Ja', 'Nein'], blocking: false, assigneeID: annaID }));
+	await batch(10, (i) => call(ben, 'post', `/v1/tasks/${askWest}/questions`, { prompt: `Keller ${i + 1}?`, options: ['Ja', 'Nein'], harmless: true, blocking: true, assigneeID: annaID }));
+	await batch(10, (i) => call(ben, 'post', `/v1/tasks/${askWest}/questions`, { prompt: `Wand ${i + 1}?`, options: ['Ja', 'Nein'], harmless: true, blocking: false, assigneeID: annaID }));
 	await batch(100, (i) => task(ben, west, `Raum ${i + 1}`));
 	await anna.goto('/for-you');
 	const row = projectRow(anna, 'Neubau Ost');
@@ -559,6 +559,8 @@ test('many waiting: big numbers are capped and still fit on the tab and in a sha
 		await expect(projectRow(anna, 'Neubau Ost').getByTestId('project-attention')).toBeVisible();
 		await expect.poll(() => anna.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(scheme === 'dark');
 		await expectCrowdedRowFits(anna, 'Neubau Ost', 'Ben Bauer');
+		// The numbers may still be the ones read while the entries were being made.
+		await expect(projectRow(anna, 'Neubau West').locator('xpath=..').getByTestId('project-count')).toHaveAttribute('title', '101 offene Aufgaben', { timeout: 15_000 });
 		await expectCrowdedRowFits(anna, 'Neubau West', 'Ben Bauer');
 		await expectReadable(anna, 'project-attention', false);
 		if (dir) await sidebar(anna).screenshot({ path: `${dir}/1280-${scheme}-seitenleiste-viele.png` });
@@ -576,6 +578,8 @@ test('many waiting: big numbers are capped and still fit on the tab and in a sha
 		await expect(projectRow(anna, 'Neubau Ost').getByTestId('project-attention')).toBeVisible();
 		await projectRow(anna, 'Neubau Ost').scrollIntoViewIfNeeded();
 		await expectCrowdedRowFits(anna, 'Neubau Ost', 'Ben Bauer');
+		// The numbers may still be the ones read while the entries were being made.
+		await expect(projectRow(anna, 'Neubau West').locator('xpath=..').getByTestId('project-count')).toHaveAttribute('title', '101 offene Aufgaben', { timeout: 15_000 });
 		await expectCrowdedRowFits(anna, 'Neubau West', 'Ben Bauer');
 		// Both crowded rows in the picture.
 		await projectRow(anna, 'Neubau West').scrollIntoViewIfNeeded();

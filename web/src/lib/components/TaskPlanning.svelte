@@ -1,10 +1,15 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { uniqueKeys } from '#lib/keys.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import RecurrenceFields from './RecurrenceFields.svelte';
 	import { describeRecurrence, type RecurrenceBasis } from '#lib/recurrence.js';
-	import { api, type PlanningTask } from '#lib/api.js';
+	import { api, ApiError, type PlanningTask, type Task } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
+	import { instant } from '#lib/instant.svelte.js';
+	import { taskKey } from '#lib/taskChanges.js';
+	import { workspace } from '#lib/workspace.svelte.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import {
 		PRIORITIES,
@@ -20,13 +25,14 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import { onMount, type Snippet } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import Flag from '@lucide/svelte/icons/flag';
 	import X from '@lucide/svelte/icons/x';
 	import SideSection from './card/SideSection.svelte';
 	import AutoStartToggle from './AutoStartToggle.svelte';
 	import { priorityTag, priorityTone } from '#lib/planning.js';
 	import { startLiveRefresh } from '#lib/liveRefresh.js';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { mergePlanning, planningForm, type PlanningField, type PlanningForm } from '#lib/planning-merge.js';
 
 	const FIELD_LABELS: Record<PlanningField, MessageKey> = {
@@ -121,28 +127,51 @@
 	}
 
 	/** Primitive on purpose: a list refresh hands in a new task object with the same id; only another id may reload the form. */
-	const taskKey = $derived(taskID);
+	const planningID = $derived(taskID);
+	const viewKey = () => `task-planning:${planningID}`;
 	let loadSeq = 0;
+	let failed = $state(false);
 	async function load() {
 		const my = ++loadSeq;
 		// Reads the derived key, not the prop: load() runs inside the effect and must not subscribe it to the task object.
-		const pt = await api.getPlanning(taskKey);
-		// A newer load or a save superseded this answer: adopting it would overwrite what the user has entered since.
-		if (my === loadSeq) adopt(pt);
+		failed = false;
+		const stamp = viewStamp();
+		try {
+			const pt = await api.getPlanning(planningID);
+			// A newer load or a save superseded this answer: adopting it would overwrite what the user has entered since.
+			// Merged, not adopted: a value edited on the planning kept from the last visit stays.
+			if (my !== loadSeq) return;
+			rememberView(viewKey(), pt, stamp);
+			const conflicts = sync(pt);
+			if (conflicts.length > 0) announceConflicts(conflicts);
+		} catch (e) {
+			// Said in the section itself, with its own way to try again (no invented date or priority).
+			if (my === loadSeq) failed = true;
+			if (e instanceof ApiError && e.isUnauthorized) throw e;
+		}
 	}
-	$effect(() => {
-		void taskKey;
-		current = null;
-		base = null;
-		attempt(load);
+	// Before the DOM is drawn: a planning seen before is on screen at once, the fresh answer follows.
+	$effect.pre(() => {
+		void planningID;
+		untrack(() => {
+			current = null;
+			base = null;
+			conflictText = '';
+			const seen = seenView<PlanningTask>(viewKey());
+			if (seen) adopt(seen);
+			void attempt(load);
+		});
 	});
 
 	/** Live refresh: merge what others saved into untouched fields (no guardEditing, the merge protects local edits). */
 	async function refreshQuiet() {
-		if (!current) return;
+		if (!current) {
+			if (failed) await load().catch(() => undefined);
+			return;
+		}
 		const my = ++loadSeq;
 		try {
-			const pt = await api.getPlanning(taskKey);
+			const pt = await api.getPlanning(planningID);
 			if (my !== loadSeq) return;
 			const conflicts = sync(pt);
 			if (conflicts.length > 0) announceConflicts(conflicts);
@@ -181,7 +210,9 @@
 		const my = ++loadSeq;
 		let held = false;
 		let heldFields: PlanningField[] = [];
-		const ok = await attempt(async () => {
+		// The form already shows the change; the lists behind the card get it with this patch.
+		const summary = { dueAt: fromLocalInput(due), plannedAt: fromLocalInput(planned), priority, hasRecurrence: frequency !== 'none', reminderCount: reminders.length };
+		const send = async () => {
 			// Re-read first: fields untouched here follow what others saved meanwhile, and a field edited on both sides
 			// is reported instead of silently overwritten (the planning route has no revision to check against).
 			const conflicts = sync(await api.getPlanning(taskID));
@@ -205,6 +236,7 @@
 				recurrence,
 				reminders
 			});
+			rememberView(viewKey(), saved, viewStamp());
 			if (my === loadSeq) {
 				// A newer change is waiting, or a value was typed while the answer was on its way (its change event
 				// follows): keep the form as the user left it, only move the merge base forward.
@@ -217,12 +249,19 @@
 				// still the newest we know: merge it, or the base stays old and the next change is reported as a conflict.
 				sync(saved);
 			}
-		}, load);
+		};
+		const ok = await instant.run<Task, void>(taskKey(taskID), {
+			what: current.task.title,
+			patch: (shown) => ({ ...shown, planning: { position: 0, ...shown.planning, ...summary } }),
+			queue: `planning:${taskID}`,
+			send,
+			refresh: [onsaved, workspace.refreshTasks, workspace.refreshOpenProject]
+		});
+		// Refused: back to what is stored, unless a newer change is already waiting to be saved.
+		if (!ok && !saveAgain && base) apply(base);
 		if (held) {
 			if (heldFields.length > 0) announceConflicts(heldFields);
-			return;
 		}
-		if (ok) await onsaved();
 	}
 </script>
 
@@ -324,6 +363,15 @@
 </div>
 {:else}
 	<div class="flex flex-col" data-testid="planning-side">
+		{#if !current}
+			<SideSection title={t('card.side.datePriority')}>
+				{#if failed}
+					<LoadFailed text={t('common.loadFailed')} onretry={() => attempt(load)} testid="planning-failed" />
+				{:else}
+					<div role="status" aria-label={t('common.loading')} data-testid="planning-loading"><Card loading /></div>
+				{/if}
+			</SideSection>
+		{:else}
 		<SideSection title={t('card.side.date')} addLabel={t('card.side.dateEdit')} onadd={readonly ? undefined : () => (editDate = !editDate)} active={editDate} testid="side-date">
 			{#if due || planned}
 				<ul class="flex flex-col gap-1">
@@ -361,7 +409,10 @@
 			</label>
 		</SideSection>
 
+		{/if}
+		<!-- Once for both states: a second place would mount the labels anew and read them again. -->
 		{@render between?.()}
+		{#if current}
 
 		<div class={['contents', !phoneMore && 'max-md:hidden']}>
 		<SideSection title={t('planning.reminders')} addLabel={t('card.side.reminderAdd')} onadd={readonly ? undefined : () => (editRem = !editRem)} active={editRem} testid="side-reminders">
@@ -415,7 +466,7 @@
 					plannedAt={current.plannedAt}
 					plannedAllDay={current.plannedAllDay ?? false}
 					autoStart={current.autoStart ?? false}
-					onchanged={(pt) => { current = pt; void onsaved(); }}
+					onchanged={(pt) => { current = pt; instant.refresh([onsaved]); }}
 				/>
 			</div>
 		{/if}
@@ -425,6 +476,7 @@
 		{/if}
 		{#if invalid}
 			<p class="text-destructive pt-2 text-xs" role="alert" data-testid="recurrence-error">{t('planning.recurrence.needsDate')}</p>
+		{/if}
 		{/if}
 	</div>
 {/if}

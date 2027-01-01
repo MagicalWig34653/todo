@@ -44,11 +44,26 @@
 </script>
 
 <AuthShell title={t('login.title')}>
+	<!-- Without any account the sign-in cannot work yet: then the first setup is the main key. -->
+	{#if caps?.bootstrapOpen}
+		<AuthNote>{t('login.bootstrapHint')}</AuthNote>
+		<Button size="lg" class="h-14 w-full text-base" href="/setup">{t('login.bootstrapLink')}</Button>
+	{/if}
+
 	<div class="flex flex-col gap-2">
-		<Button size="lg" class="h-14 w-full gap-2.5 text-base [&_svg]:size-5" disabled={busy} aria-describedby="login-passkey-hint" onclick={() => run(() => auth.loginWithPasskey())}>
+		<Button
+			variant={caps?.bootstrapOpen ? 'outline' : 'default'}
+			size="lg"
+			class={caps?.bootstrapOpen ? 'w-full gap-2.5' : 'h-14 w-full gap-2.5 text-base [&_svg]:size-5'}
+			disabled={busy}
+			aria-describedby={caps?.bootstrapOpen ? undefined : 'login-passkey-hint'}
+			onclick={() => run(() => auth.loginWithPasskey())}
+		>
 			<Fingerprint aria-hidden="true" />{t('login.passkey')}
 		</Button>
-		<p id="login-passkey-hint" class="text-muted-foreground text-center text-sm text-balance">{t('login.passkeyHint')}</p>
+		{#if !caps?.bootstrapOpen}
+			<p id="login-passkey-hint" class="text-muted-foreground text-center text-sm text-balance">{t('login.passkeyHint')}</p>
+		{/if}
 	</div>
 
 	{#if caps?.password}
@@ -76,11 +91,10 @@
 		<AuthNote tone="error" role="alert">{error}</AuthNote>
 	{/if}
 
-	{#if caps?.bootstrapOpen}
-		<AuthNote>{t('login.bootstrapHint')}</AuthNote>
-	{/if}
 	<div class="flex flex-col gap-2.5 [&_a]:h-auto [&_a]:min-h-11 [&_a]:text-center [&_a]:whitespace-normal">
 		<Button variant="outline" href="/recover">{t('login.recoveryLink')}</Button>
-		<Button variant="outline" href="/setup">{caps?.bootstrapOpen ? t('login.bootstrapLink') : t('login.inviteLink')}</Button>
+		{#if !caps?.bootstrapOpen}
+			<Button variant="outline" href="/setup">{t('login.inviteLink')}</Button>
+		{/if}
 	</div>
 </AuthShell>

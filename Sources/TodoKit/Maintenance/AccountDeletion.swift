@@ -58,6 +58,7 @@ struct AccountDeletion: Sendable {
                     }
                 }
             }
+            let reachBefore = try await SubtreeReach.snapshot(on: db)
             var keptSuccessors: [UUID: UUID] = [:]
             var candidates = try await Project.query(on: db).filter(\.$ownerID == userID).all()
             if !overlayOwned.isEmpty { candidates += try await Project.query(on: db).filter(\.$id ~~ overlayOwned).all() }
@@ -81,15 +82,18 @@ struct AccountDeletion: Sendable {
                 }
             }
             // Tasks the account created in projects that stay belong to someone else's project now: keep them.
-            for task in try await TodoTask.query(on: db).filter(\.$ownerID == userID).sort(\.$id).all() {
+            for task in try await TodoTask.query(on: db).withDeleted().filter(\.$ownerID == userID).sort(\.$id).all() {
                 guard let project = try await Project.find(task.projectID, on: db) else { continue }
                 let heir: UUID?
                 if let kept = keptSuccessors[task.projectID] { heir = kept } else { heir = try await effectiveOwner(of: project, departing: userID, overlays: overlays, on: db) }
                 guard let heir else {
-                    try await task.delete(on: db); report.tasks += 1; continue
+                    try await task.delete(force: true, on: db); report.tasks += 1; continue
                 }
                 task.ownerID = heir
-                try await task.save(on: db)
+                // A plain save would skip a card in the trash.
+                if task.deletedAt == nil { try await task.save(on: db) } else {
+                    try await TodoTask.query(on: db).withDeleted().filter(\.$id == task.requireID()).set(\.$ownerID, to: heir).update()
+                }
             }
             // teams.founder_id references the account: hand the role to a remaining member (accepted admins first;
             // a founder is always an admin) or, with nobody left, remove the team and everything pointing at it.
@@ -106,7 +110,7 @@ struct AccountDeletion: Sendable {
                     // Projects still owned by this team fall back to their creator, who is a surviving account here.
                     for row in try await ProjectSharing.query(on: db).filter(\.$ownerType == "team").filter(\.$ownerID == teamID).all() {
                         guard let project = try await Project.find(row.projectID, on: db) else { continue }
-                        row.ownerType = "person"; row.ownerID = project.ownerID
+                        row.setOwner(type: "person", id: project.ownerID)
                         try await row.save(on: db)
                     }
                     try await ProjectGrant.query(on: db).filter(\.$principalType == "team").filter(\.$principalID == teamID).delete()
@@ -149,10 +153,16 @@ struct AccountDeletion: Sendable {
             try await AssistantConversation.query(on: db).filter(\.$userID == userID).delete()
             try await AssistantAccessRequest.query(on: db).filter(\.$userID == userID).delete()
             try await AssistantAccess.query(on: db).filter(\.$userID == userID).delete()
+            try await AssistantAPIAccess.query(on: db).filter(\.$userID == userID).delete()
+            try await AssistantPreference.query(on: db).filter(\.$userID == userID).delete()
             try await user.delete(on: db)
+            // Last: projects of an ended team have fallen back to their creators by now.
+            try await SubtreeReach.excludeGained(since: reachBefore, on: db)
             try await SyncRecorder.recordVisibilityChanges(from: snapshot, on: db)
             // Frozen audiences naming the departed account (their own deletions) are useless now.
             try await SyncTombstoneAudience.query(on: db).filter(\.$userID == userID).delete()
+            // A team that ended with the account may have carried other people's start right.
+            try await AgentService.revokeLostRunnerAccess(on: db)
             return report
         }
     }

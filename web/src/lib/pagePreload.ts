@@ -2,6 +2,7 @@ import type { createApi } from './api.js';
 import { mergeLayout } from './dashboard.js';
 import { mergeFirstPage } from './forYou.js';
 import { browserTimeZone } from './planning.js';
+import { theme } from './theme.svelte.js';
 import { readDashboardCenter, readDashboardFeed, readDashboardNeeds, readForYou, readProgressCounts, type ForYouShown } from './pageReads.js';
 import { readSinceStart, rememberView, viewStamp } from './viewCache.js';
 
@@ -27,18 +28,21 @@ export async function preloadPages(api: ReturnType<typeof createApi>, current: (
 	}
 	await Promise.all([
 		keep('forYou', async (): Promise<ForYouShown> => {
-			const { page, own, failure, questions, reviews } = await readForYou(api);
+			const listed = !theme.decisionStack;
+			const { page, own, failure, questions, reviews } = await readForYou(api, { lists: listed });
 			if (failure) throw failure;
 			return {
-				needs: page.needsYou, needsTotal: page.needsYouTotal, confirmations: page.confirmations ?? [], bundles: page.confirmationBundles ?? [],
-				accessRequests: page.accessRequests ?? [], posts: mergeFirstPage([], page.posts).posts, next: page.nextCursor ?? null, mine: own ?? null, questions, reviews
+				needs: page.needsYou, needsTotal: page.needsYouTotal, cutPlans: page.cutPlans ?? [], confirmations: page.confirmations ?? [], bundles: page.confirmationBundles ?? [],
+				accessRequests: page.accessRequests ?? [], posts: mergeFirstPage([], page.posts).posts, next: page.nextCursor ?? null, mine: own ?? null, questions, reviews, listed
 			};
 		}),
+		...(theme.decisionStack ? [keep('stack:all', () => api.decisionStack())] : []),
 		keep('now', async () => ({ data: await api.overviewNow(), at: Date.now() })),
 		keep('seats', async () => ({ data: await api.seats(), at: Date.now() })),
 		keep('dashboard', () => readDashboardCenter(api)),
 		keep('dashboard:feed', () => readDashboardFeed(api)),
 		keep('dashboard:needs', () => readDashboardNeeds(api)),
+		keep('dashboard:system', async () => ({ data: await api.systemStatus(), at: Date.now() })),
 		keep('dashboard:layout', async () => mergeLayout((await api.getPreferences()).dashboard?.widgets)),
 		keep('planning:today', () => api.today(browserTimeZone())),
 		keep('projects:progress', () => readProgressCounts(api))

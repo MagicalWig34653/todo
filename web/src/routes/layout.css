@@ -10,7 +10,7 @@
 
 /*
  * The semantic names used by the components (shadcn-svelte) map to the Todolino tokens in lib/theme/tokens.css.
- * Accent = --ui-accent*: orange belongs to the talk key; keys, checks and focus use the text colour.
+ * Orange belongs to the talk keys (--talk-*). The control accent --ui-accent* is the text colour on every page.
  */
 /*
  * Layout, not colour: the phone's home bar and the extra height of the line above the tab bar when the numbers are not
@@ -47,10 +47,10 @@ html {
 	--sidebar: var(--sunken);
 	--sidebar-foreground: var(--text);
 	--sidebar-border: var(--line);
-	--ui-accent: var(--accent-default);
-	--ui-accent-foreground: #000000;
-	--ui-accent-ink: #15161a;
-	--ui-accent-soft: color-mix(in srgb, var(--accent-default) 9%, var(--background));
+	--ui-accent: var(--text);
+	--ui-accent-foreground: var(--raised);
+	--ui-accent-ink: var(--text);
+	--ui-accent-soft: var(--hover);
 	/* Purple of the conversation (Telefon T2, concept 3.10): waveform and capsule symbol, never an error or a button. */
 	--call: oklch(0.5 0.2 300);
 	--success: var(--ok);
@@ -69,10 +69,10 @@ html {
 
 .dark {
 	--ring: var(--text);
-	--ui-accent: var(--accent-default);
-	--ui-accent-foreground: #000000;
-	--ui-accent-ink: #ff7931;
-	--ui-accent-soft: color-mix(in srgb, var(--accent-default) 18%, var(--background));
+	--ui-accent: var(--text);
+	--ui-accent-foreground: var(--raised);
+	--ui-accent-ink: var(--text);
+	--ui-accent-soft: var(--hover);
 	--call: oklch(0.74 0.15 300);
 	--cost-input: #338ced;
 	--cost-cache-write: #e76624;
@@ -134,6 +134,10 @@ html {
 	--color-call: var(--call);
 	--color-success: var(--success);
 	--color-success-soft: var(--success-soft);
+	--color-route-api: var(--route-api);
+	--color-route-api-soft: var(--route-api-soft);
+	--color-route-runner: var(--route-runner);
+	--color-route-runner-soft: var(--route-runner-soft);
 	--color-warning: var(--warning);
 	--color-conflict: var(--conflict-text);
 	--color-warning-ink: var(--warning-ink);
@@ -167,7 +171,7 @@ html {
 		background: var(--background);
 		color: var(--foreground);
 		font-family: var(--font-sans);
-		font-size: 15px;
+		font-size: 0.9375rem;
 		line-height: 1.55;
 		-webkit-font-smoothing: antialiased;
 	}
@@ -512,5 +516,82 @@ input[data-slot='checkbox']:checked {
 @media (max-height: 560px) {
 	:root {
 		--dock-extra: 1rem;
+	}
+}
+
+/* The Zerg look of the approved draft (card E0F78191): the same in light and dark. */
+:root {
+	--zerg-ink: #fff;
+	--zerg-ink-hover: #efe6ff;
+	--zerg-lime: #c6ff2e;
+	--zerg-lime-ink: #1c2b00;
+	--zerg-pink: #ff3fc0;
+	--zerg-violet: #b45cff;
+	--zerg-night: #1d0547;
+	--zerg-edge: #2a0766;
+	--zerg-ground: linear-gradient(115deg, #4a0bb0, #9a12d6 28%, #c20c80 50%, #6b10d8 74%, #4a0bb0);
+	--zerg-key: linear-gradient(#8b2bff, #5a0fc4);
+	--zerg-key-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 5px 0 #33067a, 0 12px 20px -6px rgb(60 0 140 / 70%);
+}
+
+/* Zerg start (card E0F78191, lib/components/ui/task-mode/swarm.ts): the swarm and the slam are added to the open dialog. */
+.zerg-swarm {
+	position: fixed;
+	inset: 0;
+	z-index: 60;
+	width: 100vw;
+	height: 100dvh;
+	pointer-events: none;
+}
+.zerg-slam {
+	position: fixed;
+	left: 0;
+	right: 0;
+	top: 30%;
+	z-index: 61;
+	text-align: center;
+	font-weight: 900;
+	font-size: clamp(64px, 21vw, 150px);
+	letter-spacing: -0.06em;
+	line-height: 1;
+	color: var(--zerg-lime);
+	text-shadow: 0 6px 0 var(--zerg-edge);
+	pointer-events: none;
+	opacity: 0;
+}
+.zerg-slam.on {
+	animation: zerg-slam 1.15s cubic-bezier(0.2, 1, 0.3, 1);
+}
+.zerg-hit {
+	animation: zerg-hit 0.8s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.zerg-quake {
+	animation: zerg-quake 0.7s linear;
+}
+@keyframes zerg-slam {
+	0% { opacity: 0; transform: scale(4) rotate(-16deg); }
+	22% { opacity: 1; transform: scale(1) rotate(-5deg); }
+	30% { transform: scale(1.07) rotate(-4deg); }
+	70% { opacity: 1; transform: scale(1.02) rotate(-5deg); }
+	100% { opacity: 0; transform: scale(0.6) rotate(-5deg); }
+}
+@keyframes zerg-hit {
+	0%, 100% { translate: none; rotate: none; }
+	25% { translate: var(--zerg-k) 0; rotate: var(--zerg-r); }
+	60% { translate: calc(var(--zerg-k) * -0.25) 0; rotate: calc(var(--zerg-r) * -0.3); }
+}
+@keyframes zerg-quake {
+	0%, 100% { translate: none; }
+	12% { translate: -5px 3px; }
+	28% { translate: 6px -4px; }
+	44% { translate: -5px -3px; }
+	60% { translate: 4px 3px; }
+	80% { translate: -2px 1px; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.zerg-slam.on,
+	.zerg-hit,
+	.zerg-quake {
+		animation: none;
 	}
 }

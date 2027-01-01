@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence } from '#lib/lockSentences.js';
 	import { tick } from 'svelte';
 	import type { Project } from '#lib/api.js';
 	import { selfAndDescendants, type ProjectNode, flatten, buildTree, planDrop, planStep, type DropPlan, type DropZone } from '#lib/projectTree.js';
@@ -19,6 +21,7 @@
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Star from '@lucide/svelte/icons/star';
 	import Users from '@lucide/svelte/icons/users';
+	import { contextMenu } from '#lib/contextMenu.js';
 	import { can, isOwner, roleOf } from '#lib/access.js';
 
 	interface Props {
@@ -57,7 +60,7 @@
 	const mine = $derived(isOwner(project));
 	const role = $derived(roleOf(project));
 	/** Disabled menu entries explain which role is missing instead of vanishing. */
-	const needManage = $derived(can(role, 'editProject') ? undefined : t('access.need', { role: t('sharing.role.manage') }));
+	const needManage = $derived(can(role, 'editProject') ? undefined : needSentence(project, 'manage'));
 	const needOwner = $derived(mine ? undefined : t('share.transferNotAllowed'));
 	const up = $derived(planStep(all, project.id, -1));
 	const down = $derived(planStep(all, project.id, 1));
@@ -83,8 +86,16 @@
 		e.preventDefault();
 		const name = text.trim();
 		if (!name) return;
-		const ok = mode === 'rename' ? await onrename(project, name) : await onadd(project.id, name);
-		if (ok) mode = 'none';
+		if (mode === 'sub') {
+			if (await waitFor(() => onadd(project.id, name))) mode = 'none';
+			return;
+		}
+		// The new name stands in the row at once; a refused one comes back into the field.
+		mode = 'none';
+		if (!(await onrename(project, name)) && mode === 'none') {
+			mode = 'rename';
+			text = name;
+		}
 	}
 
 	/**
@@ -176,8 +187,19 @@
 		await onreorder(dragged, plan);
 	}
 
+	/** Moving, deleting and new sub-projects wait for the server; the pressed key shows it. */
+	let busy = $state(false);
+	async function waitFor(action: () => Promise<boolean>) {
+		if (busy) return false;
+		busy = true;
+		try {
+			return await action();
+		} finally {
+			busy = false;
+		}
+	}
 	async function moveTo(value: string) {
-		if (await onmove(project, value === '' ? null : value)) mode = 'none';
+		if (await waitFor(() => onmove(project, value === '' ? null : value))) mode = 'none';
 	}
 </script>
 
@@ -193,6 +215,7 @@
 			ui.dragProjectID === project.id && 'opacity-50'
 		)}
 		use:fitRow
+		{@attach contextMenu(() => (menuOpen = true))}
 		draggable={flat ? undefined : 'true'}
 		data-drop-zone={zone ?? undefined}
 		ondragstart={(e) => {
@@ -237,7 +260,7 @@
 			<AttentionMark class={!mine && depth === 0 ? '' : 'ml-auto'} {mark} sum={chatNew > 0 || tight} testid="project-attention" />
 			<NewMark class={mark.count === 0 && (mine || depth > 0) ? 'ml-auto' : ''} count={chatNew} compact={tight} testid="project-chat-new" />
 		</button>
-		{#if count > 0}<span class={['text-text-2 group-hover:hidden group-focus-within:hidden shrink-0 font-mono text-[13px] font-medium', crowded ? 'max-w-0 overflow-hidden' : 'ml-2']} data-testid="project-count" data-gave-way={crowded ? 'true' : undefined} title={openTasks}><span aria-hidden="true">{capCount(count, 99)}</span><span class="sr-only">{openTasks}</span></span>{/if}
+		{#if count > 0}<span class={['text-text-2 group-hover:hidden group-focus-within:hidden shrink-0 font-mono text-[0.8125rem] font-medium', crowded ? 'max-w-0 overflow-hidden' : 'ml-2']} data-testid="project-count" data-gave-way={crowded ? 'true' : undefined} title={openTasks}><span aria-hidden="true">{capCount(count, 99)}</span><span class="sr-only">{openTasks}</span></span>{/if}
 		<Popover
 			label={t('projects.menu', { name: project.name })}
 			align="end"
@@ -249,6 +272,7 @@
 				<MenuItem onclick={() => { onfavorite(project); close(); }}>
 					<Star class="size-4" aria-hidden="true" />{fav ? t('projects.unfavorite') : t('projects.favorite')}
 				</MenuItem>
+				{#if needManage}<LockNote class="max-w-64 px-2.5 py-1.5" sentence={needManage} testid="project-item-lock" />{/if}
 				<MenuItem disabled={!!needManage} title={needManage} onclick={() => { open('rename'); close(); }}>{t('common.rename')}</MenuItem>
 				<MenuItem disabled={!!needManage} title={needManage} onclick={() => { open('sub'); close(); }}>{t('projects.addSub')}</MenuItem>
 				<MenuItem disabled={!up} testid="project-move-up" onclick={() => { if (up) onreorder(project, up); close(); }}>{t('projects.moveUp')}</MenuItem>
@@ -261,7 +285,7 @@
 	</div>
 
 	{#if mode !== 'none'}
-		<div class="bg-card my-1 mr-1 flex min-w-0 flex-col gap-2 rounded-lg border p-2 shadow-card" style:margin-left="{Math.min(depth * 14 + 18, 30)}px">
+		<div class="surface-module my-1 mr-1 flex min-w-0 flex-col gap-2 rounded-2xl p-2" style:margin-left="{Math.min(depth * 14 + 18, 30)}px">
 			{#if mode === 'rename' || mode === 'sub'}
 				<form
 					class="flex min-w-0 flex-col gap-2"
@@ -284,13 +308,13 @@
 					/>
 					<div class="flex justify-end gap-1">
 						<Button type="button" size="lg" variant="ghost" onclick={() => open('none')}>{t('common.cancel')}</Button>
-						<Button type="submit" size="lg">{t('common.save')}</Button>
+						<Button type="submit" size="lg" loading={busy}>{t('common.save')}</Button>
 					</div>
 				</form>
 			{:else if mode === 'move'}
 				<label class="flex items-center gap-2 text-sm">
 					{t('projects.moveTo')}
-					<Select class="flex-1" value={project.parentID ?? ''} onchange={(e) => moveTo(e.currentTarget.value)}>
+					<Select class="flex-1" disabled={busy} value={project.parentID ?? ''} onchange={(e) => moveTo(e.currentTarget.value)}>
 						<option value="">{t('projects.root')}</option>
 						{#each targets as target (target.project.id)}
 							<option value={target.project.id}>{'  '.repeat(target.depth)}{target.project.name}</option>
@@ -301,7 +325,7 @@
 			{:else if mode === 'delete'}
 				<p class="text-sm">{t('projects.deleteConfirm', { name: project.name })}</p>
 				<div class="flex gap-1">
-					<Button size="sm" variant="destructive" onclick={() => ondelete(project)}>{t('common.delete')}</Button>
+					<Button size="sm" variant="destructive" loading={busy} onclick={() => waitFor(() => ondelete(project))}>{t('common.delete')}</Button>
 					<Button size="sm" variant="ghost" onclick={() => open('none')}>{t('common.cancel')}</Button>
 				</div>
 			{/if}

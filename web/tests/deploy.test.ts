@@ -32,6 +32,11 @@ describe('deploy form', () => {
 		expect(writeBody({ ...f, password: 'pw', port: '0x16' })).toEqual({ problem: 'port' });
 		expect(writeBody({ ...f, password: 'pw', port: '1e3' })).toEqual({ problem: 'port' });
 		expect(writeBody({ ...f, password: 'pw', mappings: 'public htdocs' })).toEqual({ problem: 'mappings' });
+		// Card CD765F30: the connection limit is optional and FTP only.
+		for (const maxConnections of ['0', '33', '1.5']) expect(writeBody({ ...f, password: 'pw', protocol: 'ftp', maxConnections })).toEqual({ problem: 'maxConnections' });
+		expect(writeBody({ ...f, password: 'pw', protocol: 'ftp', maxConnections: '2' })).toMatchObject({ body: { maxConnections: 2 } });
+		expect((writeBody({ ...f, password: 'pw', protocol: 'ftp' }) as { body: object }).body).not.toHaveProperty('maxConnections');
+		expect((writeBody({ ...f, password: 'pw', maxConnections: '2' }) as { body: object }).body).not.toHaveProperty('maxConnections');
 	});
 
 	it('sends only what changed when editing, never an empty secret', () => {
@@ -92,6 +97,13 @@ describe('deploy form', () => {
 		expect(old).toContain('für alle Konten erlaubt');
 		expect(old).not.toContain('Administrator');
 		expect(old).not.toBe(blocked);
+	});
+
+	it('names the other FTP programs for a full server and never ends at a limit of 1', () => {
+		const text = deployErrorText('deploy_too_many_connections');
+		expect(text).toContain('Schließe andere FTP-Programme');
+		expect(text).toContain('Steht dort schon 1');
+		expect(text).not.toContain('kleinere Zahl');
 	});
 
 	it('maps reason codes to fixed texts, unknown ones to a generic text', () => {

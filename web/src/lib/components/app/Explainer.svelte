@@ -11,7 +11,7 @@
 <p class={['text-muted-foreground text-sm', className]} data-testid="explainer">
 	{parts.lead}{#if parts.rest}{#if open}{' '}{parts.rest}{/if}{' '}<button
 			type="button"
-			class="text-ui-accent-ink rounded-sm font-medium whitespace-nowrap underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+			class="text-ui-accent-ink rounded-sm font-medium whitespace-nowrap underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
 			aria-expanded={open}
 			onclick={() => (open = !open)}>{open ? t('explainer.less') : t('explainer.more')}</button
 		>{/if}

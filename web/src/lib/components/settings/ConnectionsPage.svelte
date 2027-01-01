@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import { ui } from '#lib/ui.svelte.js';
@@ -647,10 +648,7 @@
 	{/if}
 	<!-- Loading and a failed list are reported by the connection list itself. -->
 	{#if loaded && loadError && !listFailed}
-		<div class={card} data-testid="bm-load-error">
-			<p class="text-sm" role="alert">{t('brainMandate.loadFailed')} {loadError}</p>
-			<div><Button size="sm" variant="outline" onclick={init}>{t('brainMandate.retry')}</Button></div>
-		</div>
+		<LoadFailed text={t('brainMandate.loadFailed')} detail={loadError} onretry={init} testid="bm-load-error" />
 	{/if}
 
 	<div class="flex flex-col gap-3 outline-none" data-testid="bm-list" data-count={listed.length} tabindex="-1" bind:this={listEl}>
@@ -694,6 +692,7 @@
 									<span class="text-muted-foreground text-xs" data-testid="bm-audit-via">{t(a.kind === 'connection.request_rejected' ? 'brainMandate.audit.requestedBy' : isAutoInclude(a.kind) || isDeletionSwitch(a.kind) ? 'brainMandate.audit.mandateOf' : 'brainMandate.audit.via', { name: via })}</span>
 								</div>
 								<p class="text-muted-foreground text-xs break-words" data-testid="bm-audit-where">{#if project}<span data-testid="bm-audit-project">{project}</span>{#if showTarget}{' · '}{/if}{/if}{#if showTarget}<span data-testid="bm-audit-target">{t(targetKey, { name: auditTargetName(a, () => nameOfGrant(a.subjectID)) })}</span>{#if twin}<span data-testid="bm-audit-twin">, {twin}</span>{/if}{/if}</p>
+								{#if a.withSubprojects}<p class="text-xs" data-testid="bm-audit-subprojects">{t('brainMandate.audit.withSubprojects')}</p>{/if}
 								{#if a.addedScopes && a.addedScopes.length > 0}
 									<p class="text-xs break-words" data-testid="bm-audit-scopes">{t('brainMandate.audit.addedScopes', { scopes: scopeList(a.addedScopes) })}</p>
 								{/if}

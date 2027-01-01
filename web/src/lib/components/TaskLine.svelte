@@ -1,8 +1,11 @@
 <script lang="ts">
+	import { contextMenu } from '#lib/contextMenu.js';
 	import { prefetchTask } from '#lib/cardData.js';
 	import type { ComponentProps, Snippet } from 'svelte';
 	import { api, type Task, type TaskStatus } from '#lib/api.js';
+	import { changeTask, toggleTask } from '#lib/taskChanges.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { openProjectRoute } from '#lib/navigate.js';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -11,6 +14,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Status } from '#lib/components/ui/status/index.js';
+	import { ModeTag } from '#lib/components/ui/task-mode/index.js';
 	import AssigneeChip from './AssigneeChip.svelte';
 	import TaskChips from './TaskChips.svelte';
 	import TaskMenu from './TaskMenu.svelte';
@@ -36,13 +40,13 @@
 		showProject?: boolean;
 		/** Project list: the description as a short grey preview. */
 		description?: boolean;
-		/** Called after a change so the surrounding list reloads. */
+		/** The surrounding list reads itself again, in the background: the line shows a change at once. */
 		onchanged: () => unknown;
 		trailing?: Snippet;
 	}
 	let { task, testid = 'task-item', canEdit = true, needEdit, siblings, pt, chipsBelow = false, showProject = false, description = false, onchanged, trailing }: Props = $props();
 
-	let busy = $state(false);
+	let deleting = $state(false);
 	let menuOpen = $state(false);
 	let confirmDelete = $state(false);
 	const done = $derived(task.status === 'done');
@@ -50,24 +54,18 @@
 	const hasChips = $derived(!!chips && (chips.priority > 0 || !!chips.dueAt || !!chips.plannedAt || chips.hasRecurrence || (chips.reminderCount ?? 0) > 0));
 	const project = $derived(showProject ? workspace.projects.find((p) => p.id === task.projectID) : undefined);
 
-	async function change(action: () => Promise<unknown>) {
-		if (busy) return false;
-		busy = true;
-		try {
-			const ok = await attempt(action, async () => { await onchanged(); });
-			if (ok) {
-				await onchanged();
-				void attempt(() => workspace.reloadTasks());
-			}
-			return ok;
-		} finally {
-			busy = false;
-		}
-	}
-	const toggle = () => change(() => api.updateTask(task, { status: done ? 'open' : 'done' }));
-	const setStatus = (status: TaskStatus) => change(() => api.updateTask(task, { status }));
+	const behind = () => [onchanged, workspace.refreshTasks];
+	const toggle = () => void toggleTask(task, behind());
+	const setStatus = (status: TaskStatus) => void changeTask(task, { status }, behind());
+	/** Waits for the server (the card is gone after it), not for the lists: `handled` takes the card out of them. */
 	async function remove() {
-		if (await change(() => api.deleteTask(task.id))) confirmDelete = false;
+		if (deleting) return;
+		deleting = true;
+		const ok = await attempt(() => api.deleteTask(task.id), async () => instant.refresh(behind()));
+		deleting = false;
+		if (!ok) return;
+		confirmDelete = false;
+		instant.refresh(behind());
 	}
 	const openCard = () => cardDetail.open({ type: 'task', id: task.id }, siblings?.() ?? []);
 
@@ -90,9 +88,9 @@
 
 <li
 	{@attach prefetchTask(task.id)}
-	class="group/row surface-module relative min-w-0 rounded-xl border border-transparent p-3 transition-colors hover:border-foreground/20"
+	class="group/row surface-module relative min-w-0 rounded-xl border border-transparent p-[min(0.75rem,12px)] transition-colors hover:border-foreground/20"
 	data-testid={testid}
-	oncontextmenu={(e) => { e.preventDefault(); menuOpen = true; }}
+	{@attach contextMenu(() => (menuOpen = true))}
 	onpointerdown={pressStart}
 	onpointerup={pressEnd}
 	onpointercancel={pressEnd}
@@ -104,7 +102,7 @@
 			<Checkbox
 				class="relative z-10 size-5"
 				checked={done}
-				disabled={busy || !canEdit}
+				disabled={!canEdit}
 				title={canEdit ? undefined : needEdit}
 				aria-label={done ? t('tasks.reopen') : t('tasks.done')}
 				onchange={toggle}
@@ -124,6 +122,7 @@
 					<Status state={task.status === 'in_review' ? 'waiting' : 'progress'} plain class="self-start sm:self-auto" data-testid="task-status">{t(`status.${task.status}` as MessageKey)}</Status>
 				{/if}
 			</div>
+			<ModeTag mode={task.mode} />
 			<AssigneeChip {task} />
 			<ViaMark via={task.createdVia} name={task.createdViaName} />
 			{#if hasChips && chips && !chipsBelow}<TaskChips pt={chips} status={task.status} />{/if}
@@ -150,7 +149,7 @@
 		<div class="border-destructive/30 bg-destructive/5 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 pl-3" role="alert" data-testid="task-delete-confirm">
 			<p class="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{t('card.deleteConfirm', { title: task.title })}</p>
 			<span class="flex gap-2">
-				<Button size="sm" variant="destructive" disabled={busy} data-testid="task-delete-yes" onclick={remove}>{t('common.delete')}</Button>
+				<Button size="sm" variant="destructive" loading={deleting} data-testid="task-delete-yes" onclick={remove}>{t('common.delete')}</Button>
 				<Button size="sm" variant="ghost" onclick={() => (confirmDelete = false)}>{t('common.cancel')}</Button>
 			</span>
 		</div>

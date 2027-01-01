@@ -107,6 +107,30 @@ test('hostile next values never leave the origin', async () => {
 	await expect(page.getByRole('heading', { name: /möchte auf dein Todolino zugreifen/ })).toBeVisible();
 });
 
+test('consent page is built like the device and keeps its protecting headers', async () => {
+	const response = await page.goto(authorizeUrl);
+	const headers = response!.headers();
+	expect(headers['content-security-policy']).toContain("default-src 'none'; script-src 'sha256-");
+	expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+	expect(headers['x-frame-options']).toBe('DENY');
+	expect(headers['referrer-policy']).toBe('no-referrer');
+	expect(headers['cache-control']).toBe('no-store');
+	await expect(page.locator('.device .screen .dots')).toHaveCSS('background-image', /radial-gradient/);
+	await expect(page.locator('.screen img')).toHaveJSProperty('complete', true);
+	expect(await page.locator('.screen img').evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+	await expect(page.locator('.module h1')).toBeVisible();
+	// The app's own font, not a fallback.
+	expect(await page.evaluate(async () => (await document.fonts.load("16px 'Geist Variable'")).length)).toBeGreaterThan(0);
+	// The colour scheme chosen in the app wins over the system.
+	await page.emulateMedia({ colorScheme: 'light' });
+	await page.evaluate(() => localStorage.setItem('todo.theme', 'dark'));
+	await page.reload();
+	await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+	await page.evaluate(() => localStorage.removeItem('todo.theme'));
+	await page.reload();
+	await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
+});
+
 test('consent page renders cleanly in all sizes and themes', async () => {
 	const sizes = [
 		{ name: 'desktop', width: 1280, height: 900 },
@@ -135,7 +159,7 @@ test('consent page renders cleanly in all sizes and themes', async () => {
 });
 
 test('approve issues a token with exactly the requested scopes', async () => {
-	await page.getByRole('checkbox', { name: 'Haushalt' }).check();
+	await page.getByRole('checkbox', { name: 'Haushalt', exact: true }).check();
 	let callback = '';
 	await page.route(`${CALLBACK}**`, async (route) => {
 		callback = route.request().url();
@@ -196,7 +220,7 @@ async function connectionName(access: string): Promise<string> {
 }
 
 async function approveOnPage(): Promise<string> {
-	await page.getByRole('checkbox', { name: 'Haushalt' }).check();
+	await page.getByRole('checkbox', { name: 'Haushalt', exact: true }).check();
 	let callback = '';
 	await page.route(`${CALLBACK}**`, async (route) => {
 		callback = route.request().url();

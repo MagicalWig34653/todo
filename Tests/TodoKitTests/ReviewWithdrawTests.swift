@@ -378,7 +378,7 @@ final class ReviewWithdrawTests: XCTestCase {
             moved.projectID = try e.f.other.requireID()
             try await moved.save(on: e.db)
             let outside = try await call(e, e.agent, "withdraw_review", ["taskID": id.uuidString])
-            XCTAssertEqual(outside.text, "not_found")
+            XCTAssertEqual(outside.text, notReleased)
             try await assertStillPending(e, id)
         }
     }

@@ -1,3 +1,8 @@
+<script module lang="ts">
+	// Named dot screens that have been shown since the app was opened: they stand at once when they come back.
+	const built = new Set<string>();
+</script>
+
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
 	import { t } from '#lib/i18n/index.js';
@@ -7,6 +12,7 @@
 	/**
 	 * Dark dot screen: a key figure and its series as dots. Frames are only drawn while something moves (new data, pointer,
 	 * loading wave); at rest nothing runs. The figure and the label carry the information, the dots are decoration to them.
+	 * The dots build up column by column on the first showing and when `period` changes; new numbers only move their own dots.
 	 */
 	let {
 		series = [],
@@ -20,6 +26,8 @@
 		planned = [],
 		late = [],
 		labels = [],
+		name,
+		period = '',
 		children,
 		class: className,
 		...rest
@@ -40,6 +48,10 @@
 		late?: number[];
 		/** Axis under the dots, evenly spread. */
 		labels?: string[];
+		/** Remembers the build-up across visits; without it every new instance builds up. */
+		name?: string;
+		/** The time range shown; switching it builds up again. */
+		period?: string;
 		/** More figures under the number (e.g. StatList). */
 		children?: Snippet;
 		class?: string;
@@ -53,7 +65,9 @@
 	let columns = 0;
 	let pointer = { x: -999, y: -999 };
 	let frame = 0;
-	let born = 0;
+	let born = -Infinity;
+	/** The period drawn last by this instance; null before the first drawing. */
+	let drawn: string | null = null;
 	let calm = false;
 	let today = $state<number | null>(null);
 
@@ -77,6 +91,13 @@
 		const signalFrom = from - Math.round((from * highlight) / Math.max(1, data.length));
 		const width = canvas.clientWidth;
 		context.clearRect(0, 0, width, HEIGHT);
+		let still = calm;
+		if (dots.length && !loading && drawn !== period) {
+			if (drawn === null && name && built.has(name)) still = true;
+			else born = now;
+			drawn = period;
+			if (name) built.add(name);
+		}
 		const age = now - born;
 		const wave = loading && !calm;
 		let moving = wave;
@@ -87,12 +108,12 @@
 			const y = HEIGHT - SPACING / 2 - row * SPACING;
 			let goal = loading ? 2 : dotRadius(row, values[column]);
 			if (wave) goal += Math.max(0, Math.sin(now / 170 - column * 0.35)) * 2;
-			if (!calm && age < column * 9 + row * 22) goal = 1;
+			if (!still && age < column * 9 + row * 22) goal = 1;
 			const near = Math.hypot(x - pointer.x, y - pointer.y);
 			if (near < REACH) goal += (1 - near / REACH) * (goal > 3 ? 1.6 : 2.4);
-			const next = calm ? { r: goal, v: 0, settled: true } : springStep(dots[i], goal);
+			const next = still ? { r: goal, v: 0, settled: true } : springStep(dots[i], goal);
 			dots[i] = next;
-			if (!next.settled || (!calm && age < column * 9 + row * 22)) moving = true;
+			if (!next.settled || (!still && age < column * 9 + row * 22)) moving = true;
 			const filled = !loading && next.r > 1.7 && row < values[column];
 			const radius = Math.max(0.8, Math.min(6, next.r));
 			context.beginPath();
@@ -143,7 +164,6 @@
 	$effect(() => {
 		if (!canvas) return;
 		calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		born = performance.now();
 		const observer = new ResizeObserver(() => resize());
 		observer.observe(canvas);
 		return () => {
@@ -152,13 +172,11 @@
 			frame = 0;
 		};
 	});
+	// A refresh hands over new arrays with the same numbers: only a change of the content asks for a frame.
+	const content = $derived(JSON.stringify([series, planned, late, loading, message, period]));
 	$effect(() => {
-		// New data builds up column by column.
-		void [series.join(), planned.join(), late.join(), loading, message];
-		untrack(() => {
-			born = performance.now();
-			kick();
-		});
+		void content;
+		untrack(kick);
 	});
 
 	function move(event: PointerEvent) {

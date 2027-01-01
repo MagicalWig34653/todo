@@ -79,6 +79,8 @@ struct RcloneDeployTransport: DeployTransport {
         let s = stderr.lowercased()
         if s.contains("knownhosts") || s.contains("key mismatch") || s.contains("host key") { return "deploy_host_key_mismatch" }
         if s.contains("x509") || s.contains("certificate") || s.contains("tls:") { return "deploy_tls_untrusted" }
+        // Before the login check: a full server answers 530 too, and that is not a wrong password.
+        if isConnectionLimit(s) { return "deploy_too_many_connections" }
         if s.contains("unable to authenticate") || s.contains("message type 51") || s.contains("530 ") || s.contains("login incorrect") || s.contains("authentication failed") {
             return "deploy_auth_failed"
         }
@@ -97,6 +99,11 @@ struct RcloneDeployTransport: DeployTransport {
         if s.contains("connection refused") || s.contains("timeout") || s.contains("no such host") || s.contains("unreachable")
             || s.contains("dial tcp") || s.contains("eof") { return "deploy_unreachable" }
         return "deploy_failed"
+    }
+
+    /// FTP 421 (not available, "too many connections") or a 530 that names a maximum: the server takes no further connection now.
+    static func isConnectionLimit(_ text: String) -> Bool {
+        text.lowercased().range(of: #"(^|[:<] )(421[ -]|530[ -][^\n]*(maximum|too many))"#, options: .regularExpression) != nil
     }
 
     /// The server refused to set the modification time of an uploaded file (SFTP SETSTAT, "chtimes"). rclone names it
@@ -163,6 +170,11 @@ struct RcloneDeployTransport: DeployTransport {
                 extra += ["--ca-cert", ca.path]
             }
         }
+        if proto != .sftp, let limit = c.maxConnections {
+            // `concurrency` is the hard bound of the FTP connections; checks run before the transfers, so neither waits for the other.
+            lines.append("concurrency = \(limit)")
+            extra += ["--transfers", String(limit), "--checkers", String(limit), "--check-first"]
+        }
         let config = dir.appendingPathComponent(followLinks ? "rclone-follow.conf" : (setTime ? "rclone.conf" : "rclone-notime.conf"))
         FileManager.default.createFile(atPath: config.path, contents: Data((lines.joined(separator: "\n") + "\n").utf8), attributes: [.posixPermissions: 0o600])
         return ["--config", config.path, "--cache-dir", dir.appendingPathComponent("cache").path, "--low-level-retries", "1", "--retries", "1",
@@ -222,6 +234,10 @@ struct RcloneDeployTransport: DeployTransport {
     }
 
     func list(_ c: DeployConnection) async throws -> [DeployRemoteFile] {
+        try await DeployConnectionGate.shared.run(c) { try await listNow(c) }
+    }
+
+    private func listNow(_ c: DeployConnection) async throws -> [DeployRemoteFile] {
         let rclone = try rclone()
         let dir = try makeRunDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -338,15 +354,22 @@ struct RcloneDeployTransport: DeployTransport {
             // `-a`: servers like pure-ftpd leave names starting with a dot out of a plain LIST, and a hidden link is followed too.
             var arguments = ["-q", "-sS", "--globoff", "--connect-timeout", "15", "--max-time", "300", "--ftp-skip-pasv-ip", "--request", "LIST -a",
                              "-K", conf.path] + tls
+            // The server's replies (never the commands, so no password): they tell a full server from a refused login.
+            let replies = dir.appendingPathComponent("replies-\(UUID().uuidString)")
+            arguments += ["-D", replies.path]
             var outFiles: [URL] = []
             for d in batch {
                 let out = dir.appendingPathComponent("list-\(UUID().uuidString)")
                 outFiles.append(out)
                 arguments += ["-o", out.path, Self.ftpListURL(proto: proto, host: c.host, port: c.port, basePath: c.basePath, directory: d)]
             }
-            defer { for f in outFiles { try? FileManager.default.removeItem(at: f) } }
+            defer { for f in outFiles + [replies] { try? FileManager.default.removeItem(at: f) } }
             let result = try await Self.run(curl, arguments, dir: dir, timeout: 330)
-            guard result.status == 0 else { throw DeployTransportError(code: Self.curlExitCode(result.status)) }
+            guard result.status == 0 else {
+                let said = String(decoding: (try? Data(contentsOf: replies)) ?? Data(), as: UTF8.self)
+                let full = said.split(whereSeparator: \.isNewline).contains { Self.isConnectionLimit(String($0)) }
+                throw DeployTransportError(code: full ? "deploy_too_many_connections" : Self.curlExitCode(result.status))
+            }
             for (d, file) in zip(batch, outFiles) {
                 // A listing above 4 MB is not read (fail closed): it cannot be checked.
                 guard let handle = try? FileHandle(forReadingFrom: file), let data = try? handle.read(upToCount: 4 * 1024 * 1024 + 1), data.count <= 4 * 1024 * 1024 else {
@@ -359,6 +382,10 @@ struct RcloneDeployTransport: DeployTransport {
     }
 
     func read(_ c: DeployConnection, paths: [String]) async throws -> [String: Data] {
+        try await DeployConnectionGate.shared.run(c) { try await readNow(c, paths: paths) }
+    }
+
+    private func readNow(_ c: DeployConnection, paths: [String]) async throws -> [String: Data] {
         let wanted = paths.filter { DeployPath.isSafeRelative($0, allowEmpty: false) }
         guard !wanted.isEmpty else { return [:] }
         let rclone = try rclone()
@@ -404,6 +431,10 @@ struct RcloneDeployTransport: DeployTransport {
 
     /// Walks down the directories of every path. SFTP: what appears only when links are followed is a link. FTP: `curl` LIST.
     func linkedPaths(_ c: DeployConnection, paths: [String]) async throws -> Set<String> {
+        try await DeployConnectionGate.shared.run(c) { try await linkedPathsNow(c, paths: paths) }
+    }
+
+    private func linkedPathsNow(_ c: DeployConnection, paths: [String]) async throws -> Set<String> {
         try Self.writable(paths)
         guard !paths.isEmpty, let proto = DeployProtocol(rawValue: c.protocolName) else { return [] }
         let rclone = try rclone()
@@ -477,6 +508,10 @@ struct RcloneDeployTransport: DeployTransport {
     }
 
     func upload(_ c: DeployConnection, files: [DeployUploadFile]) async throws -> DeployUploadResult {
+        try await DeployConnectionGate.shared.run(c) { try await uploadNow(c, files: files) }
+    }
+
+    private func uploadNow(_ c: DeployConnection, files: [DeployUploadFile]) async throws -> DeployUploadResult {
         try Self.writable(files.map(\.path))
         guard !files.isEmpty else { return DeployUploadResult() }
         let rclone = try rclone()
@@ -510,6 +545,10 @@ struct RcloneDeployTransport: DeployTransport {
     }
 
     func delete(_ c: DeployConnection, paths: [String]) async throws {
+        try await DeployConnectionGate.shared.run(c) { try await deleteNow(c, paths: paths) }
+    }
+
+    private func deleteNow(_ c: DeployConnection, paths: [String]) async throws {
         try Self.writable(paths)
         guard !paths.isEmpty else { return }
         let rclone = try rclone()
@@ -524,6 +563,10 @@ struct RcloneDeployTransport: DeployTransport {
 
     /// `rmdir` only removes a folder without any entry, hidden files and links included; a refusal means it stays.
     func removeEmptyFolders(_ c: DeployConnection, folders: [String]) async throws {
+        try await DeployConnectionGate.shared.run(c) { try await removeEmptyFoldersNow(c, folders: folders) }
+    }
+
+    private func removeEmptyFoldersNow(_ c: DeployConnection, folders: [String]) async throws {
         try Self.writable(folders)
         guard !folders.isEmpty else { return }
         let rclone = try rclone()
@@ -534,5 +577,42 @@ struct RcloneDeployTransport: DeployTransport {
             _ = try await Self.run(rclone, args + ["rmdir", "--retries", "1", "--low-level-retries", "1", Self.directoryRemote], dir: dir,
                                    timeout: timeout, remoteDirectory: Self.directory(c, folder))
         }
+    }
+}
+
+/// With a connection limit, runs against one server take turns, so two requests together stay within it too. A run that the server
+/// still refuses (it has not yet let go of the last connection, or somebody else holds one) is tried again after a short wait.
+actor DeployConnectionGate {
+    static let shared = DeployConnectionGate()
+    private var waiting: [String: [CheckedContinuation<Void, Never>]] = [:]
+
+    nonisolated func run<T: Sendable>(_ c: DeployConnection, _ operation: @Sendable () async throws -> T) async throws -> T {
+        guard c.maxConnections != nil else { return try await operation() }
+        let key = "\(c.host):\(c.port):\(c.username)"
+        await enter(key)
+        do {
+            var waits: [UInt64] = [1, 2, 4]
+            while true {
+                do {
+                    let value = try await operation()
+                    await leave(key)
+                    return value
+                } catch let e as DeployTransportError where e.code == "deploy_too_many_connections" && !waits.isEmpty {
+                    try await Task.sleep(nanoseconds: waits.removeFirst() * 1_000_000_000)
+                }
+            }
+        } catch {
+            await leave(key)
+            throw error
+        }
+    }
+
+    private func enter(_ key: String) async {
+        if waiting[key] == nil { waiting[key] = []; return }
+        await withCheckedContinuation { waiting[key]?.append($0) }
+    }
+
+    private func leave(_ key: String) {
+        if waiting[key]?.isEmpty == false { waiting[key]?.removeFirst().resume() } else { waiting[key] = nil }
     }
 }
