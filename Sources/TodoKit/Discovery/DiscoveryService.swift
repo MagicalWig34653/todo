@@ -126,6 +126,8 @@ struct DiscoveryService {
         guard cursor.map({ ["project", "task"].contains($0.kind) }) ?? true else { throw Abort(.badRequest) }
         let pattern = Self.pattern(criteria.q ?? "")
         var hits: [DiscoveryHit] = []
+        // A restricted connection numbers only its own projects: a rank must not reveal the hidden ones above it.
+        let places = try await ProjectPriorityService(user: user, db: db).entries(only: projectIDs)
         // Scan bounded batches: inaccessible candidates cannot consume the public page or leak counts.
         if !tasksOnly, !recent, !criteria.isTaskOnly, cursor?.kind != "task" {
             var after = cursor?.id
@@ -141,7 +143,7 @@ struct DiscoveryService {
                     after = id
                     do {
                         let project = try await access.project(id)
-                        hits.append(DiscoveryHit(kind: "project", id: id, project: try await access.dto(project), task: nil))
+                        hits.append(DiscoveryHit(kind: "project", id: id, project: try await access.dto(project, priorities: places), task: nil))
                     } catch let error as AbortError where error.status == .notFound { continue }
                     if hits.count > size { break }
                 }
@@ -174,7 +176,7 @@ struct DiscoveryService {
                     // A task may have moved after the candidate query; recheck the reloaded project too.
                     if let projectIDs, !projectIDs.contains(task.projectID) { continue }
                     let project = try await access.project(task.projectID)
-                    hits.append(DiscoveryHit(kind: "task", id: id, project: try await access.dto(project), task: try TaskDTO(task)))
+                    hits.append(DiscoveryHit(kind: "task", id: id, project: try await access.dto(project, priorities: places), task: try TaskDTO(task)))
                 } catch let error as AbortError where error.status == .notFound { continue }
                 if hits.count > size { break }
             }
