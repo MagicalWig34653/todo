@@ -26,6 +26,7 @@ check "vorlage: Deploy-Branch liefert .env.example mit" grep -q '\.env\.example'
 # Baum wie auf dem Server: <repo>/.env.example, <repo>/deploy/swarm/*, <repo>/scripts/*
 tree() { local t="$1"; rm -rf "$t"; mkdir -p "$t/deploy/swarm" "$t/scripts" "$t/bin"
   cp "$ROOT"/deploy/swarm/*.sh "$ROOT"/deploy/swarm/*.tsv "$ROOT"/deploy/swarm/stack*.yaml "$t/deploy/swarm/"; cp "$EX" "$t/.env.example" 2>/dev/null
+  cp -R "$ROOT/deploy/common" "$t/deploy/common"
   printf '#!/usr/bin/env bash\nexit 0\n' > "$t/scripts/swarm-deploy.sh"; chmod +x "$t/scripts/swarm-deploy.sh"; }
 T="$WORK/neu"; tree "$T"
 out="$(cd "$T" && bash deploy/swarm/settings.sh --check </dev/null 2>&1)"

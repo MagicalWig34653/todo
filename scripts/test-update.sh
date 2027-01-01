@@ -359,7 +359,7 @@ prevtag() { sed -n 's/^TODO_IMAGE_TAG_PREVIOUS=//p' "$tmp/stack.env"; }
 nreg() { [ -s "$tmp/reg.log" ] && echo some || echo none; }
 # fresh STATE [extra env lines]: state as after setup.sh
 fresh() {
-  reset; rm -f "$S/backup.log" "$S/backup_rc" "$tmp/reg.log"
+  rm -rf "$S"; mkdir -p "$S"; rm -f "$tmp/reg.log" "$tmp/stack.env.bak"
   printf '%s\n' "DB_HOST=db" "DB_NAME=todo" "DB_USER=todo" "RP_ID=todo.example" "TODO_IMAGE_TAG=$old_tag" "RP_ORIGIN=https://todo.example" "$@" > "$tmp/stack.env"
 }
 expect() { # NAME CONDITION...
@@ -382,6 +382,8 @@ expect "rollback without a previous tag: says why" grep -qF "Kein voriger Stand"
 fresh "TODO_IMAGE_TAG_PREVIOUS=$new_tag"; lu "" --redeploy --yes
 expect "redeploy: same tag, previous untouched, deployed" eq "$lrc/$(envtag)/$(prevtag)/$(grep -c '^envtag=' "$S/deploy.log")" "0/$old_tag/$new_tag/1"
 expect "redeploy: runs without the registry" eq "$(nreg)" none
+fresh; sed -i.x '/^TODO_IMAGE_TAG=/d' "$tmp/stack.env"; lu "" --redeploy --yes
+expect "redeploy without a tag in the env file: the stack default edge" eq "$lrc/$(envtag)" "0/edge"
 fresh; lu "" --rollback --redeploy --yes
 expect "rollback and redeploy exclude each other" eq "$([ "$lrc" != 0 ] && echo stopped)/$([ -e "$S/deploy.log" ] && echo deployed)" "stopped/"
 fresh "DB_CONTAINER=mydb"; lu "" --tag "$new_tag" --yes

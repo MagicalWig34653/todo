@@ -7,11 +7,18 @@
 # after typing "freigeben", never with --yes) and taken after it; after the wait the script checks again whether the env
 # file changed, the tag is live already or (after UPDATE_RECHECK_AFTER seconds, default 60) a newer tag exists.
 # If swarm-deploy.sh fails, the env file is restored from its .bak copy.
+# Operating files: in a clone of the branch `deploy` the script first fetches the newest scripts (deploy/common) and
+# restarts itself; local changes are kept. --rollback and --redeploy do not fetch and work without GitHub.
+# Backup: with DB_CONTAINER (MariaDB container on this node, set in the env file) scripts/backup-db.sh runs before an
+# update and writes backups/db-<time>; a failed backup stops the update. Otherwise back up the database yourself first.
 #
 # Usage: deploy/swarm/update.sh [options]
 #   --env-file FILE   stack variables (default: .env in the repository root)
 #   --tag TAG         use this tag (e.g. sha-6c074f7 or 0.1.0) instead of looking up the newest sha- tag
 #   --stack NAME      stack name (default: todo)
+#   --rollback        go back to the tag before the last update (TODO_IMAGE_TAG_PREVIOUS), without a migration
+#   --redeploy        roll out the current tag again with the current env file
+#   --skip-backup     no backup before the update and no question about it
 #   --dry-run         only show what would happen and what is new (no file change, no docker calls)
 #   --force           also redeploy when the tag did not change
 #   --yes             do not ask for confirmation
@@ -19,8 +26,7 @@
 # How the newest tag is found: the Docker workflow pushes `edge` (newest main build) together with `sha-<commit>`
 # on every push to main, after green CI and a start smoke per architecture, plus `latest` (and semver tags for v* tags). The sha- tag whose digest equals `edge` is the newest
 # build. It is found in constant time via the image label org.opencontainers.image.revision (verified against the
-# digest of `edge`); comparing all tags is only a fallback. Needs curl and docker.
-# Back up the database first (scripts/backup-db.sh, docs/BETRIEB.md).
+# digest of `edge`); comparing all tags is only a fallback. Needs curl and docker. Details: docs/BETRIEB.md.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -28,29 +34,38 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 STACK=todo
 STACK_SET=0
 ENV_FILE=""
-TAG=""
-DRY=0
 FORCE=0
-YES=0
 FOLLOW_TAG=edge
 WAIT_SECONDS=600
 RECHECK_AFTER="${UPDATE_RECHECK_AFTER:-60}"
 
 # shellcheck source=secrets.sh
 . "$SCRIPT_DIR/secrets.sh"
+# shellcheck source=../common/deploy-common.sh
+. "$SCRIPT_DIR/../common/deploy-common.sh"
 
+ARGS=("$@")
 while [ $# -gt 0 ]; do
-  case "$1" in
-    --env-file) need_value "$@"; ENV_FILE="$2"; shift 2 ;;
-    --tag) need_value "$@"; TAG="$2"; shift 2 ;;
-    --stack) need_value "$@"; STACK="$2"; STACK_SET=1; shift 2 ;;
-    --dry-run) DRY=1; shift ;;
-    --force) FORCE=1; shift ;;
-    --yes|-y) YES=1; shift ;;
-    -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 64 ;;
-  esac
+  [ "$1" != --tag ] || need_value "$@"
+  dc_option "$@"
+  if [ "$DC_SHIFT" = 0 ]; then
+    DC_SHIFT=1
+    case "$1" in
+      --env-file) need_value "$@"; ENV_FILE="$2"; DC_SHIFT=2 ;;
+      --stack) need_value "$@"; STACK="$2"; STACK_SET=1; DC_SHIFT=2 ;;
+      --force) FORCE=1 ;;
+      -y) DC_YES=1 ;;
+      -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+      *) echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 64 ;;
+    esac
+  fi
+  shift "$DC_SHIFT"
 done
+dc_check_options
+TAG="$DC_TAG"; DRY="$DC_DRY"; YES="$DC_YES"; ROLLBACK="$DC_ROLLBACK"; REDEPLOY="$DC_REDEPLOY"
+[ $((ROLLBACK + REDEPLOY)) = 0 ] || FORCE=1
+# One block: the shell has read it completely before the file on disk can change.
+{ dc_refresh "$REPO_ROOT"; dc_restart_if_changed "$SCRIPT_DIR/update.sh" ${ARGS[@]+"${ARGS[@]}"}; }
 [[ "$STACK" =~ ^[a-z][a-z0-9-]*$ ]] || { echo "Ungültiger Stack-Name: $STACK" >&2; exit 64; }
 
 START_TIME=$(date +%s)
@@ -91,10 +106,19 @@ REPO="${IMAGE_BASE#ghcr.io/}"
 env_tag() { local t; t="$(sed -n 's/^TODO_IMAGE_TAG=//p' "$ENV_FILE" | tail -n 1 | tr -d "\"'")"; printf '%s' "${t:-latest}"; }
 CURRENT_TAG="$(env_tag)"
 CURRENT_IMAGE="${IMAGE_BASE}:${CURRENT_TAG}"
+env_value() { sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1 | tr -d "\"'"; }
 
 step "Neuestes Image-Tag suchen"
 TAG_FROM_LOOKUP=0
-if [ -z "$TAG" ]; then
+if [ "$ROLLBACK" = 1 ]; then
+  TAG="$(env_value TODO_IMAGE_TAG_PREVIOUS)"
+  [ -n "$TAG" ] || die "Kein voriger Stand bekannt (TODO_IMAGE_TAG_PREVIOUS fehlt in ${ENV_FILE}; er entsteht beim nächsten Update). Von Hand: update.sh --tag sha-<commit>"
+  [[ "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || die "Ungültiger Tag in TODO_IMAGE_TAG_PREVIOUS: $TAG"
+  say "Zurück auf den vorigen Stand: ${TAG} (ohne Migration; die Datenbank bleibt, wie sie ist)."
+elif [ "$REDEPLOY" = 1 ]; then
+  TAG="$(env_value TODO_IMAGE_TAG)"; TAG="${TAG:-edge}" # the default of stack.yaml
+  say "Denselben Stand mit der aktuellen Env-Datei neu ausrollen: ${TAG}"
+elif [ -z "$TAG" ]; then
   find_newest_sha_tag; TAG_FROM_LOOKUP=1
 else
   say "Der Tag stammt aus --tag: ${TAG}"
@@ -176,19 +200,34 @@ show_whats_new() {
   echo "Was ist neu (${from} -> ${TAG}):"
   print_changes "$list" "$running"
 }
-echo
-show_whats_new || echo "Was ist neu: keine Änderungsliste im Image ${NEW_IMAGE} (das Update geht trotzdem weiter)."
-echo
+if [ $((ROLLBACK + REDEPLOY)) = 0 ]; then
+  echo
+  show_whats_new || echo "Was ist neu: keine Änderungsliste im Image ${NEW_IMAGE} (das Update geht trotzdem weiter)."
+  echo
+fi
+
+# Automatic backup only for a change of the image through an update (a rollback or redeploy does not migrate to new schemas).
+DB_CONTAINER_NAME="$(env_value DB_CONTAINER)"; DB_CONTAINER_NAME="${DB_CONTAINER_NAME:-${DB_CONTAINER:-}}"
+BACKUP=0
+if [ $((ROLLBACK + REDEPLOY + DC_SKIP_BACKUP)) = 0 ] && [ -n "$DB_CONTAINER_NAME" ]; then BACKUP=1; fi
 
 if [ "$DRY" = 1 ]; then
-  echo "Trockenlauf: würde TODO_IMAGE_TAG=${TAG} setzen, die Migration ausführen und danach ${STACK}_backend ausrollen."
+  if [ "$ROLLBACK" = 1 ]; then echo "Trockenlauf: würde TODO_IMAGE_TAG=${TAG} setzen und ${STACK}_backend ohne Migration ausrollen."
+  else
+    [ "$BACKUP" = 0 ] || echo "Trockenlauf: würde zuerst die Datenbank sichern (Container ${DB_CONTAINER_NAME})."
+    echo "Trockenlauf: würde TODO_IMAGE_TAG=${TAG} setzen, die Migration ausführen und danach ${STACK}_backend ausrollen."
+  fi
   exit 0
 fi
 
 step "Bestätigen"
 ASKED_AT=$(date +%s)
 if [ "$YES" = 0 ]; then
-  printf 'Ist die Datenbank gesichert? Mit dem Update fortfahren? [j/N] '
+  if [ "$ROLLBACK" = 1 ]; then printf 'Zurück auf %s ohne Migration fortfahren? [j/N] ' "$TAG"
+  elif [ "$REDEPLOY" = 1 ]; then printf '%s neu ausrollen? [j/N] ' "$TAG"
+  elif [ "$BACKUP" = 1 ]; then printf 'Die Datenbank wird zuerst gesichert. Mit dem Update fortfahren? [j/N] '
+  elif [ "$DC_SKIP_BACKUP" = 1 ]; then printf 'Mit dem Update fortfahren? [j/N] '
+  else printf 'Ist die Datenbank gesichert? Mit dem Update fortfahren? [j/N] '; fi
   read -r answer
   case "$answer" in y|Y|yes|j|J|ja) ;; *) echo "Abgebrochen."; exit 1 ;; esac
 else
@@ -217,12 +256,29 @@ if [ "$TAG_FROM_LOOKUP" = 1 ] && [ $(( $(date +%s) - ASKED_AT )) -ge "$RECHECK_A
   else say "Nach der Wartezeit geprüft: ${TAG} ist weiter der neueste Tag."; fi
 fi
 
+if [ "$BACKUP" = 1 ]; then
+  BACKUP_DIR="$REPO_ROOT/backups/db-$(date +%Y%m%d-%H%M%S)"
+  (umask 077 && mkdir -p "$REPO_ROOT/backups")
+  say "Sicherung der Datenbank nach ${BACKUP_DIR} (abbrechen mit --skip-backup) ..."
+  DB_NAME_VALUE="$(env_value DB_NAME)"
+  DB_CONTAINER="$DB_CONTAINER_NAME" DB_NAME="${DB_NAME_VALUE:-todo}" "$SCRIPT_DIR/../../scripts/backup-db.sh" "$BACKUP_DIR" \
+    || die "Die Sicherung ist gescheitert; nichts geändert. Ursache oben. Ohne Sicherung weiter: update.sh --skip-backup"
+fi
+
+# The tag that was running until now becomes the previous one (a moving tag cannot be gone back to).
+BEFORE_TAG="${LIVE_TAG:-$CURRENT_TAG}"
+case "$BEFORE_TAG" in "$TAG"|edge|latest) BEFORE_TAG="" ;; esac
+
 step "Neues Tag in ${ENV_FILE} schreiben"
 cp "$ENV_FILE" "${ENV_FILE}.bak"
 TAG_WRITTEN=1
-TMP="$(mktemp "${ENV_FILE}.XXXXXX")"
-awk -v tag="$TAG" 'BEGIN{done=0} /^TODO_IMAGE_TAG=/ {print "TODO_IMAGE_TAG=" tag; done=1; next} {print} END{if(!done) print "TODO_IMAGE_TAG=" tag}' "$ENV_FILE" > "$TMP"
-cat "$TMP" > "$ENV_FILE"; rm -f "$TMP"
+set_env_value() { # KEY VALUE (keeps mode and owner of the env file)
+  TMP="$(mktemp "${ENV_FILE}.XXXXXX")"
+  awk -v key="$1" -v value="$2" 'BEGIN{done=0} index($0, key "=") == 1 {print key "=" value; done=1; next} {print} END{if(!done) print key "=" value}' "$ENV_FILE" > "$TMP"
+  cat "$TMP" > "$ENV_FILE"; rm -f "$TMP"
+}
+set_env_value TODO_IMAGE_TAG "$TAG"
+[ -z "$BEFORE_TAG" ] || set_env_value TODO_IMAGE_TAG_PREVIOUS "$BEFORE_TAG"
 say "TODO_IMAGE_TAG=${TAG} geschrieben (Sicherung: ${ENV_FILE}.bak)."
 
 step "Migrieren und Rolling Update starten (scripts/swarm-deploy.sh)"
@@ -232,7 +288,7 @@ set -a
 # shellcheck disable=SC1090
 . "$ENV_FILE"
 set +a
-export TODO_IMAGE_TAG="$TAG" STACK TODO_DEPLOY_LOCK_TOKEN="$LOCK_TOKEN"
+export TODO_IMAGE_TAG="$TAG" STACK TODO_DEPLOY_LOCK_TOKEN="$LOCK_TOKEN" TODO_SKIP_MIGRATION="$ROLLBACK"
 # swarm-deploy.sh takes the lock over (same token) and releases it, or keeps it while a migration state is uncertain.
 LOCK_HANDED=1
 "$SCRIPT_DIR/../../scripts/swarm-deploy.sh" || die "scripts/swarm-deploy.sh ist gescheitert (Exit $?)."

@@ -2107,6 +2107,13 @@ Entscheidungen bei der Umsetzung (Begründung):
 - **Seite neu laden oder schließen:** Eine abgeschickte Änderung kommt trotzdem an (`keepalive`, bis 60 KB gleichzeitig). Solange etwas unterwegs ist oder abgelehnter Text wartet, fragt der Browser vor dem Verlassen nach. Grund: Früher hielt die gesperrte Taste so lange auf; ohne sie brach ein schnelles Neuladen die Speicherung ab (gefunden von `project-head.spec.ts`).
 - **Abgelehnter Text übersteht Neuladen** (27.12., Grund: „Text geht nie verloren“, Safari fragt am iPhone nicht nach): Er liegt je Konto im Speicher des Geräts, bis er gesendet oder verworfen wird; „Abmelden“ löscht ihn.
 
+## 01.01.2027: update.sh holt sich selbst, geht zurück und rollt neu aus (Karte 9C84AFA3)
+
+- Das Holen kommt aus dem gemeinsamen Teil `deploy/common/` (unveränderte Kopie aus `newsletter-rs`, Entscheidung 22.12. im Orchestrator), keine eigene zweite Lösung. PR 248 dort ist noch offen: kopiert ist Commit `483ad93`, die CI prüft dagegen, bis `main` den Ordner hat.
+- `--rollback` ohne Migration: ein altes Image läuft auf dem neueren Schema. Ein Rückbau der Datenbank bleibt Restore aus der Sicherung.
+- Automatische Sicherung nur mit `DB_CONTAINER`: die Datenbank ist extern, ohne Container auf dem Server kommt `backup-db.sh` nicht heran. Ohne die Variable bleibt die bisherige Nachfrage; `--yes` läuft wie bisher ohne Sicherung weiter.
+- `settings.sh` „Anwenden“ nutzt `--redeploy`: nur die Einstellungen, ohne neue Skripte oder neuen Tag.
+
 ## 31.12.2026: Passwortwechsel und Passkey-Widerruf beenden die anderen Sitzungen (Karte 43C53D00)
 
 - Entscheidung: Beides löscht alle anderen Sitzungen des Kontos, die eigene bleibt. OAuth-/MCP-Verbindungen und gekoppelte Rechner bleiben und werden in der PWA genannt. Einzelheiten und Gründe: [ADR 0010, Nachtrag](adr/0010-recovery.md).
