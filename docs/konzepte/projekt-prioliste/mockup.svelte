@@ -10,6 +10,8 @@
 	import { Message } from '#lib/components/ui/message/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { Toast } from '#lib/components/ui/toast/index.js';
+	import { Ticks } from '#lib/components/ui/ticks/index.js';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
@@ -36,6 +38,10 @@
 		return p ? workspace.colorOf(p.id) : undefined;
 	};
 	const sections = flat ? ([['first', '', '']] as [Key, string, string][]) : GROUPS;
+	// Today's "Zuletzt" card, under the list on tablet and desktop; task counts are invented.
+	const recent = $derived(
+		[mock.groups.important[0], mock.groups.first[0], mock.groups.background[0]].filter(Boolean).map((name, i) => ({ name, done: [7, 3, 11][i], total: [12, 9, 14][i] }))
+	);
 	const movedText = $derived.by(() => {
 		const name = mock.moved ?? '';
 		const group = GROUPS.find(([k]) => mock.groups[k].includes(name))?.[1];
@@ -61,15 +67,15 @@
 			<div class="-mt-2 mb-2"><Segmented label="Ansicht" value="priority" options={[{ value: 'priority', label: 'Vorrang' }, { value: 'folders', label: 'Ordner' }]} /></div>
 		{/if}
 		<p class={['text-muted-foreground text-sm', ui.wide && '-mt-2']}>
-			{ui.wide ? 'Das Wichtigste steht oben. Zieh am Griff oder nutze die Pfeile. In dieser Reihenfolge arbeiten auch die Agenten.' : 'Das Wichtigste steht oben.'}
+			Das Wichtigste steht oben. Zieh am Griff oder nutze die Pfeile.{ui.wide ? ' In dieser Reihenfolge arbeiten auch die Agenten.' : ''}
 		</p>
 	</div>
 
 	{#if offline}
 		<Message>Keine Verbindung. Du kannst die Liste lesen. Verschieben geht, sobald du wieder online bist.</Message>
 	{:else if state === 'error'}
-		<Message tone="error" title="Nicht gespeichert">
-			Der Server hat nicht geantwortet. Das Projekt steht wieder an seinem alten Platz.
+		<Message tone="error" title="Speichern nicht bestätigt">
+			Der Server hat nicht geantwortet. Die Liste zeigt vorerst den alten Platz.
 			{#snippet action()}<Button variant="outline" size="sm">Noch einmal</Button>{/snippet}
 		</Message>
 	{:else if state === 'conflict'}
@@ -104,7 +110,28 @@
 				{/if}
 			</Card>
 		{/each}
-		<Button variant="ghost" size="sm" class="text-muted-foreground h-auto min-h-9 justify-start text-left whitespace-normal">▸ Zuletzt geändert: heute 09:14 von dir</Button>
+		<Button variant="ghost" size="sm" class="text-muted-foreground h-auto min-h-9 justify-start text-left whitespace-normal">▸ Verlauf der Reihenfolge: heute 09:14 von dir</Button>
+		{#if ui.wide}
+			<Card class="flex flex-col gap-1 p-2 sm:p-3">
+				<h2 class="label-mono px-2.5 pt-1">Zuletzt</h2>
+				<ul class="divide-border flex flex-col divide-y divide-dotted">
+					{#each recent as p (p.name)}
+						{@const summary = `${p.done} von ${p.total} erledigt`}
+						<li class="py-0.5">
+							<Button variant="ghost" class="h-auto min-h-14 w-full justify-start gap-3 px-2.5 py-2 text-left whitespace-normal">
+								<span class="w-3.5 shrink-0 text-center text-[1.0625rem] leading-none font-semibold" style:color={colorOf(p.name)} aria-hidden="true">#</span>
+								<span class="flex min-w-0 flex-1 flex-col">
+									<span class="truncate">{p.name}</span>
+									<span class="text-muted-foreground truncate text-xs font-normal" data-tabular>{summary}</span>
+								</span>
+								<Ticks class="shrink-0" count={14} percent={Math.round((p.done / p.total) * 100)} aria-label={summary} />
+								<ChevronRight class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+							</Button>
+						</li>
+					{/each}
+				</ul>
+			</Card>
+		{/if}
 	{/if}
 
 	{#if state?.startsWith('moved')}

@@ -1435,6 +1435,7 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - 25.12.2026 (f-d01958b5): Die heutige Stufe 3 bekommt keinen fünften Abschnitt; im Startbestand kommt sie unter „Wichtig“, ihre Wartezeit (48 h) bleibt als Betriebsangabe. Grund: Die vier Abschnitte sind Frage 2 an Lino, ein fünfter nur für den Übertrag wäre eine zweite Skala.
 - 01.01.2027 (f-1eac1139): Beim Wechsel des Abschnitts nennt die Meldung den Abschnitt, nicht nur den Platz. Leere Abschnitte bleiben sichtbar und nehmen Pfeile und Ziehen an. Beim Ziehen rollt die Liste am Rand mit; kein drittes Bedienmittel für weite Sprünge. Grund: Abnahme M3/M6; die Karte verlangt Ziehen und Knöpfe, jede Funktion gibt es einmal.
 - 01.01.2027 (f-1eac1139): Konzeptbilder entstehen aus der echten App (`mockup.svelte` ersetzt für einen lokalen Build die Seite „Projekte“, frisches Backend, erfundene Daten). Grund: Handgemaltes HTML zeigte nach dem Designwechsel das falsche Aussehen.
+- 01.01.2027 (f-1eac1139): Der Verlauf unter der Liste heißt „Verlauf der Reihenfolge“, damit er nicht mit der Karte „Zuletzt“ verwechselt wird. Das PDF zeigt eine Auswahl großer Bilder (höchstens 10 Seiten, Entscheidungen vorn); alle Bilder gibt es einzeln an der Karte.
 
 ## 23.12.2026: PWA liest Kartenlisten schlank (Karte 39D94974, f-8c147932)
 
