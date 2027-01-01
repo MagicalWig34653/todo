@@ -137,6 +137,13 @@
 - Code: `web/src/lib/timeline.ts`, `web/src/lib/components/timeline/`; Tests: `web/tests/timeline.test.ts`, `web/e2e/timeline.spec.ts` (läuft in Actions, `e2e.yml` mit `web=branch`).
 - Offen (spätere Schritte): Ziehen, Verbinden, Tastatur, Rückgängig, Nachfolger mitschieben, gespeicherte Ansichten; Einzelheiten in `docs/ENTSCHEIDUNGEN.md`. Die SwiftUI-App bekommt die Zeitleiste nach der PWA.
 
+## 22.12.2026: Prioliste der Projekte, Konzept (Karte 2A74BB01)
+
+- Nur Konzept und Mockups auf Branch `brain/project-priority-concept`: `docs/konzepte/projekt-prioliste.md` (Bilder neu erzeugen mit `projekt-prioliste/render.sh` und `compose.mjs`). Nichts gebaut.
+- 25.12.: Konzept gegen `origin/main` (599424bd) abgeglichen (Seite „Projekte“, Favoriten, Stufe 3 im Startbestand). Damals zeigten die Mockups noch das alte Aussehen.
+- 01.01.2027 (f-1eac1139): Nachforderung der Abnahme erledigt: Mockups in der heutigen App (Handy, Tablet, Rechner, hell/dunkel, Zustände, 33 Projekte), Rückmeldung beim Abschnittswechsel, leere Abschnitte. PDF mit echten Namen nur an der Karte (`orchestrator/runtime/konzepte/f-1eac1139/`).
+- Offen: Linos Konzept-Review mit vier Entscheidungsfragen; **vorher nichts bauen**. Das Konzept liegt als Vorschlag in `main` (PR 240).
+
 ## 24.12.2026: Profilbild statt Kürzel (Karte `B03E21B4`, f-8076294d; Branch `brain/profile-picture-b03e21b4`, kein Deploy)
 
 - Server, PWA und MCP (Handbuch 1.107.0); API-Vertrag für die iPhone-App in `docs/PROFILBILD-API.md`.
