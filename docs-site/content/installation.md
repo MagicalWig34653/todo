@@ -22,7 +22,6 @@ deploy/swarm/setup.sh               # interaktiv; auch --non-interactive --answe
 ## Update
 
 ```sh
-deploy/swarm/update.sh --dry-run   # zeigt, was passieren würde
 deploy/swarm/update.sh
 ```
 
@@ -30,11 +29,12 @@ deploy/swarm/update.sh
 
 Nur bei einer Installation, die noch das alte `update.sh` hat, ist **einmal** vorher `git pull --ff-only` nötig.
 
-```sh
-deploy/swarm/update.sh --rollback      # zurück auf den Stand vor dem letzten Update
-deploy/swarm/update.sh --redeploy      # denselben Stand mit der aktuellen .env neu ausrollen
-deploy/swarm/update.sh --skip-backup   # Update ohne Sicherung und ohne Nachfrage danach
-```
+Weitere Aufrufe von `update.sh`:
+
+- `--dry-run`: zeigt, was passieren würde
+- `--rollback`: zurück auf den Stand vor dem letzten Update
+- `--redeploy`: denselben Stand mit der aktuellen .env neu ausrollen
+- `--skip-backup`: Update ohne Sicherung und ohne Nachfrage danach
 
 `--rollback` ändert nur das Image; das Datenbankschema bleibt auf dem neueren Stand. Er geht ab dem ersten Update mit dem neuen Skript.
 
