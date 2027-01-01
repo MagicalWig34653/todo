@@ -129,4 +129,4 @@ fi
 BACKEND_REPLICAS=$replicas BACKEND_PINNED_EFFECTIVE_REPLICAS=$pinned_replicas docker stack deploy --resolve-image never "${compose_args[@]}" "$STACK"
 # PINNED_NODE removed: drop the now empty backend-pinned service (stack deploy does not prune).
 placement_pinned_cleanup "$STACK" || exit 2
-echo "$([[ "${TODO_SKIP_MIGRATION:-0}" == 1 ]] && echo 'Migration skipped' || echo 'Migration complete'); rollout started for $replicas replicas${PINNED_NODE:+ (+ $pinned_replicas pinned on $PINNED_NODE)}. Check health before accepting rollout."
+echo "$([[ "${TODO_SKIP_MIGRATION:-0}" == 1 ]] && echo 'Migration übersprungen' || echo 'Migration abgeschlossen'); Rolling Update für $replicas Replikate${PINNED_NODE:+ (+ $pinned_replicas fest auf $PINNED_NODE)} gestartet. Vor der Abnahme den Zustand prüfen."

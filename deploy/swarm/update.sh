@@ -108,7 +108,9 @@ CURRENT_TAG="$(env_tag)"
 CURRENT_IMAGE="${IMAGE_BASE}:${CURRENT_TAG}"
 env_value() { sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1 | tr -d "\"'"; }
 
-step "Neuestes Image-Tag suchen"
+if [ "$ROLLBACK" = 1 ]; then step "Vorigen Stand nachsehen"
+elif [ "$REDEPLOY" = 1 ]; then step "Aktuellen Stand nachsehen"
+else step "Neuestes Image-Tag suchen"; fi
 TAG_FROM_LOOKUP=0
 if [ "$ROLLBACK" = 1 ]; then
   TAG="$(env_value TODO_IMAGE_TAG_PREVIOUS)"
@@ -281,7 +283,8 @@ set_env_value TODO_IMAGE_TAG "$TAG"
 [ -z "$BEFORE_TAG" ] || set_env_value TODO_IMAGE_TAG_PREVIOUS "$BEFORE_TAG"
 say "TODO_IMAGE_TAG=${TAG} geschrieben (Sicherung: ${ENV_FILE}.bak)."
 
-step "Migrieren und Rolling Update starten (scripts/swarm-deploy.sh)"
+if [ "$ROLLBACK" = 1 ]; then step "Rolling Update ohne Migration starten (scripts/swarm-deploy.sh)"
+else step "Migrieren und Rolling Update starten (scripts/swarm-deploy.sh)"; fi
 # Only the env file counts for the public URL; a PUBLIC_BASE_URL exported in the caller's shell (e.g. for another app) must not leak in.
 unset PUBLIC_BASE_URL
 set -a
