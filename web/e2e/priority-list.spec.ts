@@ -43,7 +43,7 @@ const key = (name: string, direction: 'oben' | 'unten') => page.getByRole('butto
 
 /** Drags the grip of `name` above the row of `before`. */
 async function dragAbove(name: string, before: string, release = true) {
-	const from = (await page.getByRole('button', { name: `${name} ziehen` }).boundingBox())!;
+	const from = (await list().locator(`[data-row="${ids[name]}"]`).getByTestId('priority-grip').boundingBox())!;
 	const to = (await list().locator(`[data-row="${ids[before]}"]`).boundingBox())!;
 	await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
 	await page.mouse.down();
@@ -115,6 +115,11 @@ test('the arrows move a project, the sidebar follows and the move can be taken b
 
 test('dragging the grip moves a project into another group', async () => {
 	await dragAbove('Wetter-App', 'Kundenwebsite', false);
+	// The lifted row leaves the names beneath it readable, and the grip is for pointers only: assistive tools get the arrows.
+	const lifted = (await page.getByTestId('priority-lifted').boundingBox())!;
+	const covered = (await list().locator(`[data-row="${ids['Kundenwebsite']}"] [data-testid=priority-name] > span:first-child`).boundingBox())!;
+	expect(lifted.x).toBeGreaterThan(covered.x + 100);
+	await expect(page.getByTestId('priority-grip').first()).toHaveAttribute('aria-hidden', 'true');
 	await expect(page.getByTestId('priority-drop-line')).toBeVisible();
 	if (PICTURES) await page.screenshot({ path: `${PICTURES}/ziehen-rechner-hell.png`, animations: 'disabled' });
 	await page.mouse.up();
@@ -203,5 +208,42 @@ test('phone: "Vorrang" comes first, "Ordner" holds the tree, no sideways scrolli
 	await expect(page.getByTestId('project-item').first()).toBeVisible();
 	await page.getByTestId('projects-priority').click();
 	await expect(list()).toBeVisible();
+	await page.setViewportSize(DESKTOP);
+});
+
+test('text at 200 %: everything stays readable and in order, nothing scrolls sideways', async () => {
+	// A desktop window zoomed to 200 % has half the CSS pixels; a phone doubles the text size instead.
+	const cases = [
+		{ device: 'handy', size: PHONE, css: 'html { font-size: 200% !important }' },
+		{ device: 'rechner', size: { width: DESKTOP.width / 2, height: DESKTOP.height / 2 }, css: '' }
+	];
+	for (const { device, size, css } of cases) {
+		await page.setViewportSize(DESKTOP);
+		await page.goto('/projects');
+		await expect(list().getByTestId('priority-name').first()).toBeVisible();
+		const order = await list().getByTestId('priority-name').locator('> span:first-child').allTextContents();
+		await page.setViewportSize(size);
+		await page.goto('/projects');
+		if (css) await page.addStyleTag({ content: css });
+		await expect(list().getByTestId('priority-name')).toHaveCount(order.length);
+		await waitForStableVisuals(page);
+		expect(await list().getByTestId('priority-name').locator('> span:first-child').allTextContents()).toEqual(order);
+		// No sideways scrolling, no name or key cut off at an edge.
+		const cut = await page.evaluate(() => {
+			const out: string[] = [];
+			if (document.documentElement.scrollWidth > window.innerWidth) out.push('page scrolls sideways');
+			for (const el of document.querySelectorAll<HTMLElement>('[data-testid="priority-list"] [data-testid="priority-row"] button, [data-testid="priority-list"] h2, [data-testid="priority-list"] p')) {
+				const box = el.getBoundingClientRect();
+				if (box.width && (box.left < 0 || box.right > window.innerWidth + 1 || el.scrollWidth > el.clientWidth + 1)) out.push(el.textContent?.trim() || el.getAttribute('aria-label') || el.tagName);
+			}
+			return out;
+		});
+		expect(cut, device).toEqual([]);
+		// A name keeps room for more than a few letters per line.
+		for (const name of await list().getByTestId('priority-name').all()) expect((await name.boundingBox())!.width, device).toBeGreaterThan(100);
+		// The picture shows the rows, not only the head of the page.
+		await list().getByTestId('priority-row').first().evaluate((el) => el.closest('section')!.scrollIntoView({ block: 'start' }));
+		if (PICTURES) await page.screenshot({ path: `${PICTURES}/zoom200-${device}-hell.png`, animations: 'disabled' });
+	}
 	await page.setViewportSize(DESKTOP);
 });
