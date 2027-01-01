@@ -241,6 +241,8 @@ test('text at 200 %: everything stays readable and in order, nothing scrolls sid
 		expect(cut, device).toEqual([]);
 		// A name keeps room for more than a few letters per line.
 		for (const name of await list().getByTestId('priority-name').all()) expect((await name.boundingBox())!.width, device).toBeGreaterThan(100);
+		// The picture shows the rows, not only the head of the page.
+		await list().getByTestId('priority-row').first().evaluate((el) => el.closest('section')!.scrollIntoView({ block: 'start' }));
 		if (PICTURES) await page.screenshot({ path: `${PICTURES}/zoom200-${device}-hell.png`, animations: 'disabled' });
 	}
 	await page.setViewportSize(DESKTOP);
