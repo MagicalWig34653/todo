@@ -693,6 +693,7 @@ export const de = {
 	'scope.projects:read': 'Deine Projekte lesen',
 	'scope.tasks:read': 'Aufgaben, Spalten und Planung lesen',
 	'scope.tasks:write': 'Aufgaben anlegen, ändern und verschieben',
+	'scope.priorities:write': 'Vorrang deiner Projekte ändern (bestimmt, woran Agenten zuerst arbeiten)',
 	'scope.projects:write': 'Projekte anlegen und ändern (neue Projekte sind automatisch freigegeben)',
 	'scope.comments:write': 'Kommentare und Rückfragen schreiben',
 	'scope.attachments:read': 'Anhänge lesen',

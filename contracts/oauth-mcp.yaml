@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.57.0
+  version: 1.58.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.58.0 (Karte 3A730C9E, Handbuch 1.123.0, contracts/project-state.yaml 1.2.0): neue Berechtigung priorities:write;
+      set_project_priority ersetzt set_project_position; list_projects nennt priorityGroup, priorityRank, priorityInherited.
     1.57.0 (Karte E0F78191, additiv, Handbuch 1.122.0, contracts/task-modes.yaml 1.0.0): neue Werkzeuge get_task_modes (tasks:read), set_task_mode und
       report_zerg (tasks:write); Karten liefern mode und zerg. Zerg startet nie über MCP.
     1.56.0 (Karte CD765F30, additiv, Handbuch 1.120.0, contracts/deploy.yaml 1.31.0): neues Werkzeug
@@ -417,7 +419,7 @@ x-mcp-tools:
   get_attachment_download: {scope: 'attachments:read', required: [id], arguments: {id: UUID}, result: '{id, filename, mediaType, size, url, expiresAt}', notes: 'Klasse A. Signierte URL /v1/attachments/{id}/download?exp&sig, 5 Minuten, genau dieser Anhang, nur GET, ohne Sitzung. Nicht auf dem Board veroeffentlichen. Siehe docs/MCP-PARITAET.md, Anhaenge fuer Agenten.'}
   get_attachment: {scope: 'attachments:read', required: [id], arguments: {id: UUID}, result: AttachmentDTO, notes: 'Nur Metadaten; ausstehende, fremde und unbekannte Anhänge sind not_found.'}
   move_project: {scope: 'projects:write', required: [projectID, version, parentID], arguments: {projectID: UUID, version: integer, parentID: 'UUID oder null'}, result: '{id, name, version, parentID}; Fehler version_conflict, project_cycle, not_found'}
-  set_project_position: {scope: 'projects:write', required: [projectID, afterProjectID], arguments: {projectID: UUID, afterProjectID: 'UUID oder null'}, result: '{id, version, position}'}
+  set_project_priority: {scope: 'priorities:write', required: [projectID, group, afterProjectID], arguments: {projectID: UUID, group: 'first|important|background|paused oder null', afterProjectID: 'UUID oder null'}, result: '{projectID, priorityGroup, priorityRank, priorityInherited}; Fehler priority_conflict, invalid_group, not_found'}
   update_criterion: {scope: 'tasks:write', required: [criterionID, text], arguments: {criterionID: UUID, text: 'string 1-2000', version: integer}, result: CriterionDTO}
   delete_criterion: {scope: 'tasks:write', required: [criterionID], arguments: {criterionID: UUID, version: integer}, result: 'Bestätigungsanfrage (confirmation_required), Klasse C'}
   delete_column: {scope: 'tasks:write', required: [id], arguments: {id: UUID, version: integer, moveTo: 'UUID oder none'}, result: 'Bestätigungsanfrage (confirmation_required), Klasse C'}
@@ -516,4 +518,4 @@ x-mcp-tools:
   retry_pipeline_step: {scope: 'tasks:write', required: [taskID, step], notes: 'Siehe contracts/pipeline.yaml. Argumente: taskID, step, planVersion?, note?, agentName?. Nur failed -> pending als Fix-Runde (fix_rounds_exhausted, step_not_failed, step_disabled). REST POST /v1/tasks/{id}/pipeline/steps/{step}/retry.'}
   get_pipeline_settings: {scope: 'projects:read', required: [projectID], notes: 'Siehe contracts/pipeline.yaml. REST GET /v1/projects/{id}/pipeline-settings.'}
   update_pipeline_settings: {scope: 'projects:write', required: [projectID, revision], notes: 'Siehe contracts/pipeline.yaml. Argumente: projectID, revision, steps?, roles?, maxFixRounds?, notifyOnWaitingApproval?, quote. Brain-Vollmacht Pflicht (brain_mandate_required, outside_brain_mandate, quote_required, invalid_quote); Protokoll kind pipeline.settings. REST PATCH /v1/projects/{id}/pipeline-settings (nur Personen mit manage).'}
-x-oauth-scopes: ['projects:read', 'tasks:read', 'tasks:write', 'comments:write', 'attachments:read', 'agents:read', 'labels:read', 'labels:write', 'filters:read', 'filters:write', 'sharing:read', 'sharing:write', 'teams:read', 'teams:write', 'runs:read', 'runs:write', 'channels:read', 'channels:write']
+x-oauth-scopes: ['projects:read', 'priorities:write', 'tasks:read', 'tasks:write', 'comments:write', 'attachments:read', 'agents:read', 'labels:read', 'labels:write', 'filters:read', 'filters:write', 'sharing:read', 'sharing:write', 'teams:read', 'teams:write', 'runs:read', 'runs:write', 'channels:read', 'channels:write']

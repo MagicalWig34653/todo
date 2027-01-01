@@ -1,7 +1,13 @@
-<!-- manual-version: 1.122.0 -->
+<!-- manual-version: 1.123.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
+
+## Priority list (since 1.123.0)
+
+Every account has one list over its projects, in four groups: `first` (before everything else), `important` (worked on continuously), `background` (only when there is spare time; new projects land at its end) and `paused` (rests; start nothing there unless the person asks). `list_projects` returns `priorityGroup`, `priorityRank` (1 = most important, numbered over all groups) and `priorityInherited` (a sub-project that counts like its parent and shares its number). Take work in this order. A connection with restricted projects sees numbers without gaps.
+
+`set_project_priority {projectID, group, afterProjectID}` needs the scope `priorities:write`, which the person grants explicitly: the list decides what agents work on. Move only what the person asked for. `afterProjectID` is a project of the same group (null = top of the group); `priority_conflict` means it moved meanwhile, so read `list_projects` again. `group: null` gives a sub-project's own place back. It replaces `set_project_position` (1.123.0).
 
 ## Start here
 
@@ -322,7 +328,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | Tool | Scope | Purpose |
 | --- | --- | --- |
 | `get_manual` | (none) | This manual; optional `section`. |
-| `list_projects` | projects:read | Projects you may use. |
+| `list_projects` | projects:read | Projects you may use, each with its place in the person's priority list. |
 | `get_project_structure` | projects:read | Brief, columns, workflow template status, counts. |
 | `get_command_center` | tasks:read | Kanban/list overview, summary, updates, build groups. |
 | `record_decision` | tasks:write | Journal a decision you took yourself: decision, rationale, criterion, rollbackRef (commit/branch). |
@@ -424,7 +430,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `set_agent_brief` | tasks:write | Write the agent brief of a project (manage rights, version check). |
 | `get_progress` | agents:read | Local runner jobs of a task with progress (role read). |
 | `move_project` | projects:write | Move a project under another parent (`parentID`, null = top level); needs manage rights at source and target. |
-| `set_project_position` | projects:write | Place a project among its siblings (`afterProjectID`, null = first). |
+| `set_project_priority` | priorities:write | Move a project in the person's priority list (`group`, `afterProjectID`). |
 | `update_criterion` | tasks:write | Change the text of an acceptance criterion. |
 | `delete_criterion` | tasks:write | Class C: asks the person to confirm deleting a criterion. |
 | `get_task_planning` | tasks:read | Due date and time, priority, recurrence and reminders of a task. |
@@ -518,6 +524,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboarding and keeping Todolino current").
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
+
+**Changed in 1.123.0:** priority list of the projects (card 3A730C9E, `contracts/project-state.yaml` 1.2.0, `oauth-mcp.yaml` 1.58.0). New scope `priorities:write` and tool `set_project_priority`; `list_projects` gains `priorityGroup`, `priorityRank`, `priorityInherited`; `set_project_position` is gone.
 
 **Changed in 1.122.0:** card modes Normal, fast lane and Zerg (card E0F78191, `contracts/task-modes.yaml` 1.0.0, `oauth-mcp.yaml` 1.57.0), additive. New tools `get_task_modes`, `set_task_mode`, `report_zerg` (scopes `tasks:read`/`tasks:write`, no new scope). Task answers carry `mode` and `zerg`.
 

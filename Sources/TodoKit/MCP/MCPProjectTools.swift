@@ -10,11 +10,12 @@ extension MCPController {
              properties: ["projectID": Schema.uuid("Project to move."), "version": versionField,
                           "parentID": Schema.nullable("string", "New parent project id, or null for the top level.")],
              required: ["projectID", "version", "parentID"]),
-        Tool(name: "set_project_position", scope: "projects:write",
-             description: "Set the position of a project among its siblings in your own project list (personal order, the tree itself does not change). afterProjectID is the sibling it should follow; null puts it first.",
+        Tool(name: "set_project_priority", scope: "priorities:write",
+             description: "Move a project in your own priority list (list_projects returns priorityGroup, priorityRank and priorityInherited). group is first, important, background or paused; afterProjectID is the project of that group it should follow, null puts it at the top of the group. A sub-project gets an own place this way; group null gives the place back (a sub-project counts like its parent again, a top-level project goes to the end of background). priority_conflict: the predecessor is no longer in that group, read list_projects again. The list decides what agents work on first, so move only what the person asked for.",
              properties: ["projectID": Schema.uuid("Project to place."),
-                          "afterProjectID": Schema.nullable("string", "Sibling project id the project should follow, or null for the first position.")],
-             required: ["projectID", "afterProjectID"]),
+                          "group": Schema.nullable("string", "first, important, background, paused, or null to give the own place back."),
+                          "afterProjectID": Schema.nullable("string", "Project of the same group it should follow, or null for the top of the group.")],
+             required: ["projectID", "group", "afterProjectID"]),
         Tool(name: "update_criterion", scope: "tasks:write",
              description: "Change the text of an acceptance criterion (ids are in get_task_context). To tick or untick use set_criterion; to remove use delete_criterion.",
              properties: ["criterionID": Schema.uuid("Criterion id."), "text": Schema.string("New text, 1 to 2000 characters.", maxLength: 2000),
@@ -102,32 +103,22 @@ extension MCPController {
             }
             return .object(["id": .string(dto.id.uuidString), "name": .string(dto.name), "version": .number(Double(dto.version)),
                 "parentID": dto.parentID.flatMap { grant.effectiveProjects.contains($0) ? .string($0.uuidString) : nil } ?? .null])
-        case "set_project_position":
+        case "set_project_priority":
             let projectID = try uuid(a["projectID"])
             let after = try optionalUUID(a, "afterProjectID")
+            let group = a["group"].string.flatMap(PriorityGroup.init(rawValue:))
+            guard group != nil || a["group"].isNull else { throw Abort(.badRequest, reason: "invalid_group") }
             guard grant.effectiveProjects.contains(projectID) else { throw Abort(.notFound) }
             if let after, !grant.effectiveProjects.contains(after) { throw Abort(.notFound) }
-            let dto = try await db.transaction { tx -> ProjectDTO in
-                try await lockSharingGraph(on: tx)
-                _ = try await ProjectAccess(user: user, db: tx).project(projectID)
-                let all = try await ProjectAccess(user: user, db: tx).listDTOs(states: try await ProjectUserState.states(of: user, on: tx))
-                guard let me = all.first(where: { $0.id == projectID }) else { throw Abort(.notFound) }
-                // Same base order as GET /v1/projects: stored position, creation time, id.
-                let siblings = all.filter { $0.parentID == me.parentID && $0.id != projectID }.sorted { x, y in
-                    let px = x.position ?? Int.max, py = y.position ?? Int.max
-                    if px != py { return px < py }
-                    if x.createdAt != y.createdAt { return (x.createdAt ?? .distantPast) < (y.createdAt ?? .distantPast) }
-                    return x.id.uuidString < y.id.uuidString
-                }
-                var index = 0
-                if let after {
-                    guard let i = siblings.firstIndex(where: { $0.id == after }) else { throw Abort(.badRequest, reason: "invalid_after_project") }
-                    index = i + 1
-                }
-                return try await ProjectStateService(user: user, db: tx).position(projectID, ProjectPositionRequest(index: index))
+            let client = try await OAuthClient.find(grant.clientID, on: db)?.name
+            let connection = grant.name ?? client ?? ""
+            return try await db.transaction { tx -> JSONValue in
+                let service = ProjectPriorityService(user: user, db: tx)
+                try await service.move(projectID, group: group, after: after, actor: .connection(connection))
+                guard let entry = try await service.entries(only: Set(grant.effectiveProjects))[projectID] else { throw Abort(.notFound) }
+                return .object(["projectID": .string(projectID.uuidString), "priorityGroup": .string(entry.group.rawValue),
+                    "priorityRank": .number(Double(entry.rank)), "priorityInherited": .bool(entry.inherited)])
             }
-            return .object(["id": .string(dto.id.uuidString), "version": .number(Double(dto.version)),
-                "position": dto.position.map { .number(Double($0)) } ?? .null])
         case "update_criterion":
             let id = try uuid(a["criterionID"])
             guard let raw = a["text"].string else { throw Abort(.badRequest, reason: "invalid_text") }

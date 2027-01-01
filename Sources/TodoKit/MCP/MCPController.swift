@@ -252,6 +252,7 @@ struct MCPController: RouteCollection {
         }
         switch name {
         case "list_projects":
+            let places = try await ProjectPriorityService(user: user, db: db).entries(only: Set(grant.effectiveProjects))
             var result: [JSONValue] = []
             for id in grant.effectiveProjects {
                 do {
@@ -259,7 +260,10 @@ struct MCPController: RouteCollection {
                     result.append(.object(["id": .string(try p.requireID().uuidString), "name": .string(p.name),
                         "version": .number(Double(p.version)),
                         "description": p.details.map { .string($0) } ?? .null, "color": p.color.map { .string($0) } ?? .null,
-                        "parentID": p.parentID.flatMap { grant.effectiveProjects.contains($0) ? .string($0.uuidString) : nil } ?? .null]))
+                        "parentID": p.parentID.flatMap { grant.effectiveProjects.contains($0) ? .string($0.uuidString) : nil } ?? .null,
+                        "priorityGroup": places[id].map { .string($0.group.rawValue) } ?? .null,
+                        "priorityRank": places[id].map { .number(Double($0.rank)) } ?? .null,
+                        "priorityInherited": places[id].map { .bool($0.inherited) } ?? .null]))
                 }
                 catch let e as any AbortError where e.status == .notFound { continue }
             }
