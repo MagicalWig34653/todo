@@ -90,7 +90,7 @@ Jedes Konto hat seine **eigene** Liste über die Projekte, die es sieht. Vaty ka
 - `project_user_state` (vorhanden, eine Zeile je Konto und Projekt) bekommt `priority_group` (`first`, `important`, `background`, `paused`) und `priority_rank`. Leer bedeutet: wie das Oberprojekt, sonst Ende von „Nebenbei“.
 - Neue Tabelle `project_priority_changes` (Konto, Projekt, vorher, nachher, Person oder Verbindung, Zeit). Bewusst **nicht** im Projekt-Aktivitätsfeed: Den sehen alle mit Zugriff, die Liste ist aber persönlich.
 - Ein Verschieben heißt „Projekt X in Abschnitt Y hinter Projekt Z“. Ist Z inzwischen woanders, antwortet der Server mit Konflikt. Schreiben läuft wie heute unter der gemeinsamen Sperre.
-- Startbestand: einmalig aus der heutigen Tabelle in `BRIEFING.md` eingetragen, danach von Lino in der Liste geprüft. **Die heutige Stufe 3 (z. B. thermoctl, Todolino, Cluster Manager) hat keinen eigenen Abschnitt und kommt unter „Wichtig“**, zusammen mit Stufe 2. Lückenfüller kommen unter „Nebenbei“, Stufe 5 unter „Pausiert“.
+- Startbestand: einmalig aus der heutigen Tabelle in `BRIEFING.md` eingetragen, danach von Lino in der Liste geprüft. **Die heutige Stufe 3 hat keinen eigenen Abschnitt und kommt unter „Wichtig“**, zusammen mit Stufe 2. Lückenfüller kommen unter „Nebenbei“, Stufe 5 unter „Pausiert“.
 
 ## MCP (dieselben Daten)
 
