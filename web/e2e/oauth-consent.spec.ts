@@ -152,6 +152,17 @@ test('consent page renders cleanly in all sizes and themes', async () => {
 	await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
 	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 	expect(overflow).toBeLessThanOrEqual(0);
+	// Neither a button text nor the logo and name may stick out of their surface.
+	const clipped = await page.evaluate(() => {
+		const screen = document.querySelector('.screen')!.getBoundingClientRect();
+		const outside = [...document.querySelectorAll('.screen > :not(.dots)')].filter((e) => {
+			const box = e.getBoundingClientRect();
+			return box.left < screen.left || box.right > screen.right;
+		});
+		const tight = [...document.querySelectorAll('.bar .btn')].filter((e) => e.scrollWidth > e.clientWidth);
+		return [...outside, ...tight].map((e) => e.textContent || e.tagName);
+	});
+	expect(clipped).toEqual([]);
 	await shot('consent-light-200pct');
 	await page.evaluate(() => (document.documentElement.style.fontSize = ''));
 	await page.emulateMedia({ colorScheme: 'light' });
