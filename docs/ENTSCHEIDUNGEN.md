@@ -3,6 +3,7 @@
 ## Inhalt
 
 - [Bestätigte Nutzervorgaben](#bestätigte-nutzervorgaben)
+- [02.01.2027: Die PWA heißt nach dem Commit, beide Architekturen liefern dieselben Dateien (Karte 083F5DF1)](#02012027-die-pwa-heißt-nach-dem-commit-beide-architekturen-liefern-dieselben-dateien-karte-083f5df1)
 - [Passwortwechsel und Passkey-Widerruf beenden die anderen Sitzungen (31.12.2026, Karte 43C53D00)](#31122026-passwortwechsel-und-passkey-widerruf-beenden-die-anderen-sitzungen-karte-43c53d00)
 - [Fragen und Reviews zum Vorladen ankündigen (27.12.2026, Karte 48E56CE8)](#27122026-fragen-und-reviews-zum-vorladen-ankündigen-karte-48e56ce8)
 - [Arbeitsannahmen, noch keine endgültigen Nutzerentscheidungen](#arbeitsannahmen-noch-keine-endgültigen-nutzerentscheidungen)
@@ -162,6 +163,13 @@
 - Jeder gescheiterte Ladevorgang steht mit `app/LoadFailed.svelte` am Ort des Inhalts („Erneut versuchen“); die allgemeine Meldung oben entfällt dann.
   Grund: vorher sah derselbe Fehler je nach Seite anders aus und stand doppelt. Konflikte und Meldungen in Dialogen bleiben.
 - Ohne geladene Daten keine Aussage („Keine verbunden“, „nichts geteilt“), sondern Platzhalter oder Fehler.
+
+## 02.01.2027: Die PWA heißt nach dem Commit, beide Architekturen liefern dieselben Dateien (Karte 083F5DF1)
+
+- Anlass: `version.name` war die Bauzeit, jede Architektur baut die PWA selbst. `version.json`, `index.html` und `service-worker.js` unterschieden sich; Kopien auf amd64 und arm64 hätten den Service Worker immer neu installiert (erwartet, nicht am laufenden Betrieb nachgestellt).
+- Entscheidung: `version.name` = Commit (Build-Argument `APP_COMMIT`), gewählt statt „PWA einmal bauen“, weil das Dockerfile und die getrennten nativen Läufe bleiben. Ohne das Argument (lokaler Bau) bleibt die Bauzeit.
+- Gate: `docker-publish.yml`, Job `same-web-files`, vergleicht `/srv/web` beider Images (`scripts/same-web-files.sh`), auch im Probelauf (`workflow_dispatch`). Bei Abweichung wird kein Tag gesetzt. Auf Pull Requests läuft nur der Offline-Test des Skripts und des Workflows (Stufe full).
+- Folge: Jedes neue Image bedeutet eine neue App-Version, auch wenn sich in `web/` nichts geändert hat; der Browser lädt die App-Hülle dann einmal neu.
 
 ## Bestätigte Nutzervorgaben
 

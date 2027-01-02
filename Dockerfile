@@ -4,6 +4,9 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web ./
+# Every architecture builds the PWA itself: name the build after the commit, not after the build time, so that the files are
+# the same on all of them (card 083F5DF1). The workflow passes it; a local build without it keeps the build time.
+ARG APP_COMMIT
 RUN npm run build
 
 FROM swift:6.2-noble AS build

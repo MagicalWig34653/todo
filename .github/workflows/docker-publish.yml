@@ -69,6 +69,7 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           load: true
+          build-args: APP_COMMIT=${{ github.sha }}
           tags: todo-smoke:${{ matrix.pair }}
           provenance: false
           sbom: false
@@ -130,6 +131,7 @@ jobs:
         with:
           context: .
           platforms: ${{ matrix.platform }}
+          build-args: APP_COMMIT=${{ github.sha }}
           labels: |
             ${{ steps.meta.outputs.labels }}
             org.todolino.changes=${{ env.IMAGE_CHANGES }}
