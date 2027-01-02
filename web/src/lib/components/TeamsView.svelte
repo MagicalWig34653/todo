@@ -221,7 +221,7 @@
 			{#if me && selected.founderID !== me}
 				{#if confirm?.kind === 'leave'}
 					<div class="bg-muted/60 flex flex-wrap items-center gap-2 rounded-md p-2 text-sm" data-testid="team-leave-confirm">
-						<span class="flex-1">{t('teams.leaveConfirm', { name: selected.name })}</span>
+						<span class="basis-full">{t('teams.leaveConfirm', { name: selected.name })}</span>
 						<Button size="sm" variant="destructive" waits onclick={() => withdraw({ teamID: selected.id, userID: me }, t('teams.left'))}>{t('teams.leaveYes')}</Button>
 						<Button size="sm" variant="ghost" onclick={() => (confirm = null)}>{t('common.cancel')}</Button>
 					</div>

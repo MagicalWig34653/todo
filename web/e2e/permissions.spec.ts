@@ -228,6 +228,8 @@ test('team invitation: badge, accept, decline, leave', async () => {
 
 	// Leaving needs no team administration and removes the shared project again.
 	await b.getByTestId('team-leave').click();
+	// Card 29BFB96C: contributions stay with the name; own comments can only be removed beforehand.
+	await expect(b.getByTestId('team-leave-confirm')).toContainText('Deine Kommentare und Dateien bleiben dort mit deinem Namen stehen. Kommentare, die weg sollen, lösche bitte vorher. Später kann das nur noch, wer das Projekt verwaltet.');
 	await b.getByTestId('team-leave-confirm').getByRole('button', { name: 'Verlassen' }).click();
 	await expect(b.getByTestId('team-item')).toHaveCount(0);
 	await b.reload();

@@ -6,6 +6,13 @@
 - Geprüft lokal (ohne Docker, nur amd64): `scripts/test-same-web-files.sh` erst rot, dann grün. Zwei Bauten ohne Commit: 9 von 276 Dateien verschieden; zwei Bauten mit gleichem `APP_COMMIT`: 276 gleich. `svelte-check` 0 Fehler.
 - CI, echter Vergleich amd64 gegen arm64 (Probelauf `docker-publish.yml`, f-2ee9ed9e): grün in Lauf 53280545629 (`59dd5057d`); Gegenprobe ohne Fix: Lauf 53280542920 (`741e4bf4c`). PR #488.
 
+## 02.01.2027: Texte zu Export, Bestätigungsmail und „Team verlassen“ (Karte `29BFB96C`, f-bcc8c9c8; Branch `brain/plain-texts-29bfb96c`; Server und PWA; kein Deploy)
+
+- Neu: die drei Sätze in `de-settings.ts`, `de.ts` und `MailTemplates.swift`; Tasten im Dialog unter dem Text.
+- Geprüft: neue Tests zuerst rot, dann grün (MailTests 30/30, account-lock 7/7, permissions 8/8, voice-privacy 6/6, vitest 2893/2893); echter Durchlauf mit lokalem Server und Test-Postfach.
+- Bilder: `docs/belege/29BFB96C/`. Entscheidungen: `docs/ENTSCHEIDUNGEN.md`.
+- Offen: PR nicht gemergt, kein Deploy.
+
 ## 31.12.2026: Zielwahl und Aktionspunkte im Deploy-Reiter (`5AE9131E`, f-82d7027d)
 
 - Basis `458702228`, Branch `brain/deploy-prod-5ae9131e`. Geprüft: #458 und #460 sind gemergt, kein offener PR für dieselbe Änderung.

@@ -42,7 +42,7 @@ enum MailTemplates {
         let title = "E-Mail-Adresse bestätigen"
         let paragraphs = ["Bitte bestätige, dass diese Adresse zu deinem Todolino-Konto gehört. Erst danach verwendet Todolino sie für Nachrichten."]
         let notes = ["Der Link gilt bis \(germanDate(expiresAt)) und kann nur einmal verwendet werden.",
-                     "Wenn du das nicht angefordert hast, ignoriere diese Nachricht. Ohne Bestätigung wird nichts gespeichert."]
+                     "Wenn du das nicht angefordert hast, ignoriere diese Nachricht. Ohne Bestätigung wird deine Adresse nicht verwendet und nach wenigen Tagen gelöscht."]
         return RenderedMail(subject: "Todolino: E-Mail-Adresse bestätigen",
                             text: text(title: title, paragraphs: paragraphs + ["Bestätigungslink:"], link: link, notes: notes),
                             html: html(title: title, paragraphs: paragraphs, link: link, linkLabel: "Adresse bestätigen", notes: notes))

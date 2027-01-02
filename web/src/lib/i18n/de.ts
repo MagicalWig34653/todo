@@ -1336,7 +1336,7 @@ export const de = {
 	'teams.founderLocked': 'Gründungsmitglied: behält die Administration und bleibt im Team.',
 	'teams.accepted': 'Du bist jetzt im Team.',
 	'teams.leave': 'Team verlassen',
-	'teams.leaveConfirm': 'Das Team „{name}“ verlassen? Projekte, die nur über dieses Team mit dir geteilt sind, siehst du dann nicht mehr.',
+	'teams.leaveConfirm': 'Das Team „{name}“ verlassen? Projekte, die nur über dieses Team mit dir geteilt sind, siehst du dann nicht mehr. Deine Kommentare und Dateien bleiben dort mit deinem Namen stehen. Kommentare, die weg sollen, lösche bitte vorher. Später kann das nur noch, wer das Projekt verwaltet.',
 	'teams.leaveYes': 'Verlassen',
 	'teams.removeConfirm': '{name} aus dem Team entfernen?',
 	'teams.removeYes': 'Entfernen',

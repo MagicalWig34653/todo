@@ -2144,6 +2144,14 @@ Entscheidungen bei der Umsetzung (Begründung):
 - Automatische Sicherung nur mit `DB_CONTAINER`: die Datenbank ist extern, ohne Container auf dem Server kommt `backup-db.sh` nicht heran. Ohne die Variable bleibt die bisherige Nachfrage; `--yes` läuft wie bisher ohne Sicherung weiter.
 - `settings.sh` „Anwenden“ nutzt `--redeploy`: nur die Einstellungen, ohne neue Skripte oder neuen Tag.
 
+## 02.01.2027: Texte zu Export, Bestätigungsmail und „Team verlassen“ (Karte 29BFB96C, f-bcc8c9c8)
+
+- Drei Texte sagen jetzt, was passiert: was der Export nicht enthält und wo es die volle Auskunft gibt, dass eine unbestätigte Adresse nach wenigen Tagen gelöscht wird, dass Beiträge beim Verlassen eines Teams mit Namen bleiben.
+- Die Bitte, vorher zu löschen, nennt nur Kommentare, nicht Dateien. Grund: nur für eigene Kommentare gibt es eine Löschen-Taste.
+- Im Dialog „Team verlassen“ stehen die Tasten unter dem Text. Grund: neben dem längeren Text blieb auf dem Handy nur eine schmale Spalte.
+- Kein TestFlight-Build: Die Apple-App zeigt keinen der drei Texte, alles liegt in Server und PWA.
+- Bilder vorher/nachher: `docs/belege/29BFB96C/`.
+
 ## 31.12.2026: Passwortwechsel und Passkey-Widerruf beenden die anderen Sitzungen (Karte 43C53D00)
 
 - Entscheidung: Beides löscht alle anderen Sitzungen des Kontos, die eigene bleibt. OAuth-/MCP-Verbindungen und gekoppelte Rechner bleiben und werden in der PWA genannt. Einzelheiten und Gründe: [ADR 0010, Nachtrag](adr/0010-recovery.md).
