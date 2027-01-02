@@ -25,6 +25,8 @@ final class SignOutFollowUpTests: XCTestCase {
     /// One account, signed in twice: in the browser and on a phone that registered for push and for calls.
     private static func make() async throws -> Fixture {
         let t = try await TestApp.make(password: true)
+        // Calls are refused during quiet hours, so the run must not depend on the time of day.
+        t.app.callQuietHours.now = { CallTests.berlin(14, 0) }
         let cfg = PushTests.config()
         t.app.settings.apns = cfg
         let mock = MockAPNs()
