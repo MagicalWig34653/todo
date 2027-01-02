@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { ModeTag, ZergFacts, ZergSurface } from '#lib/components/ui/task-mode/index.js';
-	import { contextMenu } from '#lib/contextMenu.js';
+	import { contextMenu, type Point } from '#lib/contextMenu.js';
 	import { LockNote } from '#lib/components/ui/lock-note/index.js';
 	import { needSentence } from '#lib/lockSentences.js';
 	import { prefetchTask } from '#lib/cardData.js';
@@ -350,6 +350,7 @@
 	// ---- a card as one surface ----------------------------------------------------------------------------------
 	/** Card whose menu is open: from its key, a right click or a long press. */
 	let menuFor = $state<string | null>(null);
+	let menuAt = $state<Point | null>(null);
 	let pressTimer: ReturnType<typeof setTimeout> | null = null;
 	/** The click that ends a long press must not open the card behind its menu. */
 	let pressed = false;
@@ -451,6 +452,7 @@
 			<TaskMenu
 				{task}
 				bind:open={() => menuFor === task.id, (open) => (menuFor = open ? task.id : null)}
+				bind:at={() => (menuFor === task.id ? menuAt : null), (at) => { if (menuFor === task.id) menuAt = at; }}
 				{canEdit}
 				{needEdit}
 				onopen={() => onopen(task, visible(lane))}
@@ -593,7 +595,7 @@
 						in:fade={{ duration: motionMs(200) }}
 						data-testid="board-card-motion"
 						onclick={(e) => openCard(e, task, lane)}
-						{@attach contextMenu(() => (menuFor = task.id))}
+						{@attach contextMenu((at) => ((menuAt = at), (menuFor = task.id)))}
 						onpointerdown={(e) => pressStart(e, task)}
 						onpointerup={pressEnd}
 						onpointercancel={pressEnd}

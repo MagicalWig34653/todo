@@ -22,7 +22,7 @@
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Star from '@lucide/svelte/icons/star';
 	import Users from '@lucide/svelte/icons/users';
-	import { contextMenu } from '#lib/contextMenu.js';
+	import { contextMenu, type Point } from '#lib/contextMenu.js';
 	import { can, isOwner, roleOf } from '#lib/access.js';
 
 	interface Props {
@@ -48,6 +48,7 @@
 	let mode = $state<Mode>('none');
 	let text = $state('');
 	let menuOpen = $state(false);
+	let menuAt = $state<Point | null>(null);
 
 	const project = $derived(node.project);
 	const collapsed = $derived(!!workspace.collapsed[project.id]);
@@ -221,7 +222,7 @@
 			ui.dragProjectID === project.id && 'opacity-50'
 		)}
 		use:fitRow
-		{@attach contextMenu(() => (menuOpen = true))}
+		{@attach contextMenu((at) => ((menuAt = at), (menuOpen = true)))}
 		draggable={flat ? undefined : 'true'}
 		data-drop-zone={zone ?? undefined}
 		ondragstart={(e) => {
@@ -271,6 +272,7 @@
 			label={t('projects.menu', { name: project.name })}
 			align="end"
 			bind:open={menuOpen}
+			bind:at={menuAt}
 			class="text-muted-foreground hover:bg-background/70 hidden size-7 shrink-0 items-center justify-center rounded-md [@media(hover:none)]:inline-flex group-hover:inline-flex group-focus-within:inline-flex aria-expanded:inline-flex"
 		>
 			{#snippet trigger()}<Ellipsis class="size-4" aria-hidden="true" />{/snippet}

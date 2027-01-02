@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { cn } from '#lib/utils.js';
 	import { placePanel } from '#lib/floating.js';
+	import type { Point } from '#lib/contextMenu.js';
 
 	/**
 	 * Button plus a floating panel. The panel is `position: fixed` so it is not clipped by scrolling containers
@@ -15,6 +16,7 @@
 		beside = false,
 		title,
 		open = $bindable(false),
+		at = $bindable(null),
 		class: className,
 		panelClass,
 		testid
@@ -28,6 +30,8 @@
 		/** Tooltip of the trigger. */
 		title?: string;
 		open?: boolean;
+		/** Right click: the panel opens at this point instead of at the trigger. Cleared on close. */
+		at?: Point | null;
 		class?: string;
 		panelClass?: string;
 		testid?: string;
@@ -57,13 +61,17 @@
 
 	function place() {
 		if (!button || !panel) return;
-		const r = button.getBoundingClientRect();
+		const r = at ? new DOMRect(at.x, at.y, 0, 0) : button.getBoundingClientRect();
 		const vv = window.visualViewport;
 		const viewport = { width: document.documentElement.clientWidth, height: Math.min(window.innerHeight, vv?.height ?? Infinity) };
 		const border = panel.offsetHeight - panel.clientHeight;
-		const p = placePanel(r, { width: panel.offsetWidth, height: panel.scrollHeight + border }, viewport, { align, beside, gap: beside ? 10 : undefined });
+		const p = placePanel(r, { width: panel.offsetWidth, height: panel.scrollHeight + border }, viewport, at ? { gap: 0 } : { align, beside, gap: beside ? 10 : undefined });
 		pos = { top: p.top, left: p.left, maxHeight: p.maxHeight, maxWidth: p.maxWidth, placed: true };
 	}
+
+	$effect(() => {
+		if (!open) at = null;
+	});
 
 	$effect(() => {
 		if (!open || !button || !panel) return;

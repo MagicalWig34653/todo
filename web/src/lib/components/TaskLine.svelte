@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { contextMenu } from '#lib/contextMenu.js';
+	import { contextMenu, type Point } from '#lib/contextMenu.js';
 	import { prefetchTask } from '#lib/cardData.js';
 	import type { ComponentProps, Snippet } from 'svelte';
 	import { api, type Task, type TaskStatus } from '#lib/api.js';
@@ -48,6 +48,7 @@
 
 	let deleting = $state(false);
 	let menuOpen = $state(false);
+	let menuAt = $state<Point | null>(null);
 	let confirmDelete = $state(false);
 	const done = $derived(task.status === 'done');
 	const chips = $derived(pt ?? task.planning);
@@ -90,7 +91,7 @@
 	{@attach prefetchTask(task.id)}
 	class="group/row surface-module relative min-w-0 rounded-xl border border-transparent p-[min(0.75rem,12px)] transition-colors hover:border-foreground/20"
 	data-testid={testid}
-	{@attach contextMenu(() => (menuOpen = true))}
+	{@attach contextMenu((at) => ((menuAt = at), (menuOpen = true)))}
 	onpointerdown={pressStart}
 	onpointerup={pressEnd}
 	onpointercancel={pressEnd}
@@ -136,7 +137,7 @@
 			{/if}
 			{@render trailing?.()}
 		</div>
-		<TaskMenu {task} bind:open={menuOpen} {canEdit} {needEdit} onopen={openCard} onstatus={setStatus} ondelete={() => (confirmDelete = true)} />
+		<TaskMenu {task} bind:open={menuOpen} bind:at={menuAt} {canEdit} {needEdit} onopen={openCard} onstatus={setStatus} ondelete={() => (confirmDelete = true)} />
 	</div>
 
 	{#if hasChips && chips && chipsBelow}
