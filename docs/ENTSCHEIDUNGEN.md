@@ -255,6 +255,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - `docs-site/privacy-check.mjs` bricht den Bau ab, wenn ein gesperrter Begriff in der Seite steht. Die Begriffe liegen nur als SHA-256 vor; Bilder prüft er nicht.
 - Die Telefon-API liefert den Hinweis als `localOnlyNotice`/`localOnlyNoticeText`. Die alten Feldnamen sendet der Server weiter mit, weil installierte Apple-Apps sie lesen; sie stehen nicht mehr im Vertrag und entfallen, sobald die Apps umgestellt sind.
 - Git-Historie wird nicht umgeschrieben; Code, Tests und unveröffentlichte Doku bleiben unverändert.
+- Nachtrag 02.01.2027: Die Bundle-IDs der Apple-Apps (und Pfade mit dem Benutzernamen des Betreibers) bleiben stehen. Grund: Bundle-IDs sind echte technische Kennungen, weder Kunde noch dritte Person noch Serveradresse, auch wenn sich aus ihnen die Domain erraten lässt.
 
 ## Pages in zwei Jobs, E2E-Schleifen in CI (04.12.2026, Karten 92FA980D und EDE35954)
 
