@@ -127,10 +127,11 @@ test('list row: right click and keyboard open the card menu and its actions work
 	const title = 'Einladungen schreiben';
 	const pointer = await rightClickAtPointer(a, listRow(a, title).getByTestId('task-title'), cardMenu(a, title));
 	await shoot(a, 'list-row', pointer);
-	// A second right click while the menu is open moves it to the new point.
+	// A second right click while the menu is open moves it to the new point (upwards: the menu covers the rows below).
 	await a.keyboard.press('Escape');
-	await rightClickAtPointer(a, listRow(a, title).getByTestId('task-title'), cardMenu(a, title));
 	await rightClickAtPointer(a, listRow(a, 'Getränke bestellen').getByTestId('task-title'), cardMenu(a, 'Getränke bestellen'));
+	await rightClickAtPointer(a, listRow(a, title).getByTestId('task-title'), cardMenu(a, title));
+	await expect(cardMenu(a, 'Getränke bestellen')).toBeHidden();
 	await a.keyboard.press('Escape');
 	// "⋯" still opens at the button, also after a right click.
 	const more = listRow(a, title).getByTestId('task-menu');
