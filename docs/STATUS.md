@@ -384,6 +384,7 @@
 - Nach der Abnahme f-fda215bc (31.12.2026) behoben: Haupttaste auf nicht eingerichtetem System, Fehlermeldung am Feld beim Wiederherstellen, Wortlaut zum Code aus dem Link und auf „Über Todolino“. Offen: die alte Zustimmungsseite (Frage ans Brain).
 - Zustimmung im neuen Design (31.12.2026, f-d71c30eb): eine Seite (`ConsentPage.swift`, `/oauth/authorize`), `/consent` entfernt; hell, dunkel und creme wie in der App gewählt. Nachweis: `web/e2e/oauth-consent.spec.ts`, Bilder im CI-Artefakt des Jobs „Connections with sub-projects“.
 - Zustimmung bei 200 % Schrift (02.01.2027, f-9150698a): Tastentexte und Logo ragen auf dem Handy nicht mehr heraus (Tasten und Kopf brechen um). Nachweis: Prüfung in `web/e2e/oauth-consent.spec.ts` („renders cleanly in all sizes and themes“), lokal vorher rot, nachher grün.
+- Zustimmung, Nacharbeit (02.01.2027, f-9150698a): Netzausfall, Serverfehler und ungültige Anfrage sagen, was zu tun ist, die Tasten bleiben bedienbar; Projektliste ohne eigenen Scrollkasten. Nachweis: `web/e2e/oauth-consent.spec.ts` („a failed request says what to do next“).
 
 ## 23.12.2026: Ohne Ladezeiten und ohne Springen (Karte `2ECC9F8C`, f-f07ce472, Branch `brain/pwa-instant-2ecc9f8c`; kein Deploy)
 
