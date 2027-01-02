@@ -2,7 +2,7 @@
 
 ## Checkpoint 02.01.2027 – Gleiche App-Dateien je Architektur (`083F5DF1`, f-919bb6ec)
 
-Fix und Gate auf `brain/same-version-083f5df1`. Nächster Schritt: vom Mac pushen, Probelauf `docker-publish.yml` auf dem Branch, PR, bei grüner CI mergen. Stand in [STATUS](STATUS.md).
+Fix und Gate in PR #488, Vergleich in der CI belegt. Nächster Schritt: bei grüner PR-CI mergen. Stand in [STATUS](STATUS.md).
 
 ## Checkpoint 31.12.2026 – Zielwahl und Aktionspunkte im Deploy-Reiter (`5AE9131E`, f-82d7027d)
 

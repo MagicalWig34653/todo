@@ -4,7 +4,7 @@
 
 - Stand: PWA-Version = Commit (`APP_COMMIT`), Vergleich beider Images als Gate in `docker-publish.yml`. Gründe: `docs/ENTSCHEIDUNGEN.md`.
 - Geprüft lokal (ohne Docker, nur amd64): `scripts/test-same-web-files.sh` erst rot, dann grün. Zwei Bauten ohne Commit: 9 von 276 Dateien verschieden; zwei Bauten mit gleichem `APP_COMMIT`: 276 gleich. `svelte-check` 0 Fehler.
-- Offen: Push, PR und grüne CI; Probelauf von `docker-publish.yml` auf dem Branch (echter Vergleich amd64 gegen arm64).
+- CI, echter Vergleich amd64 gegen arm64 (Probelauf `docker-publish.yml`, f-2ee9ed9e): grün in Lauf 53280545629 (`59dd5057d`); Gegenprobe ohne Fix: Lauf 53280542920 (`741e4bf4c`). PR #488.
 
 ## 31.12.2026: Zielwahl und Aktionspunkte im Deploy-Reiter (`5AE9131E`, f-82d7027d)
 
