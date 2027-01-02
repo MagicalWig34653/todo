@@ -11,6 +11,8 @@ const status = async (page: Page) => (await page.request.get('/v1/me')).status()
 test('changing the password asks for the old one and signs out the other browser', async ({ browser, page }) => {
 	test.skip(browser.browserType().name() !== 'chromium', 'passkey needs the Chromium CDP virtual authenticator');
 	const shots = process.env.E2E_PICTURES;
+	// Each state is taken at three widths in both schemes, which alone takes most of the usual half minute.
+	test.setTimeout(180_000);
 	const cdp = await page.context().newCDPSession(page);
 	await cdp.send('WebAuthn.enable');
 	await cdp.send('WebAuthn.addVirtualAuthenticator', {
