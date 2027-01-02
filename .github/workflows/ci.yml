@@ -700,6 +700,8 @@ jobs:
         run: scripts/test-placement.sh
       - name: Image smoke gate (red smoke exits 1, order smoke, CI wait, push)
         run: scripts/test-image-smoke.sh
+      - name: Same app files per architecture (offline)
+        run: scripts/test-same-web-files.sh
       - name: Key paste in a real terminal (tmux, real whiptail, 27-line RSA key)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq tmux whiptail

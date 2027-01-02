@@ -14,7 +14,7 @@ if [ $rc -eq 1 ]; then echo "ok: platform mismatch is red"; else echo "FAIL: pla
 wf="$here/../.github/workflows/docker-publish.yml"
 smoke="$(grep -n 'run: scripts/image-smoke.sh' "$wf" | head -1 | cut -d: -f1)"; ci="$(grep -n 'run: scripts/wait-for-ci.sh' "$wf" | head -1 | cut -d: -f1)"; push="$(grep -n 'push-by-digest' "$wf" | head -1 | cut -d: -f1)"
 if [ -n "$smoke" ] && [ -n "$ci" ] && [ -n "$push" ] && [ "$smoke" -lt "$ci" ] && [ "$ci" -lt "$push" ]; then echo "ok: smoke, then CI wait, then push"; else echo "FAIL: gate order in docker-publish.yml"; fail=1; fi
-grep -q 'value=latest' "$wf" && grep -q 'type=edge' "$wf" && grep -q 'needs: build' "$wf" || { echo "FAIL: tags/needs in docker-publish.yml"; fail=1; }
+grep -q 'value=latest' "$wf" && grep -q 'type=edge' "$wf" && grep -q 'needs: \[build, same-web-files\]' "$wf" || { echo "FAIL: tags/needs in docker-publish.yml"; fail=1; }
 if [ -n "${SMOKE_GREEN_IMAGE:-}" ]; then
   if "$here/image-smoke.sh" "$SMOKE_GREEN_IMAGE" ${SMOKE_GREEN_PLATFORM:-}; then echo "ok: smoke on $SMOKE_GREEN_IMAGE is green"; else echo "FAIL: smoke on $SMOKE_GREEN_IMAGE must be green"; fail=1; fi
 fi
