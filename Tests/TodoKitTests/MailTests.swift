@@ -144,6 +144,15 @@ final class MailTests: XCTestCase {
         XCTAssertFalse((r.subject + r.text + r.html).contains("Recovery-Code"))
     }
 
+    // Card 29BFB96C: the address is kept until a few days after the link expires, so the mail says so.
+    func testVerificationMailSaysWhatHappensToAnUnconfirmedAddress() {
+        let m = MailTemplates.verifyEmail(link: "https://x.example/confirm-email#token=t", expiresAt: Date())
+        for body in [m.text, m.html] {
+            XCTAssertTrue(body.contains("Ohne Bestätigung wird deine Adresse nicht verwendet und nach wenigen Tagen gelöscht."))
+            XCTAssertFalse(body.contains("nichts gespeichert"))
+        }
+    }
+
     // MARK: Confirmation flow
 
     func testStatusWithoutAddress() async throws {

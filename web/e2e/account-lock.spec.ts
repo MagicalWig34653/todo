@@ -161,6 +161,9 @@ test('the last administrator cannot anonymize their own account', async () => {
 test('C downloads the export, then anonymizes themselves in two steps', async () => {
 	await api(c, 'post', '/v1/projects', { name: 'Cleos Projekt' });
 	await c.goto('/settings/data');
+	// Card 29BFB96C: the panel names what the file lacks and who gives full access.
+	await expect(c.getByText('Nicht enthalten sind auch Dateien, Profilbild, Geräte, Verbindungen, GitHub-Daten und Beiträge in Projekten, auf die du keinen Zugriff mehr hast.')).toBeVisible();
+	await expect(c.getByText('Eine vollständige Auskunft bekommst du beim Betreiber dieses Servers.')).toBeVisible();
 	const download = c.waitForEvent('download');
 	await c.getByTestId('data-export').click();
 	const file = await download;

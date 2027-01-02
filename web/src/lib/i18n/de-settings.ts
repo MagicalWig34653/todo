@@ -225,7 +225,7 @@ export const deSettings = {
 	'error.confirmation_required': 'Bitte bestätige das ausdrücklich.',
 	'error.export_too_large': 'Deine Daten sind für einen Export in einer Datei zu groß (über 20 MiB). Wende dich an einen Administrator.',
 	'settings.data.export.title': 'Daten exportieren',
-	'settings.data.export.text': 'Lädt eine Datei (JSON) mit deinem Konto, deinen Projekten und Aufgaben, deinen Kommentaren und Labels herunter. Passwörter, Passkeys und Zugangsdaten sind nicht enthalten.',
+	'settings.data.export.text': 'Lädt eine Datei (JSON) mit deinem Konto, deinen Projekten und Aufgaben, deinen Kommentaren und Labels herunter. Passwörter, Passkeys und Zugangsdaten sind nicht enthalten. Nicht enthalten sind auch Dateien, Profilbild, Geräte, Verbindungen, GitHub-Daten und Beiträge in Projekten, auf die du keinen Zugriff mehr hast. Eine vollständige Auskunft bekommst du beim Betreiber dieses Servers.',
 	'settings.data.export.button': 'Export herunterladen',
 	'settings.data.export.busy': 'Wird erstellt …',
 	'settings.data.export.done': 'Der Export wurde heruntergeladen.',
