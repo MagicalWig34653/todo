@@ -38,6 +38,7 @@
 - Abgemeldete Telefone bekommen keine Mitteilungen und Anrufe mehr; Passwortformular unter Anmeldung mit altem Passwort; unbenutzte Kopplungscodes verfallen. Migration `AddPushDeviceSession`. ADR 0010, Nachtrag.
 - Tests: `SignOutFollowUpTests`, `web/e2e/password-change.spec.ts` (erst rot). Die Apple-App ist unverändert.
 - 02.01.2027 (f-70a0dee9): Diff erneut auf Sicherheit geprüft. Selbst-Abmelden am Telefon deckt die App (Push abmelden, VoIP-Gerät widerrufen), alte Zeilen ohne Sitzung brauchen dafür nichts im Server. CI war nur wegen eines 404 beim Ubuntu-Paketladen rot.
+- Nach der Abnahme (Branch `brain/password-form-eca2d9c1`): Passwortformular mit Wartezustand und nur einem Absenden, Fehler am betroffenen Feld, „Erneut versuchen“ bei Ladefehler, Hinweis mit Weg zum Einschalten. Tests `web/tests/passwordPage.test.ts` (erst rot), Bilder über `password-change.spec.ts`.
 
 ## 31.12.2026: Passwortwechsel und Passkey-Widerruf beenden die anderen Sitzungen (Karte `43C53D00`, f-8d4fef5e; Branch `brain/sessions-end-43c53d00`; Server und PWA; kein Deploy)
 
