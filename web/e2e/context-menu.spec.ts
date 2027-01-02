@@ -4,7 +4,7 @@ import { openView } from './support/project';
 // Right click and keyboard open the menus that already exist: project rows in the sidebar, board cards, list rows.
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   E2E_BASE_URL=... npx playwright test e2e/context-menu.spec.ts --project=chromium
-// SHOT_DIR=... additionally writes a light and a dark picture per place.
+// E2E_PICTURES=... additionally writes a light and a dark picture per place.
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 
 test.describe.configure({ mode: 'serial' });
@@ -39,7 +39,7 @@ const boardCard = (p: Page, title: string) => p.getByTestId('board-card').filter
 const listRow = (p: Page, title: string) => p.getByTestId('task-item').filter({ hasText: title });
 
 async function shoot(page: Page, name: string, pointer: { x: number; y: number }) {
-	const dir = process.env.SHOT_DIR;
+	const dir = process.env.E2E_PICTURES;
 	if (!dir) return;
 	// Screenshots have no mouse pointer: mark the clicked point and say what to look at.
 	await page.evaluate(({ x, y }) => {
