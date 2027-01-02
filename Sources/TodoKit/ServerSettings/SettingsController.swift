@@ -414,7 +414,7 @@ struct SettingsController: RouteCollection {
             return SettingsTestResult(ok: false, message: "Der APNs-Schlüssel kann kein Token signieren. Schlüssel prüfen.")
         }
         let adminID = try admin.requireID()
-        let devices = try await PushDevice.query(on: req.db).filter(\.$userID == adminID).filter(\.$revokedAt == nil).sort(\.$id).all()
+        let devices = try await PushDevice.reachable(of: adminID, on: req.db)
         guard !devices.isEmpty else {
             return SettingsTestResult(ok: true, message: "Die Konfiguration ist stimmig (Token signiert). Dein Konto hat kein registriertes Gerät, daher wurde nichts gesendet.")
         }

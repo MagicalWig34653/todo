@@ -558,7 +558,7 @@ struct PushTestCommand: AsyncCommand {
         guard context.isConfirmed(signature.yes) else { throw Abort(.badRequest, reason: "confirmation_required: pass --yes") }
         let app = context.application
         guard let sender = app.apnsSender else { throw Abort(.badRequest, reason: "push_disabled: set APNS_ENABLED=true and the APNS_* variables") }
-        let devices = try await PushDevice.query(on: app.db).filter(\.$userID == id).filter(\.$revokedAt == nil).sort(\.$id).all()
+        let devices = try await PushDevice.reachable(of: id, on: app.db)
         guard !devices.isEmpty else { throw Abort(.notFound, reason: "no_active_devices: the account has not registered a device") }
         for d in devices {
             let message = PushContent.testMessage(locale: d.locale)

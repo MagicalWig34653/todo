@@ -151,6 +151,8 @@ export const de = {
 	'error.invalid_prices': 'Die Preise sind ungültig: je Modell fünf Zahlen von 0 bis 10000, jede Kennung nur einmal.',
 	'error.project_cycle': 'Ein Projekt kann nicht in sich selbst oder ein eigenes Unterprojekt verschoben werden.',
 	'error.not_found': 'Nicht gefunden. Möglicherweise wurde es bereits gelöscht.',
+	'error.identity_rate_limited': 'Zu viele Versuche. Bitte warte eine Minute.',
+	'error.wrong_password': 'Das alte Passwort stimmt nicht.',
 	'error.passkey_cancelled': 'Der Vorgang wurde abgebrochen oder ist auf diesem Gerät nicht möglich.',
 	'error.passkey_unsupported': 'Dieser Browser unterstützt keine Passkeys.',
 	'error.board_changed': 'Die Spalte wurde zwischenzeitlich geändert. Die aktuelle Fassung wurde geladen.',

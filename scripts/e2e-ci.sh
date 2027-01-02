@@ -119,6 +119,7 @@ for entry in "$@"; do
     BACKEND_ENV=""
     { [ "$spec" = assistant-chat ] || [ "$spec" = assistant-route ]; } && BACKEND_ENV="-e ANTHROPIC_API_KEY=e2e-test-key -e ANTHROPIC_BASE_URL=http://127.0.0.1:18089"
     { [ "$spec" = phone-call ] || [ "$spec" = phone-entry ] || [ "$spec" = voice-local-only ]; } && BACKEND_ENV="-e OPENAI_API_KEY=e2e-test-key -e TODO_OPENAI_BASE_URL=http://127.0.0.1:18091 -p 127.0.0.1:18092:18092"
+    [ "$spec" = password-change ] && BACKEND_ENV="-e PASSWORD_LOGIN_ENABLED=true"
     [ "$spec" = voice-settings ] && BACKEND_ENV="-e OPENAI_API_KEY=e2e-test-key -e TODO_TTS_VOICE=nova"
     [ "$spec" = voice-local-only-locked ] && BACKEND_ENV="-e TODO_VOICE_LOCAL_ONLY_PROJECTS=,"
     if ! start_backend; then failed="$failed $spec:$browser(start)"; continue; fi

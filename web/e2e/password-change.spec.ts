@@ -1,0 +1,81 @@
+import { expect, test, type Page } from './support/systemprotokolle';
+
+// Needs a fresh backend database with password login enabled (scripts/e2e-ci.sh sets it for this spec).
+// One person, two browsers: the password form asks for the old password, and only the own session survives a change.
+const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
+const OLD = 'correct horse battery';
+const NEW = 'battery staple horse';
+
+const status = async (page: Page) => (await page.request.get('/v1/me')).status();
+
+test('changing the password asks for the old one and signs out the other browser', async ({ browser, page }) => {
+	test.skip(browser.browserType().name() !== 'chromium', 'passkey needs the Chromium CDP virtual authenticator');
+	const shots = process.env.E2E_PICTURES;
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send('WebAuthn.enable');
+	await cdp.send('WebAuthn.addVirtualAuthenticator', {
+		options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
+	});
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/setup');
+	await page.getByLabel('Einrichtungs- oder Einladungscode').fill(BOOTSTRAP_TOKEN);
+	await page.getByLabel('Anzeigename').fill('Anna Beispiel');
+	await page.getByRole('button', { name: 'Passkey erstellen' }).click();
+	await expect(page.getByTestId('account-menu')).toBeVisible();
+
+	// An account without a password is told so instead of getting a form.
+	await page.goto('/settings/sign-in#password');
+	await expect(page.getByTestId('password-none')).toBeVisible();
+	await expect(page.getByTestId('password-form')).toHaveCount(0);
+	if (shots) {
+		await page.locator('[data-section="passwort"]').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+		await page.screenshot({ path: `${shots}/password-0-none-desktop-light.png`, animations: 'disabled' });
+	}
+	expect((await page.request.post('/v1/me/password', { data: { username: 'anna', password: OLD } })).status()).toBe(204);
+
+	const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+	expect((await phone.request.post('/v1/auth/password/login', { data: { username: 'anna', password: OLD } })).status()).toBe(200);
+	expect(await status(phone)).toBe(200);
+
+	await page.reload();
+	const form = page.getByTestId('password-form');
+	const fill = async (current: string, next: string, repeat = next) => {
+		await form.getByLabel('Altes Passwort').fill(current);
+		await form.getByLabel('Neues Passwort', { exact: true }).fill(next);
+		await form.getByLabel('Neues Passwort wiederholen').fill(repeat);
+		await form.getByRole('button', { name: 'Passwort ändern' }).click();
+	};
+	const shoot = async (name: string) => {
+		if (!shots) return;
+		for (const scheme of ['light', 'dark'] as const) {
+			await page.emulateMedia({ colorScheme: scheme });
+			for (const [device, size] of [['desktop', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]] as const) {
+				await page.setViewportSize(size);
+				await page.locator('[data-section="passwort"]').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+				// Colours move over after the scheme changed; the picture is taken once they have arrived.
+				await page.waitForTimeout(600);
+				await page.screenshot({ path: `${shots}/password-${name}-${device}-${scheme}.png`, animations: 'disabled' });
+			}
+		}
+		await page.emulateMedia({ colorScheme: 'light' });
+		await page.setViewportSize({ width: 1280, height: 800 });
+	};
+	await shoot('1-form');
+
+	await fill(OLD, NEW, 'something else entirely');
+	await expect(form.getByRole('alert')).toContainText('stimmen nicht überein');
+	await fill('wrong wrong wrong', NEW);
+	await expect(form.getByRole('alert')).toContainText('Das alte Passwort stimmt nicht.');
+	await shoot('2-wrong');
+	expect(await status(phone)).toBe(200);
+
+	await fill(OLD, NEW);
+	await expect(page.getByTestId('password-done')).toContainText('Alle anderen Sitzungen wurden abgemeldet');
+	await expect(form.getByLabel('Altes Passwort')).toHaveValue('');
+	await shoot('3-done');
+	expect(await status(page)).toBe(200);
+	expect(await status(phone)).toBe(401);
+	expect((await phone.request.post('/v1/auth/password/login', { data: { username: 'anna', password: OLD } })).status()).toBe(401);
+	expect((await phone.request.post('/v1/auth/password/login', { data: { username: 'anna', password: NEW } })).status()).toBe(200);
+	await phone.context().close();
+});

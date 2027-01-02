@@ -15,6 +15,7 @@ Seite (`appearance`, `teams`, `admin-accounts`, `admin-server`), bleibt sie ohne
 | | Daten & Datenschutz | `/settings/data` | `/settings/account#data` |
 | | Abmelden (Knopf im Abschnitt Sitzungen) | unten in der Einstellungsliste | `/settings/account#sessions` |
 | **Anmeldung** (`/settings/sign-in`) | Passkeys | `/settings/passkeys` | `/settings/sign-in#passkeys` |
+| | Passwort (ändern, mit altem Passwort; 31.12.2026, Karte ECA2D9C1) | | `/settings/sign-in#password` |
 | | Wiederherstellung | `/settings/recovery` | `/settings/sign-in#recovery` |
 | **Darstellung & Mitteilungen** (`/settings/appearance`) | Darstellung | `/settings/appearance` | `/settings/appearance` |
 | | Benachrichtigungen | `/settings/notifications` | `/settings/appearance#notifications` |

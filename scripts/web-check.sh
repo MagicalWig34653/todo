@@ -45,7 +45,8 @@ export E2E_REALTIME_CONTROL="http://127.0.0.1:$((rt + 1))"
 failed=
 for spec in "$@"; do
   if [ "$DATABASE_DRIVER" = sqlite ]; then export DB_NAME="$scratch/$spec.sqlite" E2E_SQLITE="$scratch/$spec.sqlite"; rm -f "$DB_NAME"; fi   # E2E_SQLITE: for specs that age rows the API cannot backdate
-  unset OPENAI_API_KEY TODO_OPENAI_BASE_URL TODO_VOICE_LOCAL_ONLY_PROJECTS TODO_TTS_VOICE TODO_TTS_MODEL TODO_TTS_MONTHLY_LIMIT_CENTS
+  unset OPENAI_API_KEY TODO_OPENAI_BASE_URL TODO_VOICE_LOCAL_ONLY_PROJECTS TODO_TTS_VOICE TODO_TTS_MODEL TODO_TTS_MONTHLY_LIMIT_CENTS PASSWORD_LOGIN_ENABLED
+  [ "$spec" != password-change ] || export PASSWORD_LOGIN_ENABLED=true
   # phone-call, phone-entry and voice-local-only need the OpenAI Realtime stand-in (never a real call): WebSocket $rt for the backend, control $rt+1 for the spec.
   if [ "$spec" = phone-call ] || [ "$spec" = phone-entry ] || [ "$spec" = voice-local-only ]; then
     python3 -I scripts/realtime-mock.py "$rt" "$((rt + 1))" e2e-test-key 2>"$scratch/realtime-mock.log" & mock_pid=$!

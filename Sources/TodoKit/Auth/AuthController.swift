@@ -73,6 +73,13 @@ struct PasswordLoginRequest: Content {
     let password: String
 }
 
+struct SetPasswordRequest: Content {
+    let username: String
+    let password: String
+    /// Required once the account has a password; the first password is set without it.
+    var currentPassword: String? = nil
+}
+
 struct InvitationResponse: Content {
     let id: UUID
     let token: String
@@ -312,16 +319,19 @@ struct AuthController: RouteCollection {
     @Sendable func setPassword(_ req: Request) async throws -> HTTPStatus {
         try requirePasswordEnabled(req)
         let userID = try await req.requireUser().requireID()
-        let body = try req.content.decode(PasswordLoginRequest.self)
+        let body = try req.content.decode(SetPasswordRequest.self)
         let username = body.username.lowercased()
         guard username.count >= 3, username.count <= 64, body.password.count >= 12, body.password.count <= 256 else {
             throw Abort(.badRequest, reason: "invalid_credentials_format")
         }
+        let oldHash = try await checkCurrentPassword(body.currentPassword, of: userID, req)
         let passwordHash = try Bcrypt.hash(body.password)
         try await req.db.transaction { db in
             try await lockRow(table: User.schema, id: userID, on: db)
             try await req.requireLiveSession(on: db)
             guard let user = try await User.find(userID, on: db) else { throw Abort(.unauthorized) }
+            // Changed since it was checked: the answer is the same as for a wrong one.
+            guard user.passwordHash == oldHash else { throw Abort(.forbidden, reason: "wrong_password") }
             if let other = try await User.query(on: db).filter(\.$username == username).first(), other.id != userID {
                 throw Abort(.conflict, reason: "username_taken")
             }
@@ -329,8 +339,26 @@ struct AuthController: RouteCollection {
             user.passwordHash = passwordHash
             try await user.save(on: db)
             try await UserSession.endOthers(of: userID, keeping: req.sessionTokenPresented!, on: db)
+            try await SessionLeftovers.silenceUnrecordedDevices(of: userID, on: db)
+            try await SessionLeftovers.voidPairingCodes(of: userID, on: db)
         }
         return .noContent
+    }
+
+    /// Returns the stored hash the change may replace. 403 instead of 401, which clients read as "signed out".
+    /// Attempts are limited per account, so a taken-over session cannot guess the password.
+    private func checkCurrentPassword(_ current: String?, of userID: UUID, _ req: Request) async throws -> String? {
+        guard let hash = try await User.find(userID, on: req.db)?.passwordHash else { return nil }
+        let limits = req.application.identitySettings
+        guard try await IdentityRateLimit.take(scope: "password-change", subject: "user:\(userID)", limit: limits.passwordLimit,
+                                               window: limits.window, on: req.db) else {
+            var headers = HTTPHeaders()
+            headers.add(name: "Retry-After", value: String(limits.window))
+            throw Abort(.tooManyRequests, headers: headers, reason: "identity_rate_limited")
+        }
+        guard let current, current.count <= 256, (try? Bcrypt.verify(current, created: hash)) == true
+        else { throw Abort(.forbidden, reason: "wrong_password") }
+        return hash
     }
 
     // MARK: Invitations

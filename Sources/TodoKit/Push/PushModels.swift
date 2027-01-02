@@ -22,6 +22,8 @@ final class PushDevice: Model, @unchecked Sendable {
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @Field(key: "last_seen_at") var lastSeenAt: Date
     @OptionalField(key: "revoked_at") var revokedAt: Date?
+    /// The session that registered the token.
+    @OptionalField(key: "session_id") var sessionID: UUID?
     init() {}
 }
 

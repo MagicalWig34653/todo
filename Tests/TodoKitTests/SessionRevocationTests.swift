@@ -5,7 +5,9 @@ import XCTVapor
 /// A changed password and a revoked passkey end every other session of the account; the own one stays.
 final class SessionRevocationTests: XCTestCase {
     private static let password = ["username": "alice", "password": "correct horse battery"]
-    private static let newPassword = ["username": "alice", "password": "battery staple horse"]
+    private static let newPassword = [
+        "username": "alice", "password": "battery staple horse", "currentPassword": "correct horse battery",
+    ]
 
     private static func addKey(_ t: TestApp, token: String) async throws -> (id: String, key: VirtualAuthenticator) {
         let begin = try await t.json(.POST, "/v1/me/passkeys/begin", token: token)

@@ -1784,6 +1784,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<{ challengeID: string; options: RequestOptionsJSON }>('POST', '/auth/login/begin', {}),
 		loginFinish: (challengeID: string, credential: AuthenticationPayload) =>
 			request<Session>('POST', '/auth/login/finish', { challengeID, credential }),
+		changePassword: (username: string, password: string, currentPassword: string) =>
+			request<void>('POST', '/me/password', { username, password, currentPassword }),
 		passwordLogin: (username: string, password: string) =>
 			request<Session>('POST', '/auth/password/login', { username, password }),
 		logout: () => request<void>('POST', '/auth/logout', {}),

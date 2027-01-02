@@ -33,6 +33,12 @@
 - Offen: Apple-App zeigt und setzt den Modus noch nicht; Orchestrator hält Reihenfolge, Agentenzahl und 50 % noch nicht ein.
 - 31.12. (f-02e63fce, PR #467, gemergt als `61c8ece4`): Befunde der Abnahme behoben: Erklärsatz auch am Handy, kein Sprung beim Laden, verdrängte Zerg-Karte wird genannt (`movedToFast`), Laufstreifen nach Größenwechsel nicht mehr leer, Browser-Nachweis erweitert. Offen: Sortiert das Brett wie im Entwurf? (Rückfrage an Lino). Beobachtet: Der Debug-Server mit SQLite lief im CI-Browserlauf beim häufigen Neuladen einmal in `ConnectionPoolTimeoutError` (Lauf 52882034022, erster Versuch).
 
+## 31.12.2026: Telefone, altes Passwort, Kopplungscode (Karte `ECA2D9C1`, f-3bc7580b; Branch `brain/signin-followup-eca2d9c1`; Server und PWA; kein Deploy)
+
+- Abgemeldete Telefone bekommen keine Mitteilungen und Anrufe mehr; Passwortformular unter Anmeldung mit altem Passwort; unbenutzte Kopplungscodes verfallen. Migration `AddPushDeviceSession`. ADR 0010, Nachtrag.
+- Tests: `SignOutFollowUpTests`, `web/e2e/password-change.spec.ts` (erst rot). Die Apple-App ist unverändert.
+- 02.01.2027 (f-70a0dee9): Diff erneut auf Sicherheit geprüft. Selbst-Abmelden am Telefon deckt die App (Push abmelden, VoIP-Gerät widerrufen), alte Zeilen ohne Sitzung brauchen dafür nichts im Server. CI war nur wegen eines 404 beim Ubuntu-Paketladen rot.
+
 ## 31.12.2026: Passwortwechsel und Passkey-Widerruf beenden die anderen Sitzungen (Karte `43C53D00`, f-8d4fef5e; Branch `brain/sessions-end-43c53d00`; Server und PWA; kein Deploy)
 
 - `POST /v1/me/password` und `DELETE /v1/me/passkeys/{id}` beenden alle anderen Sitzungen; OAuth-Verbindungen und Rechner bleiben (ADR 0010, Nachtrag). Anmeldungen prüfen den Stand unter der Kontosperre erneut.

@@ -44,6 +44,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 			]),
 			page('anmeldung', 'settings.page.signIn', [
 				{ id: 'passkeys', label: 'settings.passkeys', keywords: 'passkey anmeldung sicherheit schlüssel' },
+				{ id: 'passwort', label: 'settings.passwort', keywords: 'passwort kennwort ändern anmeldung sicherheit' },
 				{ id: 'wiederherstellung', label: 'settings.wiederherstellung', keywords: 'recovery code verloren zugang' }
 			]),
 			page('darstellung', 'settings.page.appearance', [
@@ -132,6 +133,7 @@ export const SETTINGS_SLUGS: Record<string, string> = {
 	'verwaltung-zustellung': 'admin-delivery',
 	'verwaltung-regeln': 'admin-rules',
 	profil: 'profile',
+	passwort: 'password',
 	wiederherstellung: 'recovery',
 	sitzungen: 'sessions',
 	darstellung: 'appearance',

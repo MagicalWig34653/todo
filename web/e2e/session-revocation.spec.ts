@@ -79,15 +79,15 @@ test('revoking a passkey signs out every other browser and keeps this one', asyn
 	await expect(page.getByTestId('session-item')).toHaveCount(1);
 	if (shots) await page.screenshot({ path: `${shots}/4-sessions-light.png`, fullPage: true });
 
-	// Password change (secondary sign-in, only where the server allows it). There is no form for it in the PWA; the
-	// endpoint is called from this signed-in browser.
+	// Password change (secondary sign-in, only where the server allows it). The form has its own spec (password-change);
+	// here the endpoint is called from this signed-in browser.
 	const capabilities = (await (await page.request.get('/v1/auth/capabilities')).json()) as { password: boolean };
 	if (capabilities.password) {
-		const set = (password: string) => page.request.post('/v1/me/password', { data: { username: 'anna', password } });
+		const set = (password: string, currentPassword?: string) => page.request.post('/v1/me/password', { data: { username: 'anna', password, currentPassword } });
 		expect((await set('correct horse battery')).status()).toBe(204);
 		const script = await (await browser.newContext()).newPage();
 		expect((await script.request.post('/v1/auth/password/login', { data: { username: 'anna', password: 'correct horse battery' } })).status()).toBe(200);
-		expect((await set('battery staple horse')).status()).toBe(204);
+		expect((await set('battery staple horse', 'correct horse battery')).status()).toBe(204);
 		expect(await status(script)).toBe(401);
 		expect(await status(page)).toBe(200);
 		await script.context().close();
