@@ -6,6 +6,13 @@
 - Geprüft lokal (ohne Docker, nur amd64): `scripts/test-same-web-files.sh` erst rot, dann grün. Zwei Bauten ohne Commit: 9 von 276 Dateien verschieden; zwei Bauten mit gleichem `APP_COMMIT`: 276 gleich. `svelte-check` 0 Fehler.
 - CI, echter Vergleich amd64 gegen arm64 (Probelauf `docker-publish.yml`, f-2ee9ed9e): grün in Lauf 53280545629 (`59dd5057d`); Gegenprobe ohne Fix: Lauf 53280542920 (`741e4bf4c`). PR #488.
 
+## 02.01.2027: Überblick am Handy, Reihenfolge im Ansichtsschalter (Karte `64F20CC2`, f-475f10b8; Branch `brain/overview-switch-64f20cc2`; nur PWA, kein Merge, kein Deploy)
+
+- Ist: Am Handy hing „Überblick“ hinten an (Board, Liste, Chat, Überblick). Jetzt steht er wie am Rechner vor „Chat“.
+- Die vier Zeilen der Karte waren schon seit `8D7100AF` (27.12., schmalere Innenabstände) weg; der neue Test hält eine Reihe bei 430, 390, 375 und 360 px fest.
+- Geprüft: `project-view-switch` (zuerst rot: Reihenfolge, und ohne die schmalen Abstände 4 Reihen), `project-head`, `overview-tabs` in Chromium. Bilder: `docs/screenshots/overview-switch-64f20cc2/`.
+- Die Apple-App ist eigenständig (SwiftUI) und von der Änderung nicht betroffen, kein TestFlight-Build.
+
 ## 31.12.2026: Zielwahl und Aktionspunkte im Deploy-Reiter (`5AE9131E`, f-82d7027d)
 
 - Basis `458702228`, Branch `brain/deploy-prod-5ae9131e`. Geprüft: #458 und #460 sind gemergt, kein offener PR für dieselbe Änderung.
