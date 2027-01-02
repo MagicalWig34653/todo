@@ -10,6 +10,7 @@ deploy, CI and test tools, dependencies, shared core, unknown files).
     test_level.py is-full SHA   write full=true/false: does this commit have a green `test-scope (full)`?
     test_level.py nightly       start the full runs unless the current main commit already has a green one
 """
+from datetime import datetime, timedelta, timezone
 import json
 import os
 import re
@@ -21,6 +22,9 @@ ROOT = Path(__file__).resolve().parent.parent
 JOBS = ('level', 'docs', 'web', 'web-e2e', 'component-catalog', 'site', 'deploy-scripts', 'backend-small', 'backend-build',
         'backend-tests', 'backend-e2e', 'deploy-folders', 'agent-start-right', 'sign-in-pages', 'deploy-pages', 'web-e2e-branch')
 SMALL_ONLY = ('web-e2e', 'backend-small')
+MAIN = 'refs/heads/main'
+# Only main stores the caches built from these files, so a change of them always gets its own run there.
+CACHED = {'Package.swift', 'Package.resolved', 'web/package-lock.json', 'docs-site/package-lock.json'}
 
 # Backend sources that may run alone: pure computation and answer shaping, no sign-in, rights, writes or deletes.
 SWIFT_AREAS = [
@@ -126,6 +130,11 @@ def select(paths, force=False, diff=None):
     return {'level': level, 'swift': swift, 'specs': ' '.join(f'{s}:chromium' for s in specs), **flags}
 
 
+def reused(selection, run):
+    """The same level, proven by the pull request run `run`; only the links and credentials are checked again."""
+    return {**select([]), 'level': selection['level'], 'web': False, 'site': False, 'catalog': False, 'branch_specs': '', 'reused': run}
+
+
 def outputs(selection):
     """The selection as GitHub step outputs (all strings)."""
     text = {bool: lambda v: str(v).lower(), list: json.dumps, str: str}
@@ -134,6 +143,8 @@ def outputs(selection):
 
 def expected(out):
     """Jobs that have to succeed for the outputs of the level job."""
+    if out.get('reused'):
+        return ['docs']
     if out.get('level') == 'full':
         skipped = ('level', *SMALL_ONLY, *(() if out.get('branch_specs') else ('web-e2e-branch',)))
         return [job for job in JOBS if job not in skipped]
@@ -191,6 +202,64 @@ def _gh(*args):
     return subprocess.run(['gh', *args], capture_output=True, text=True, check=True).stdout
 
 
+def _api(path):
+    return json.loads(_gh('api', f'repos/{os.environ["GITHUB_REPOSITORY"]}/{path}'))
+
+
+def _ancestors(sha):
+    return _git('rev-list', '--first-parent', '-n', '100', sha).split()
+
+
+def tested_base(before, ancestors=_ancestors, api=_api):
+    """The newest commit of main up to `before` that has a green run of its own, or '' (= full).
+
+    A push that waits for its run is replaced by the next one (concurrency in ci.yml). Compared with `before` alone, the
+    changes of a replaced commit would never be tested.
+    """
+    runs = api('actions/workflows/ci.yml/runs?branch=main&status=success&per_page=100')['workflow_runs']
+    green = {run['head_sha'] for run in runs if run['event'] in ('push', 'workflow_dispatch')}
+    return next((sha for sha in ancestors(before) if sha in green), '')
+
+
+def proof(level, before, same_base, tree, repo, now, api=_api):
+    """Address of the pull request run that already tested exactly the files `tree` of this push, or None.
+
+    Only a green run of this repository from the last day whose branch contained `before`: then the merge it tested is the
+    branch itself. A full run proves every level, a smaller one only the very same change (`same_base`).
+    """
+    for run in api('actions/workflows/ci.yml/runs?event=pull_request&status=success&per_page=50')['workflow_runs']:
+        if run['head_commit']['tree_id'] != tree or (run['head_repository'] or {}).get('full_name') != repo:
+            continue
+        if now - datetime.fromisoformat(run['updated_at'].replace('Z', '+00:00')) > timedelta(hours=24):
+            continue
+        change = api(f'compare/{before}...{run["head_sha"]}')
+        files = {f['filename'] for f in change['files']}
+        if change['status'] != 'ahead' or len(files) >= 300 or files & CACHED:  # GitHub lists at most 300 files
+            continue
+        jobs = api(f'actions/runs/{run["id"]}/jobs?per_page=100')['jobs']
+        green = {job['name'] for job in jobs if job['conclusion'] == 'success'}
+        if 'test-scope (full)' in green or same_base and f'test-scope ({level})' in green:
+            return run['html_url']
+    return None
+
+
+def select_main(event):
+    """Selection of a push to main; anything unclear about the earlier runs means more tests, never fewer."""
+    before = event.get('before', '')
+    try:
+        base = tested_base(before)
+        print(f'compared with {base or "nothing"}, the last tested commit of main')
+        selection = select_event('push', {**event, 'before': base}, MAIN)
+        run = proof(selection['level'], before, base == before, _git('rev-parse', 'HEAD^{tree}').strip(),
+                    os.environ['GITHUB_REPOSITORY'], datetime.now(timezone.utc))
+    except (subprocess.CalledProcessError, KeyError, TypeError, ValueError) as error:
+        print(f'full run, the earlier runs could not be read: {error!r}')
+        return select([])
+    if run:
+        print(f'these files were already tested by {run}')
+    return reused(selection, run) if run else selection
+
+
 def full_run(repo, sha):
     """URL of a CI run of the commit with a green `test-scope (full)`, or None."""
     runs = json.loads(_gh('api', f'repos/{repo}/actions/workflows/ci.yml/runs?head_sha={sha}&status=success'))
@@ -228,7 +297,9 @@ def main(argv):
     if command == 'select':
         with open(os.environ['GITHUB_EVENT_PATH']) as handle:
             event = json.load(handle)
-        _write_outputs(outputs(select_event(os.environ['GITHUB_EVENT_NAME'], event, os.environ['GITHUB_REF'])))
+        name, ref = os.environ['GITHUB_EVENT_NAME'], os.environ['GITHUB_REF']
+        on_main = name == 'push' and ref == MAIN
+        _write_outputs(outputs(select_main(event) if on_main else select_event(name, event, ref)))
     elif command == 'gate':
         problems = gate(json.loads(os.environ['NEEDS']))
         print('\n'.join(problems) or 'all required jobs succeeded')

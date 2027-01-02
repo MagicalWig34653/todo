@@ -164,6 +164,13 @@
   Grund: vorher sah derselbe Fehler je nach Seite anders aus und stand doppelt. Konflikte und Meldungen in Dialogen bleiben.
 - Ohne geladene Daten keine Aussage („Keine verbunden“, „nichts geteilt“), sondern Platzhalter oder Fehler.
 
+## 02.01.2027: Kürzere CI auf main ohne weniger Tests (Karte DCDF05FC)
+
+- **Von wartenden Läufen auf `main` startet nur der neueste;** ein begonnener läuft immer zu Ende, Hand- und Nachtläufe haben eine eigene Gruppe. Ersetzt die eigene Gruppe je Commit (Karte 92A55DE9). Grund: Jeder Merge reihte einen vollen Lauf ein, obwohl schon neuere Stände warteten.
+- **Der fehlende Nachweis von damals ist geklärt:** Die Stufe vergleicht mit dem letzten `main`-Stand, der einen grünen Lauf hat, nicht mit dem Commit davor. Änderungen eines ersetzten oder roten Stands gehören damit zum nächsten Lauf. Nichts gefunden = voll.
+- **Hat der PR-Lauf genau diese Dateien schon geprüft** (gleicher Git-Baum, gleiches Repo, höchstens 24 Stunden alt, gleiche oder höhere Stufe, alles grün), läuft auf `main` nur noch die Prüfung auf Links und Zugangsdaten. Geänderte Lock-Dateien laufen immer neu, weil nur `main` die Caches schreibt. `:edge` und `:latest` folgen demselben Nachweis; „Docker publish“ wartet dadurch meist nicht mehr auf die CI.
+- **Folge:** Nach mehreren schnellen Merges kann ein roter Lauf mehr als eine Ursache haben. Ein ersetzter Stand hat kein eigenes Ergebnis und damit kein Image.
+
 ## 02.01.2027: Die PWA heißt nach dem Commit, beide Architekturen liefern dieselben Dateien (Karte 083F5DF1)
 
 - Anlass: `version.name` war die Bauzeit, jede Architektur baut die PWA selbst. `version.json`, `index.html` und `service-worker.js` unterschieden sich; Kopien auf amd64 und arm64 hätten den Service Worker immer neu installiert (erwartet, nicht am laufenden Betrieb nachgestellt).
@@ -533,7 +540,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Jedes übernommene Element ist ein Baustein in `web/src/lib/components/ui/`; wo die App es schon zeigte (Rückgängig-Meldung, Fragen), nutzt sie jetzt diesen Baustein statt einer zweiten Fassung. Was die Web-App nicht braucht, steht mit Grund in `GESTALTUNG.md`.
 - Die Karte beim Verschieben wird angehoben (gedreht, tiefer Schatten) statt ausgeblendet: ausgeblendet las sie sich wie gesperrt.
-- CI-Läufe auf `main` werden nicht mehr von nachfolgenden abgebrochen (eigene Gruppe je Commit, auch ein wartender Lauf bleibt): sonst gibt es bei dichter Folge von Merges keinen vollständigen Nachweis für `main`.
+- CI-Läufe auf `main` werden nicht mehr von nachfolgenden abgebrochen (eigene Gruppe je Commit, auch ein wartender Lauf bleibt): sonst gibt es bei dichter Folge von Merges keinen vollständigen Nachweis für `main`. Für wartende Läufe ersetzt am 02.01.2027 (unten „Kürzere CI auf main“).
 
 ## Ein Vorschlag je Ziel, Sperre nur für Inhalt außerhalb des Git-Verlaufs (05.12.2026, Karte 6D52838B)
 

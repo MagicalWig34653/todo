@@ -10,6 +10,7 @@ while :; do
   row="$(gh run list --workflow ci.yml --commit "$SHA" --limit 1 --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"' 2>/dev/null)"
   case "$row" in
     "completed success") echo "CI green for $SHA"; exit 0 ;;
+    "completed cancelled") echo "CI of $SHA was cancelled or replaced by a newer commit of main: no tag is set"; exit 1 ;;
     completed*) echo "CI not green for $SHA ($row): no tag is set"; exit 1 ;;
   esac
   i=$((i + 1))

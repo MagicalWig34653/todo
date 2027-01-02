@@ -1,5 +1,10 @@
 # Status
 
+## 02.01.2027: Kürzere CI auf main (Karte `DCDF05FC`; Branch `brain/ci-runtime-20270102`; nur CI, kein Deploy)
+
+- Stand: Nur der neueste wartende `main`-Lauf startet, identische Dateien werden nicht doppelt geprüft. Regel und Gründe: `docs/ENTSCHEIDUNGEN.md`.
+- Geprüft lokal: `scripts/test-test-level.py` (34 grün), `actionlint`, Auswahl gegen echte Merges. Offen: voller CI-Lauf dieses Branches, danach Merge-Freigabe (betrifft, wann `:edge`/`:latest` wandern).
+
 ## 02.01.2027: Gleiche App-Dateien auf amd64 und arm64 (Karte `083F5DF1`, f-919bb6ec; Branch `brain/same-version-083f5df1`; Build und CI; kein Deploy)
 
 - Stand: PWA-Version = Commit (`APP_COMMIT`), Vergleich beider Images als Gate in `docker-publish.yml`. Gründe: `docs/ENTSCHEIDUNGEN.md`.

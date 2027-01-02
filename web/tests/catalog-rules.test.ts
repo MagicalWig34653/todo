@@ -338,10 +338,12 @@ it.each([
 	expect(read(`lib/components/${file}`)).toContain(mark);
 });
 
-// A merge to main must not cancel the run of the merge before it: main needs one complete run per commit.
+// A merge to main must not cancel the run of the merge before it, only replace one that has not started yet.
 it('CI cancels superseded runs only outside main', () => {
 	const ci = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
 	expect(ci).toContain("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}");
-	// GitHub also drops a *waiting* run of the same group, whatever cancel-in-progress says: one group per commit on main.
-	expect(ci).toContain("group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}");
+	// Manual and nightly full runs of main are never replaced: a group of their own.
+	expect(ci).toContain(
+		"group: ci-${{ (github.event_name == 'push' || github.ref != 'refs/heads/main') && github.ref || github.run_id }}"
+	);
 });

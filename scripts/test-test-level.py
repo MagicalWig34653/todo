@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests for the selection of the three test levels (scripts/test_level.py)."""
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import os
 import re
@@ -160,6 +161,66 @@ class Gate(unittest.TestCase):
         self.assertTrue(tl.gate(needs))
 
 
+class MainRuns(unittest.TestCase):
+    """What a push to main is compared with, and when the run of its pull request already tested the same files."""
+
+    NOW = datetime(2027, 1, 2, 12, tzinfo=timezone.utc)
+
+    def base(self, *runs):
+        answer = {'workflow_runs': [{'head_sha': sha, 'event': event} for sha, event in runs]}
+        return tl.tested_base('c3', ancestors=lambda sha: ['c3', 'c2', 'c1'], api=lambda path: answer)
+
+    def test_compares_with_the_newest_commit_that_was_tested(self):
+        self.assertEqual(self.base(('c3', 'push'), ('c1', 'push')), 'c3')
+        # c3 and c2 were replaced while they waited: their changes belong to this run.
+        self.assertEqual(self.base(('c1', 'push')), 'c1')
+        self.assertEqual(self.base(('c2', 'workflow_dispatch'), ('c1', 'push')), 'c2')
+        # A pull request run is no run of main, and nothing tested means a full run.
+        self.assertEqual(self.base(('c3', 'pull_request')), '')
+        self.assertEqual(tl.select_event('push', {'before': '', 'after': 'HEAD'}, tl.MAIN)['level'], 'full')
+
+    def proof(self, level='full', same_base=True, **change):
+        facts = {'tree': 'tree', 'repo': 'o/r', 'age': timedelta(hours=1), 'status': 'ahead', 'files': ['Sources/a.swift'],
+                 'job': 'test-scope (full)', 'conclusion': 'success', **change}
+        answers = {
+            'actions/workflows/ci.yml/runs?event=pull_request&status=success&per_page=50': {'workflow_runs': [{
+                'id': 7, 'html_url': 'https://example.test/7', 'head_sha': 'head', 'head_commit': {'tree_id': facts['tree']},
+                'head_repository': facts['repo'] and {'full_name': facts['repo']},
+                'updated_at': (self.NOW - facts['age']).isoformat()}]},
+            'compare/before...head': {'status': facts['status'], 'files': [{'filename': f} for f in facts['files']]},
+            'actions/runs/7/jobs?per_page=100': {'jobs': [{'name': facts['job'], 'conclusion': facts['conclusion']}]},
+        }
+        return tl.proof(level, 'before', same_base, 'tree', 'o/r', now=self.NOW, api=answers.__getitem__)
+
+    def test_a_full_run_of_the_same_files_counts(self):
+        self.assertEqual(self.proof(), 'https://example.test/7')
+        self.assertEqual(self.proof('small', same_base=False), 'https://example.test/7')
+
+    def test_a_smaller_run_counts_only_for_the_same_change(self):
+        self.assertEqual(self.proof('small', job='test-scope (small)'), 'https://example.test/7')
+        self.assertIsNone(self.proof('small', same_base=False, job='test-scope (small)'))
+        self.assertIsNone(self.proof('full', job='test-scope (small)'))
+
+    def test_anything_unclear_is_no_proof(self):
+        for change in ({'tree': 'other'}, {'repo': 'fork/r'}, {'repo': None}, {'age': timedelta(hours=25)},
+                       {'status': 'diverged'}, {'files': ['Package.resolved']}, {'files': ['web/package-lock.json']},
+                       {'files': [str(n) for n in range(300)]}, {'conclusion': 'failure'}, {'job': 'Backend build'}):
+            self.assertIsNone(self.proof(**change), change)
+
+    def test_a_proven_commit_keeps_its_level_and_the_credentials_check(self):
+        for paths in (['Package.swift'], ['web/src/lib/timeline.ts']):
+            level = select(*paths)['level']
+            out = tl.outputs(tl.reused(select(*paths), 'https://example.test/7'))
+            self.assertEqual((out['level'], tl.expected(out)), (level, ['docs']))
+            self.assertEqual((out['web'], out['site'], out['catalog'], out['specs'], out['branch_specs'], out['swift']),
+                             ('false', 'false', 'false', '', '', '[]'))
+            needs = {job: {'result': 'success' if job == 'docs' else 'skipped'} for job in tl.JOBS}
+            needs['level'] = {'result': 'success', 'outputs': out}
+            self.assertEqual(tl.gate(needs), [])
+            needs['docs'] = {'result': 'skipped'}
+            self.assertTrue(tl.gate(needs))
+
+
 class DocsCheck(unittest.TestCase):
     def test_broken_relative_link(self):
         found = check_docs.problems('docs/x.md', 'see [a](missing.md) and [b](STATUS.md#top) and [c](https://e.invalid/y)')
@@ -185,6 +246,12 @@ class Workflows(unittest.TestCase):
         gate = ci[ci.index('\n  gate:'):]
         for job in tl.JOBS:
             self.assertRegex(gate, rf'needs: \[[^\]]*\b{job}\b', job)
+
+    def test_the_jobs_of_a_full_run_ask_whether_the_files_are_already_tested(self):
+        ci = self.read('ci.yml')
+        self.assertIn('reused: ${{ steps.select.outputs.reused }}', ci)
+        for condition in re.findall(r"(?m)^    if: (.*outputs\.level == 'full'.*)$", ci):
+            self.assertEqual(condition, "needs.level.outputs.level == 'full' && !needs.level.outputs.reused")
 
     def test_latest_and_edge_only_after_a_full_run(self):
         publish = self.read('docker-publish.yml')
