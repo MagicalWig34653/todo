@@ -1,5 +1,11 @@
 # Status
 
+## 02.01.2027: Gleiche App-Dateien auf amd64 und arm64 (Karte `083F5DF1`, f-919bb6ec; Branch `brain/same-version-083f5df1`; Build und CI; kein Deploy)
+
+- Stand: PWA-Version = Commit (`APP_COMMIT`), Vergleich beider Images als Gate in `docker-publish.yml`. Gründe: `docs/ENTSCHEIDUNGEN.md`.
+- Geprüft lokal (ohne Docker, nur amd64): `scripts/test-same-web-files.sh` erst rot, dann grün. Zwei Bauten ohne Commit: 9 von 276 Dateien verschieden; zwei Bauten mit gleichem `APP_COMMIT`: 276 gleich. `svelte-check` 0 Fehler.
+- CI, echter Vergleich amd64 gegen arm64 (Probelauf `docker-publish.yml`, f-2ee9ed9e): grün in Lauf 53280545629 (`59dd5057d`); Gegenprobe ohne Fix: Lauf 53280542920 (`741e4bf4c`). PR #488.
+
 ## 31.12.2026: Zielwahl und Aktionspunkte im Deploy-Reiter (`5AE9131E`, f-82d7027d)
 
 - Basis `458702228`, Branch `brain/deploy-prod-5ae9131e`. Geprüft: #458 und #460 sind gemergt, kein offener PR für dieselbe Änderung.

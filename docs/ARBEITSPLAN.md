@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 02.01.2027 – Gleiche App-Dateien je Architektur (`083F5DF1`, f-919bb6ec)
+
+Fix und Gate in PR #488, Vergleich in der CI belegt. Nächster Schritt: bei grüner PR-CI mergen. Stand in [STATUS](STATUS.md).
+
 ## Checkpoint 31.12.2026 – Zielwahl und Aktionspunkte im Deploy-Reiter (`5AE9131E`, f-82d7027d)
 
 Nur PWA, Teile 1 bis 3. Umsetzung, lokale Tests und Bilder in Hell und Dunkel geprüft, Bildbefunde zur leeren Aktionsleiste und zum doppelten Hinweis in der Prod-Freigabe behoben. Lino hat bestätigt, dass „Neu vorschlagen“ bei Prod ohne Zielauswahl öffnet. CI-Bilder hängen an 5AE9131E. Nächster Schritt: zusammengeführten Stand prüfen, PR #472 mergen und die ungruppierten Aktionspunkte auf 1115D023 zur erneuten Sichtung vorlegen. Prüfgrenzen in [STATUS](STATUS.md).

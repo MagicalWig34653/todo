@@ -17,7 +17,9 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 
-			adapter: adapter({ fallback: 'index.html', precompress: true })
+			adapter: adapter({ fallback: 'index.html', precompress: true }),
+			// Same commit, same files on every architecture (see Dockerfile); without it SvelteKit takes the build time.
+			...(process.env.APP_COMMIT ? { version: { name: process.env.APP_COMMIT } } : {})
 		})
 	],
 	server: {

@@ -69,11 +69,21 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           load: true
+          build-args: APP_COMMIT=${{ github.sha }}
           tags: todo-smoke:${{ matrix.pair }}
           provenance: false
           sbom: false
           cache-from: type=gha,scope=${{ matrix.pair }}
           cache-to: type=gha,scope=${{ matrix.pair }},mode=max
+      # The PWA must be the same on both architectures (card 083F5DF1); the job same-web-files compares the two lists.
+      - name: List the app files
+        run: scripts/same-web-files.sh list todo-smoke:${{ matrix.pair }} "$RUNNER_TEMP/web-files-${{ matrix.pair }}.sha256"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: web-files-${{ matrix.pair }}
+          path: ${{ runner.temp }}/web-files-${{ matrix.pair }}.sha256
+          if-no-files-found: error
+          retention-days: 3
       - name: Start smoke (${{ matrix.platform }})
         run: scripts/image-smoke.sh todo-smoke:${{ matrix.pair }} "${{ inputs.break-smoke && 'linux/s390x' || matrix.platform }}"
       # Speed gate (card 0192C7E4) on the image built above and a real MariaDB: 1,500 cards, 200 attachments on one card,
@@ -121,6 +131,7 @@ jobs:
         with:
           context: .
           platforms: ${{ matrix.platform }}
+          build-args: APP_COMMIT=${{ github.sha }}
           labels: |
             ${{ steps.meta.outputs.labels }}
             org.todolino.changes=${{ env.IMAGE_CHANGES }}
@@ -143,9 +154,26 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  merge:
-    # Runs only when every platform passed smoke, speed gate and CI (build is a matrix with fail-fast) and the run may publish.
+  # Also in a dry run. Red = no tag is set (merge needs this job).
+  same-web-files:
+    name: Same app files on amd64 and arm64
     needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/web-files
+          pattern: web-files-*
+          merge-multiple: true
+      - name: Compare the app files
+        run: scripts/same-web-files.sh compare "$RUNNER_TEMP"/web-files/web-files-amd64.sha256 "$RUNNER_TEMP"/web-files/web-files-arm64.sha256
+
+  merge:
+    # Runs only when every platform passed smoke, speed gate and CI (build is a matrix with fail-fast), both have the same
+    # app files and the run may publish.
+    needs: [build, same-web-files]
     if: github.event_name == 'push' || (inputs.publish && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     steps:
