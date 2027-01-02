@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - 'deploy/swarm/**'
+      - 'deploy/common/**'
       - 'deploy/branch/**'
       - 'scripts/swarm-deploy.sh'
       - 'scripts/backup-db.sh'
@@ -54,6 +55,7 @@ jobs:
           files="deploy/swarm/setup.sh deploy/swarm/update.sh deploy/swarm/lib.sh deploy/swarm/secrets.sh deploy/swarm/changes.sh deploy/swarm/lock.sh deploy/swarm/placement.sh deploy/swarm/healthcheck.sh
                  deploy/swarm/stack.yaml deploy/swarm/stack.pinned.yaml deploy/swarm/stack.s3.yaml deploy/swarm/stack.push.yaml deploy/swarm/stack.mail.yaml deploy/swarm/stack.github.yaml deploy/swarm/stack.openai.yaml deploy/swarm/stack.anthropic.yaml deploy/swarm/stack.settings.yaml deploy/swarm/stack.settings-previous.yaml .env.example
                  deploy/swarm/settings.sh deploy/swarm/config-registry.tsv deploy/swarm/config-extra.tsv deploy/swarm/config-help.tsv
+                 deploy/common/deploy-common.sh deploy/common/check-drift.sh deploy/common/MANIFEST.sha256 deploy/common/README.md
                  scripts/swarm-deploy.sh scripts/backup-db.sh scripts/restore-db.sh scripts/db-common.sh
                  docs/BETRIEB.md docs/GITHUB-APP-EINRICHTUNG.md"
           [ ! -f LICENSE ] || files="$files LICENSE"

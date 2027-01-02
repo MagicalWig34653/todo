@@ -44,6 +44,19 @@ export interface Session {
 	user: User;
 }
 export type AgentStartRule = 'owner' | 'manage' | 'edit';
+/** The four groups of the priority list (contracts/project-state.yaml). */
+export type PriorityGroup = 'first' | 'important' | 'background' | 'paused';
+export interface PriorityChange {
+	projectID: string;
+	projectName: string;
+	fromGroup: PriorityGroup;
+	fromRank: number;
+	toGroup: PriorityGroup;
+	toRank: number;
+	actorType: 'person' | 'connection';
+	actorName?: string;
+	createdAt: string;
+}
 export interface Project {
 	id: string;
 	parentID: string | null;
@@ -56,6 +69,10 @@ export interface Project {
 	createdAt?: string;
 	/** The viewer's own order among visible siblings; absent until the viewer reordered. */
 	position?: number;
+	/** Place in the viewer's priority list; a sub-project with `priorityInherited` counts like its parent. */
+	priorityGroup?: PriorityGroup;
+	priorityRank?: number;
+	priorityInherited?: boolean;
 	isFavorite?: boolean;
 	favoritePosition?: number;
 	/** The viewer's effective role, ownership and the owner (contracts/openapi.yaml, sharing.yaml); older servers omit them. */
@@ -783,18 +800,6 @@ export interface IssuedRecovery extends RecoveryToken {
 export interface RecoveryToken {
 	token: string;
 	expiresAt: string;
-}
-/** Response of `GET /oauth/authorize` (contracts/oauth-mcp.yaml): what the client asks for. */
-export interface ConsentRequest {
-	consent_token: string;
-	client_name: string;
-
-	client_id: string;
-	redirect_uri: string;
-	scopes: string[];
-	projects: Project[];
-	/** Suggested connection name (the client name); absent on older servers. */
-	default_name?: string;
 }
 export interface OAuthGrant {
 	id: string;
@@ -1811,6 +1816,11 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 				parentID === undefined ? { index } : { index, parentID, version: p.version }
 			),
 
+		/** "Behind `afterProjectID` in `group`"; `group: null` gives a sub-project's own place back. */
+		putProjectPriority: (projectID: string, group: PriorityGroup | null, afterProjectID: string | null) =>
+			request<unknown>('PUT', `/projects/${projectID}/priority`, { group, afterProjectID }),
+		listPriorityChanges: () => request<{ items: PriorityChange[] }>('GET', '/me/priority-changes'),
+
 		// Per-account project state (contracts/project-state.yaml)
 		putFavorite: (projectID: string, index?: number) =>
 			request<{ items: { projectID: string; position: number }[] }>(
@@ -2244,16 +2254,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 				bearer
 			),
 
-		// OAuth consent and grants (contracts/oauth-mcp.yaml)
-		/** `search` is the raw query string of the authorization request, passed through unchanged. */
-		oauthAuthorize: (search: string) => request<ConsentRequest>('GET', `/oauth/authorize${search}`),
-		oauthConsent: (consentToken: string, approve: boolean, projectIDs: string[], connectionName?: string) =>
-			request<{ redirect_uri: string }>('POST', '/oauth/consent', {
-				consent_token: consentToken,
-				approve,
-				project_ids: approve ? projectIDs : [],
-				...(approve && connectionName !== undefined ? { connection_name: connectionName } : {})
-			}),
+		// OAuth grants (contracts/oauth-mcp.yaml)
 		listOAuthGrants: () => request<OAuthGrant[]>('GET', '/oauth/grants'),
 		// Notifications (contracts/push.yaml) and e-mail (contracts/mail.yaml)
 		listPushDevices: () => request<PushDevice[]>('GET', '/push/devices'),

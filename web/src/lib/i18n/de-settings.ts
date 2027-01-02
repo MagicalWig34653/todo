@@ -139,7 +139,7 @@ export const deSettings = {
 	'help.manual': 'Agentenhandbuch',
 	'help.about': 'Über Todolino',
 	'help.start.s1.title': 'Projekte anlegen',
-	'help.start.s1.text': 'Lege unter „Projekte“ mit „+“ ein Projekt an. Projekte lassen sich beliebig tief verschachteln und per Ziehen umsortieren.',
+	'help.start.s1.text': 'Lege unter „Projekte“ mit „+“ ein Projekt an. Projekte lassen sich beliebig tief verschachteln. Was zuerst drankommt, ordnest du dort in der Liste „Vorrang“.',
 	'help.start.s2.title': 'Aufgaben erfassen',
 	'help.start.s2.text': 'Drücke Q oder tippe auf das Plus, schreibe die Aufgabe und wähle das Projekt. Fälligkeiten und Prioritäten lassen sich im Text mitgeben.',
 	'help.start.s3.title': 'Teilen und Teams',

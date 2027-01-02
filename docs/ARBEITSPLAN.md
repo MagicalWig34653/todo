@@ -1,5 +1,11 @@
 # Arbeitsplan
 
+## Checkpoint 31.12.2026 – Zielwahl und Aktionspunkte im Deploy-Reiter (`5AE9131E`, f-82d7027d)
+
+Nur PWA, Teile 1 bis 3. Umsetzung, lokale Tests und Bilder in Hell und Dunkel geprüft, Bildbefunde zur leeren Aktionsleiste und zum doppelten Hinweis in der Prod-Freigabe behoben. Lino hat bestätigt, dass „Neu vorschlagen“ bei Prod ohne Zielauswahl öffnet. CI-Bilder hängen an 5AE9131E. Nächster Schritt: zusammengeführten Stand prüfen, PR #472 mergen und die ungruppierten Aktionspunkte auf 1115D023 zur erneuten Sichtung vorlegen. Prüfgrenzen in [STATUS](STATUS.md).
+
+Nachprüfung f-82d7027d: PR #472 ist auf `main`. Aktionsfarben für das dunkle Punktefeld angepasst, Anhang-ID korrigiert. Wortwahl in Abgleich, Frage und Freigabe vereinheitlicht und festes Raster nach Linos Review auf 1115D023 ergänzt. Nächster Schritt: aktuellen Stand und neue Bilder prüfen, Folge-PR mergen und Nachabnahme melden.
+
 ## Checkpoint 26.12.2026 – Entscheidungsstapel (`8D7100AF`, f-58d62e49)
 
 Server, MCP und PWA auf `brain/decision-stack-8d7100af`; Stand und Offenes in [STATUS](STATUS.md). `brain/for-you-newest-first-229a5a87` ist eingemischt. Nächste Schritte: Branch vom Mac pushen (Vertrag zuerst für die iPhone-App), PR, CI, Bilder aus `docs/screenshots/decision-stack/` an die Karte. Danach iPad und Mac. Kein Deploy.
@@ -129,6 +135,10 @@ Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/
 
 - Hellgrau (PR #254) und die orange Sprechtaste mit Handy-Leiste (PR #262) sind eigene PRs; die Übersicht liegt auf `brain/6d4bb1c9-dashboard-build`.
 - Weiter: PR der Übersicht, CI, Merge, E2E auf `main` abwarten; kein Deploy. Offen als Nebenbefund: Werkzeugleiste und Ansichts-Reiter eines Projekts sind am Handy bei 200 % Schrift breiter als 320 px.
+
+## Checkpoint 01.01.2027 – Vorrangliste der Projekte (`3A730C9E`, f-a143bf8d)
+
+Zweig `brain/priority-list-3a730c9e`: Server, Vertrag, Handbuch, PWA, Tests (Stand in [STATUS](STATUS.md)). Weiter nach dem Merge: Deploy macht Lino; danach Startbestand eintragen und Schritt 4 (Orchestrator liest die Liste) als eigener Auftrag.
 
 ## Checkpoint 22.12.2026 – Holen: sofort, ohne Zurücksetzen (`E5A5DEC2`, f-be13c562)
 

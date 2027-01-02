@@ -1016,6 +1016,15 @@ components:
         createdAt:
           type: string
           format: date-time
+        priorityGroup:
+          type: string
+          enum: [first, important, background, paused]
+          description: Group in the viewer's priority list (contracts/project-state.yaml).
+        priorityRank:
+          type: integer
+          description: 1-based number over all groups; sub-projects counting like their parent share it.
+        priorityInherited:
+          type: boolean
         position:
           type: integer
           description: The viewer's own order among visible siblings (ADR 0012); omitted until the viewer reordered.

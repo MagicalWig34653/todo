@@ -2,7 +2,7 @@ import Fluent
 import XCTVapor
 @testable import TodoKit
 
-/// Stapel 1 (docs/MCP-PARITAET.md): create_task/update_task on the shared services, move_project, set_project_position,
+/// Stapel 1 (docs/MCP-PARITAET.md): create_task/update_task on the shared services, move_project,
 /// update_criterion, and delete_column/delete_criterion as confirmation requests.
 final class MCPProjectToolsTests: XCTestCase {
     private struct Called { let isError: Bool; let json: [String: Any]?; let text: String }
@@ -152,7 +152,7 @@ final class MCPProjectToolsTests: XCTestCase {
         await f.test.shutdown()
     }
 
-    // MARK: move_project / set_project_position
+    // MARK: move_project
 
     func testMoveProject() async throws {
         let f = try await OAuthFixture.make()
@@ -190,38 +190,6 @@ final class MCPProjectToolsTests: XCTestCase {
             let foreign = try await newProject(f, "Foreign", owner: stranger)
             try await extend(f, [foreign])
             try await expect(f, "move_project", ["projectID": foreign.requireID().uuidString, "version": 1, "parentID": NSNull()], t.access, "not_found")
-        } catch { await f.test.shutdown(); throw error }
-        await f.test.shutdown()
-    }
-
-    func testSetProjectPosition() async throws {
-        let f = try await OAuthFixture.make()
-        do {
-            let t = try await f.tokens(scope: all)
-            let p2 = try await newProject(f, "P2"), p3 = try await newProject(f, "P3")
-            try await extend(f, [p2, p3])
-            let ids = [try f.project.requireID(), try p2.requireID(), try p3.requireID()].map(\.uuidString)
-            func order() async throws -> [String] {
-                let r = try await f.test.json(.GET, "/v1/projects", token: f.session)
-                let rows = try XCTUnwrap(r.list)
-                func pos(_ x: [String: Any]) -> Int { x["position"] as? Int ?? Int.max }
-                return rows.filter { ids.contains($0["id"] as? String ?? "") }.sorted { pos($0) < pos($1) }.compactMap { $0["id"] as? String }
-            }
-            let first = try await call(f, "set_project_position", ["projectID": ids[2], "afterProjectID": NSNull()], t.access)
-            XCTAssertFalse(first.isError, first.text)
-            XCTAssertEqual(first.json?["position"] as? Int, 0)
-            let o1 = try await order()
-            XCTAssertEqual(o1.first, ids[2])
-            let after = try await call(f, "set_project_position", ["projectID": ids[2], "afterProjectID": ids[0]], t.access)
-            XCTAssertFalse(after.isError, after.text)
-            let o2 = try await order()
-            XCTAssertEqual(Array(o2.prefix(2)), [ids[0], ids[2]])
-            try await expect(f, "set_project_position", ["projectID": ids[0], "afterProjectID": ids[0]], t.access, "invalid_after_project")
-            try await expect(f, "set_project_position", ["projectID": ids[0], "afterProjectID": f.other.requireID().uuidString], t.access, "not_found")
-            try await expect(f, "set_project_position", ["projectID": f.other.requireID().uuidString, "afterProjectID": NSNull()], t.access, notReleased)
-            try await expect(f, "set_project_position", ["projectID": ids[0], "afterProjectID": 5], t.access, "invalid_afterProjectID")
-            let readOnly = try await f.tokens(scope: "projects:read")
-            try await expect(f, "set_project_position", ["projectID": ids[0], "afterProjectID": NSNull()], readOnly.access, "insufficient_scope")
         } catch { await f.test.shutdown(); throw error }
         await f.test.shutdown()
     }

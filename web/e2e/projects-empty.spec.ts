@@ -34,11 +34,11 @@ test('phone: the button creates the first project, then the empty state is gone'
 	await page.getByTestId('projects-add').click();
 	await page.getByLabel('Neues Projekt').fill('Erstes Projekt');
 	await page.getByRole('button', { name: 'Projekt anlegen' }).click();
-	// The new project opens at once; back in "Projekte" it stands in the tree and the empty state is gone.
+	// The new project opens at once; back in "Projekte" it stands in the priority list and the empty state is gone.
 	await expect(page.getByTestId('task-heading')).toHaveText('Erstes Projekt');
 	await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Projekte' }).click();
 	const view = page.getByTestId('projects-view');
-	await expect(view.getByTestId('project-item').filter({ hasText: 'Erstes Projekt' }).first()).toBeVisible();
+	await expect(view.getByTestId('priority-row').filter({ hasText: 'Erstes Projekt' })).toBeVisible();
 	await expect(page.getByTestId('projects-add')).toHaveCount(0);
 	await expect(view.getByText('Noch keine Projekte', { exact: false })).toHaveCount(0);
 });

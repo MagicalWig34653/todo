@@ -11,6 +11,8 @@ struct ProjectStateController: RouteCollection {
     func boot(routes: any RoutesBuilder) throws {
         let v1 = routes.grouped("v1")
         v1.put("projects", ":id", "position", use: position)
+        v1.put("projects", ":id", "priority", use: priority)
+        v1.get("me", "priority-changes", use: priorityChanges)
         v1.get("projects", ":id", "comments", use: comments)
         v1.post("projects", ":id", "comments", use: createComment)
         v1.patch("projects", ":id", "comments", ":commentID", use: editComment)
@@ -39,6 +41,23 @@ struct ProjectStateController: RouteCollection {
         let user = try await req.requireUser(), id = try param(req, "id")
         let body = try req.content.decode(ProjectPositionRequest.self)
         return try await req.db.transaction { db in try await ProjectStateService(user: user, db: db).position(id, body) }
+    }
+
+    // MARK: Priority list
+
+    @Sendable func priority(_ req: Request) async throws -> ProjectPriorityResponse {
+        let user = try await req.requireUser(), id = try param(req, "id")
+        let body = try req.content.decode(ProjectPriorityRequest.self)
+        let places = try await req.db.transaction { db in
+            try await ProjectPriorityService(user: user, db: db).move(id, group: body.group, after: body.afterProjectID, actor: .person)
+        }
+        return ProjectPriorityResponse(items: places.sorted { ($0.value.rank, $0.key.uuidString) < ($1.value.rank, $1.key.uuidString) }
+            .map { ProjectPriorityDTO(projectID: $0.key, priorityGroup: $0.value.group.rawValue, priorityRank: $0.value.rank,
+                                      priorityInherited: $0.value.inherited) })
+    }
+
+    @Sendable func priorityChanges(_ req: Request) async throws -> ProjectPriorityChangeList {
+        ProjectPriorityChangeList(items: try await ProjectPriorityService(user: req.requireUser(), db: req.db).history())
     }
 
     // MARK: Comments
@@ -133,4 +152,5 @@ struct ProjectStateController: RouteCollection {
 func configureProjectState(_ app: Application) {
     app.migrations.add(CreateProjectState())
     app.migrations.add(AddProjectUserStateMode())
+    app.migrations.add(CreateProjectPriorities())
 }

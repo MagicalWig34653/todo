@@ -86,6 +86,7 @@
 	let tab = $state<ProjectTab>('tasks');
 	const tabScope = () => ({ accountID: auth.user?.id, projectID: project.id });
 	function selectTab(next: ProjectTab) {
+		if (next !== 'deploy') deployHistoryTarget = '';
 		tab = next;
 		rememberProjectTab(tabScope(), next);
 	}

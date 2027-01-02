@@ -393,7 +393,7 @@ jobs:
       - name: Run the flow on MariaDB
         run: DB_HOST=mariadb DB_PORT=3306 DB_NAME=todo DB_USER=todo DB_PASSWORD=local-e2e-password E2E_SHOT_DIR="$RUNNER_TEMP/connection-shots" scripts/connection-subprojects-e2e.sh
       - name: Specs of the same pages
-        run: E2E_NATIVE=.build/debug/App scripts/web-check.sh oauth-consent chatgpt-connect project-groups connections oauth-shared-projects
+        run: E2E_SHOT_DIR="$RUNNER_TEMP/connection-shots/consent" E2E_NATIVE=.build/debug/App scripts/web-check.sh oauth-consent chatgpt-connect project-groups connections oauth-shared-projects
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -609,7 +609,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
       - name: Keep the sign-in and help pictures
-        if: failure()
+        if: always()
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -646,7 +646,7 @@ jobs:
       - name: Run the Deploy specs
         run: E2E_REVIEW_SHOTS="$RUNNER_TEMP/deploy-shots" E2E_WEB_ROOT=web/build scripts/e2e-ci.sh "ghcr.io/${GITHUB_REPOSITORY,,}-backend:latest" deploy-tab:chromium,firefox,webkit deploy-targets:chromium deploy-private:chromium deploy-reminder:chromium waiting-deploys:chromium
       - name: Keep the Deploy pictures
-        if: failure()
+        if: always()
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -678,8 +678,20 @@ jobs:
         run: scripts/test-deploy-branch.sh
       - name: deploy-pull-apply.py starts the branch at the uploaded state
         run: scripts/test-deploy-pull-apply.sh
-      - name: update.sh (readiness URL, change list, deployment lock)
+      - name: update.sh (rollback, redeploy, backup, self-fetch, readiness URL, change list, deployment lock)
         run: scripts/test-update.sh
+      - name: ShellCheck (shared deploy part and operating scripts)
+        run: |
+          shellcheck deploy/common/*.sh
+          shellcheck -x -P SCRIPTDIR -S warning -e SC2034,SC1111,SC2337 deploy/swarm/*.sh scripts/swarm-deploy.sh scripts/backup-db.sh scripts/restore-db.sh scripts/db-common.sh
+      # deploy/common is a copy of newsletter-rs. Until its PR 248 is merged the source folder is not on main yet,
+      # so the pinned commit of that PR is the reference; once main has it, main counts.
+      - name: deploy/common matches its source
+        run: |
+          base=https://raw.githubusercontent.com/MagicalWig34653/newsletter-rs
+          source="$base/main/deploy/common"
+          curl -fsIL "$source/MANIFEST.sha256" >/dev/null || source="$base/483ad9335b3fdd013a51a6f7ccea4ece41565f14/deploy/common"
+          DEPLOY_COMMON_SOURCE="$source" sh deploy/common/check-drift.sh
       - name: Deploy secrets (typed in, rotation, random keys, incomplete setup)
         run: scripts/test-secrets.sh
       - name: Env template (.env.example in the root, only start values, legacy stack.env)

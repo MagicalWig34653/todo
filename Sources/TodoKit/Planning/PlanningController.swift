@@ -27,6 +27,17 @@ struct ProjectDTO: Content {
     /// Who may start agents here and whether the viewer may (card 4F2C1AE5).
     var agentStart: AgentStartRule? = nil
     var canStartAgent: Bool? = nil
+    /// Place in the viewer's priority list (docs/konzepte/projekt-prioliste.md): group, 1-based number over all
+    /// groups, and whether a sub-project counts like its parent. Only set where the viewer is known.
+    var priorityGroup: String? = nil
+    var priorityRank: Int? = nil
+    var priorityInherited: Bool? = nil
+
+    mutating func apply(_ priority: PriorityEntry?) {
+        priorityGroup = priority?.group.rawValue
+        priorityRank = priority?.rank
+        priorityInherited = priority?.inherited
+    }
 
     init(_ p: Project) throws {
         id = try p.requireID()
@@ -225,6 +236,7 @@ struct ProjectAccess {
         }
         let userNames = Dictionary(uniqueKeysWithValues: try await User.query(on: db).filter(\.$id ~~ ownerIDs).all().compactMap { u in u.id.map { ($0, u.displayName) } })
         let teamNames = Dictionary(uniqueKeysWithValues: try await Team.query(on: db).filter(\.$id ~~ teamOwnerIDs).all().compactMap { t in t.id.map { ($0, t.name) } })
+        let priorities = PriorityList(nodes: ProjectPriorityService.nodes(visible), states: states).entries()
         return try visible.map { project in
             var result: ProjectDTO
             if let parentID = project.parentID, let parent = snapshot.projects[parentID], try snapshot.visibility(parent).role == nil {
@@ -251,13 +263,15 @@ struct ProjectAccess {
             result.ownerType = ownerType
             result.ownerID = ownerID
             result.ownerName = ownerType == "team" ? teamNames[ownerID] : userNames[ownerID]
+            result.apply(priorities[id])
             return result
         }
     }
 
     /// Viewer-specific DTO: redacts a hidden parent and adds the viewer's order/favourite state. Pass `states`
     /// (keyed by project ID, see `ProjectUserState.states`) to avoid one query per project in lists.
-    func dto(_ project: Project, states: [UUID: ProjectUserState]? = nil) async throws -> ProjectDTO {
+    func dto(_ project: Project, states: [UUID: ProjectUserState]? = nil,
+             priorities: [UUID: PriorityEntry]? = nil) async throws -> ProjectDTO {
         var result: ProjectDTO
         if let parentID = project.parentID, let parent = try await Project.find(parentID, on: db),
             try await SharingAccess(user: user, db: db).visibility(parent).role == nil {
@@ -276,6 +290,9 @@ struct ProjectAccess {
         result.position = state?.orderPosition
         result.isFavorite = state?.isFavorite ?? false
         result.favoritePosition = state?.isFavorite == true ? state?.favoritePosition : nil
+        let places: [UUID: PriorityEntry]
+        if let priorities { places = priorities } else { places = try await ProjectPriorityService(user: user, db: db).entries() }
+        result.apply(places[id])
         let access = SharingAccess(user: user, db: db)
         let visibility = try await access.visibility(project)
         let ownerRow = try await ProjectSharing.query(on: db).filter(\.$projectID == id).first()

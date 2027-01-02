@@ -14,6 +14,7 @@ REAL_DOCKER="$(command -v docker || true)"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 DIR="$WORK/repo/deploy/swarm"; mkdir -p "$DIR" "$WORK/repo/scripts" "$WORK/bin" "$WORK/secrets" "$WORK/envdir"
 cp "$SRC"/*.sh "$SRC"/*.tsv "$SRC"/stack*.yaml "$DIR/"
+cp -R "$SRC/../common" "$WORK/repo/deploy/common"
 rm -f "$DIR/placement.sh.bak"; cp "$ROOT/.env.example" "$WORK/repo/.env.example"
 cat > "$WORK/repo/scripts/swarm-deploy.sh" <<'EOF'
 #!/usr/bin/env bash

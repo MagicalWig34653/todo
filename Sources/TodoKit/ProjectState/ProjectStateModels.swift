@@ -23,6 +23,11 @@ final class ProjectUserState: Model, @unchecked Sendable {
     /// Incremented on every write of favourite flag or display preferences (not on pure reordering); 0 = defaults.
     @Field(key: "revision") var revision: Int
     @Field(key: "updated_at") var updatedAt: Date
+    /// Own place in the priority list (`ProjectPriority.swift`); `nil` = none stored.
+    @OptionalField(key: "priority_group") var priorityGroup: String?
+    @OptionalField(key: "priority_rank") var priorityRank: Int?
+    /// Parent the place was given under; a sub-project moved elsewhere counts like its new parent again.
+    @OptionalField(key: "priority_parent_id") var priorityParentID: UUID?
     init() {}
 
     static let views: Set<String> = ["list", "board"]

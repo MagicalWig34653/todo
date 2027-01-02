@@ -42,7 +42,7 @@
 	/** `?thread=` of `/project/<id>/chat`: the conversation the chat tab opens with. */
 	let routeThread = $state<string | undefined>(initialRoute.thread);
 	/** `?plan=` of `/project/<id>/deploy` (card 6F74579B). */
-	let routeDeployPlan = $state<Route['deployPlan']>();
+	let routeDeployPlan = $state<Route['deployPlan']>(initialRoute.deployPlan);
 	let routeArea = $state<string | undefined>(initialRoute.area);
 	let routeTimeline = $state<string | undefined>(initialRoute.timeline);
 	let projectVisit = $state(0);

@@ -67,12 +67,12 @@ test('consent page asks for a name, default is the client name', async () => {
 		response_type: 'code', client_id: clientID, redirect_uri: 'https://client.example/cb', scope: 'projects:read tasks:read tasks:write',
 		state: 's', resource: `${ORIGIN}/mcp`, code_challenge: challenge, code_challenge_method: 'S256'
 	});
-	// The PWA consent route: field prefilled with the client name, changed to a custom name.
-	await page.goto(`/consent?${query}`);
-	const field = page.getByTestId('consent-name');
+	// The consent page: field prefilled with the client name, changed to a custom name.
+	await page.goto(`/oauth/authorize?${query}`);
+	const field = page.getByRole('textbox', { name: 'Name der Verbindung' });
 	await expect(field).toHaveValue('Claude Code');
 	await field.fill('Mac mini Claude Code');
-	await page.getByLabel('Freigegeben').check();
+	await page.getByRole('checkbox', { name: 'Freigegeben', exact: true }).check();
 	await page.getByRole('button', { name: 'Erlauben' }).click();
 	await page.waitForURL(/client\.example\/cb\?.*code=/);
 	const code = new URL(page.url()).searchParams.get('code');

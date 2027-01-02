@@ -252,14 +252,22 @@ struct MCPController: RouteCollection {
         }
         switch name {
         case "list_projects":
+            let places = try await ProjectPriorityService(user: user, db: db).entries(only: Set(grant.effectiveProjects))
             var result: [JSONValue] = []
             for id in grant.effectiveProjects {
                 do {
                     let p = try await project(id, user: user, grant: grant, db: db)
-                    result.append(.object(["id": .string(try p.requireID().uuidString), "name": .string(p.name),
-                        "version": .number(Double(p.version)),
-                        "description": p.details.map { .string($0) } ?? .null, "color": p.color.map { .string($0) } ?? .null,
-                        "parentID": p.parentID.flatMap { grant.effectiveProjects.contains($0) ? .string($0.uuidString) : nil } ?? .null]))
+                    // Filled step by step: one large literal is too much for the type checker on Linux.
+                    var fields: [String: JSONValue] = ["id": .string(try p.requireID().uuidString), "name": .string(p.name),
+                        "version": .number(Double(p.version))]
+                    fields["description"] = p.details.map { .string($0) } ?? .null
+                    fields["color"] = p.color.map { .string($0) } ?? .null
+                    fields["parentID"] = p.parentID.flatMap { grant.effectiveProjects.contains($0) ? .string($0.uuidString) : nil } ?? .null
+                    let place = places[id]
+                    fields["priorityGroup"] = place.map { .string($0.group.rawValue) } ?? .null
+                    fields["priorityRank"] = place.map { .number(Double($0.rank)) } ?? .null
+                    fields["priorityInherited"] = place.map { .bool($0.inherited) } ?? .null
+                    result.append(.object(fields))
                 }
                 catch let e as any AbortError where e.status == .notFound { continue }
             }

@@ -1,5 +1,24 @@
 # Status
 
+## 31.12.2026: Zielwahl und Aktionspunkte im Deploy-Reiter (`5AE9131E`, f-82d7027d)
+
+- Basis `458702228`, Branch `brain/deploy-prod-5ae9131e`. Geprüft: #458 und #460 sind gemergt, kein offener PR für dieselbe Änderung.
+- Zielwahl, Prod-Kennzeichnung und Aktionspunkte umgesetzt. PWA und Browserprüfung, keine API- oder Migrationsänderung.
+- Lokal mit SQLite und Testantworten für GitHub und Dateiserver: `deploy-tab.spec.ts` rot gegen den alten Stand für Aktionslegende und Einstieg mit nur Prod, dann 38/38 Chromium-Fälle grün. Enthält den verlinkten Prod-Vorschlag, Tastaturfokus, Freigabe mit `confirmProd` sowie Bilder bei 390, 820 und 1280 px in Hell und Dunkel.
+- Acht betroffene Vitest-Dateien mit 978 Tests grün. `svelte-check` 0 Fehler und eine bestehende Warnung in `TaskMilestone.svelte`. `deploy-targets` lokal 3 grün; die 12 Fälle mit Testserver und alle 7 Fälle in `waiting-deploys` übersprangen sich ohne SFTP-/FTPS-Testdienst.
+- Lino bestätigt die Regel für „Neu vorschlagen“ nach einem gescheiterten Prod-Lauf (Frage 2ABA0BC6 beantwortet): Der Reiter beginnt ohne Zielauswahl. Der Prod-Vorschlagslink öffnet weiterhin den Verlauf. Browsertest gegen den vorigen Stand rot, danach `scripts/web-check.sh deploy-tab` mit 36/36 Chromium-Fällen grün, zwei optionale Bildläufe ausgelassen. `svelte-check` erneut ohne Fehler.
+- Nach Bildsichtung steht der Übertragen-Knopf ohne eigene Karte, solange keine Auswahlmeldung daneben steht. Prüfung bei Rechnerbreite und 390 px. Der Bildlauf erfasst zusätzlich nur Prod ohne Auswahl, Prod-Verlauf und Freigabe und 423 Dateien mit anteiligen Punkten.
+- Zweite Bildsichtung: Der Hinweis zur sofortigen Sichtbarkeit steht in der Prod-Freigabe einmal im roten Band. Darunter bleibt die Zielzeile mit Adresse. Der geänderte Browsertest war mit dem doppelten Satz rot. Das neue Freigabebild bei 390 px geprüft. Danach 38/38 Chromium-Fälle im Deploy-Reiter, 3/3 ohne FTP-Testdienst verfügbare Fälle in `deploy-targets` und 40/40 betroffene Vitest-Fälle grün.
+- [PR #472](https://github.com/MagicalWig34653/todo/pull/472) offen. Die 19 Checks für `1bd58398e` waren grün und acht CI-Bilder hängen an 5AE9131E. Nächster Schritt: aktualisierten Stand mit `main` und dem Entscheidungsvermerk durch CI prüfen, mergen und das Punktefeld auf 1115D023 erneut vorlegen. Kein Server-Deploy.
+
+### Nachprüfung f-82d7027d
+
+- Die schwächere rote App-Farbe für helle Flächen wird im schwarzen Punktefeld durch die Rotvariante des Entwurfs ersetzt. Die Legende nutzt dieselben Werte. Rot auf dem hellsten Rand des Feldes kommt rechnerisch auf 5,84 : 1. Holen erscheint gelb, offene Konflikte orange. Schalter und Feld beziehen die Bedeutung aus denselben Aktionen.
+- Im Inventar ist das Freigabebild des geprüften Stands wieder mit der richtigen Anhang-ID belegt. Der Browsertest war gegen den alten Stand rot (Rot war `rgb(176, 18, 38)` statt `rgb(255, 90, 102)`). Der erste Gegenlauf bestätigte Rot und Gelb, prüfte Orange aber vor dem Zurücksetzen des Konflikts. Testreihenfolge korrigiert, erneuter Gegen- und Bildlauf für Holen, Löschen und Überschreiben in Hell und Dunkel wartet auf einen Testplatz.
+- Wortwahl gemäß Entwurf vom 30.12. bestätigt und umgesetzt. Reine Uploads heißen am Knopf, in der Frage und in der Freigabe „hochladen“. Bei gemischter Auswahl bleibt der bisherige Begriff auch nach dem Holen in der Freigabe erhalten. Der Folge-PR #476 enthält Wortlaut und Kontrast. Linos Nachforderung auf 1115D023 ergänzt ein Raster mit fester Höhe pro Ansicht, auch bei wenigen oder keinen Unterschieden. Aktueller Browserlauf ausstehend.
+- f-800b0611: Die roten Prüfungen von #476 hatten zwei Ursachen. Die `--action-*-on-dark`-Werte fehlten in `.dark` (vitest `dark mode tokens`), und `Live · Prod` traf im Browsertest auch den Hochladen-Knopf (jetzt `exact`). Lokal 2878 vitest-Tests grün, svelte-check ohne Fehler.
+- f-800b0611: PR #476 ist auf `main` (`968704892`), CI-Stufe full: 17 Jobs grün, 2 planmäßig übersprungen. Neue CI-Bilder aus Lauf 52953282045 (hell und dunkel, 390 und 1280 px) gehen über das Brain an 1115D023 mit neuem Review. Kein TestFlight-Build: Die Änderung betrifft nur die PWA. Teil 4 bleibt offen, kein Server-Deploy.
+
 ## 28.12.2026: Entscheidungsstapel auf dem Baustein „sofortige Wirkung“ (`8D7100AF`, f-5b3e9306; PR #424, kein Merge, kein Deploy)
 
 - `main` (`133f29cc9`) eingemischt; Handbuch jetzt 1.117.0 (1.116.0 gehört `main`).
@@ -70,6 +89,13 @@
 - Bilder und Soll/Ist: `docs/screenshots/decision-stack/` (`INVENTAR.md`). Der Abnahmebericht f-58d62e49 lag nur auf dem Mac und ist nicht abgearbeitet.
 - Offen: Push/PR/CI (vom Mac), Vergleich mit dem Entwurf (auf der VM nicht lesbar), Vergleichsbilder des Katalogs im festen Image neu erzeugen, Bilder an die Karte hängen.
 
+## 01.01.2027: Vorrangliste der Projekte gebaut (Karte `3A730C9E`, f-a143bf8d; Branch `brain/priority-list-3a730c9e`; Server, MCP, PWA; kein Deploy)
+
+- **Gebaut (Schritte 1–3 aus [Konzept](konzepte/projekt-prioliste.md)):** Liste je Konto mit vier Gruppen unter „Projekte“ (Ziehen, Pfeile, Rückgängig, Verlauf), Seitenleiste in derselben Reihenfolge, Handy mit Umschalter „Vorrang / Ordner“, eigener Platz für Unterprojekte über das Projektmenü.
+- **Für Agenten:** MCP `set_project_priority` mit eigenem Recht `priorities:write` (nicht für Runner-Aufträge), `list_projects` und Aufgabensuche nennen Gruppe und Platz.
+- **Entfallen:** „Nach oben/unten“ im Projektmenü, Umsortieren per Ziehen im Baum (Ziehen dort hängt nur noch um), der Kasten „Deine Projekte“.
+- **Offen:** Schritt 4 (Orchestrator umstellen), Startbestand aus `BRIEFING.md` einmalig eintragen (nach dem Deploy), Verlauf nicht über MCP, Apple-App zeigt die Gruppen nicht.
+
 ## 26.12.2026: „Für dich“ neueste zuerst (Karte `229A5A87`, f-48fa4710; Branch `brain/for-you-newest-first-229a5a87`, kein Deploy)
 
 ## 29.12.2026: Verbindungslimit je FTP-Ziel und rotes `main` (Karte `CD765F30`, f-dab92324; Branch `brain/ftp-connection-limit-cd765f30`, kein Deploy)
@@ -122,6 +148,13 @@
 - Neuer Bereich „Zeitleiste“ (`/timeline`): Desktop-Diagramm, Handy-Liste auf einer Zeitachse, Detail mit −/+ je Tag für Beginn und Fälligkeit; Daten aus Schritt 7, keine Backend-Änderung.
 - Code: `web/src/lib/timeline.ts`, `web/src/lib/components/timeline/`; Tests: `web/tests/timeline.test.ts`, `web/e2e/timeline.spec.ts` (läuft in Actions, `e2e.yml` mit `web=branch`).
 - Offen (spätere Schritte): Ziehen, Verbinden, Tastatur, Rückgängig, Nachfolger mitschieben, gespeicherte Ansichten; Einzelheiten in `docs/ENTSCHEIDUNGEN.md`. Die SwiftUI-App bekommt die Zeitleiste nach der PWA.
+
+## 22.12.2026: Prioliste der Projekte, Konzept (Karte 2A74BB01)
+
+- Nur Konzept und Mockups auf Branch `brain/project-priority-concept`: `docs/konzepte/projekt-prioliste.md` (Bilder neu erzeugen mit `projekt-prioliste/render.sh` und `compose.mjs`). Nichts gebaut. Nach Abnahme 01.01.2027 ergänzt: Bilder zeigen „Zuletzt“ unter der Liste, PDF 10 Seiten mit den Entscheidungen auf Seite 1.
+- 25.12.: Konzept gegen `origin/main` (599424bd) abgeglichen (Seite „Projekte“, Favoriten, Stufe 3 im Startbestand). Damals zeigten die Mockups noch das alte Aussehen.
+- 01.01.2027 (f-1eac1139): Nachforderung der Abnahme erledigt: Mockups in der heutigen App (Handy, Tablet, Rechner, hell/dunkel, Zustände, 33 Projekte), Rückmeldung beim Abschnittswechsel, leere Abschnitte. PDF mit echten Namen nur an der Karte (`orchestrator/runtime/konzepte/f-1eac1139/`).
+- Offen: Linos Konzept-Review mit vier Entscheidungsfragen; **vorher nichts bauen**. Das Konzept liegt als Vorschlag in `main` (PR 240).
 
 ## 24.12.2026: Profilbild statt Kürzel (Karte `B03E21B4`, f-8076294d; Branch `brain/profile-picture-b03e21b4`, kein Deploy)
 
@@ -348,6 +381,7 @@
 - Offen: Linos Blick auf die Bilder. Die Zustimmung beim Verbinden von Claude Code ist weiter die Server-Seite `Sources/TodoKit/OAuth/ConsentPage.swift` (altes Design). `RecoveryIssue.svelte` und `WaitingDeploys.svelte` folgen mit Einstellungen bzw. „Für dich“.
 - Nachgeprüft am 31.12.2026 (f-fda215bc) gegen `main` 458702228: Alle Befunde der Abnahme f-797c2596 sind behoben oder überholt, kein Code geändert. `sign-in-help-design.spec.ts` gegen `todo-backend:sha-4587022` 5/5 grün, gegen die Oberfläche vor PR #286 rot an `auth-casing`. Die neu gestaltete PWA-Route `/consent` steuert der Server nicht an; beim Verbinden erscheint weiter `ConsentPage.swift`.
 - Nach der Abnahme f-fda215bc (31.12.2026) behoben: Haupttaste auf nicht eingerichtetem System, Fehlermeldung am Feld beim Wiederherstellen, Wortlaut zum Code aus dem Link und auf „Über Todolino“. Offen: die alte Zustimmungsseite (Frage ans Brain).
+- Zustimmung im neuen Design (31.12.2026, f-d71c30eb): eine Seite (`ConsentPage.swift`, `/oauth/authorize`), `/consent` entfernt; hell, dunkel und creme wie in der App gewählt. Nachweis: `web/e2e/oauth-consent.spec.ts`, Bilder im CI-Artefakt des Jobs „Connections with sub-projects“.
 
 ## 23.12.2026: Ohne Ladezeiten und ohne Springen (Karte `2ECC9F8C`, f-f07ce472, Branch `brain/pwa-instant-2ecc9f8c`; kein Deploy)
 

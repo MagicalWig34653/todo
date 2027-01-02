@@ -17,6 +17,7 @@ ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1"; fail=1; }
 mkdir -p "$tmp/tree/deploy" "$tmp/tree/scripts" "$tmp/bin" "$tmp/reg"
 cp -R "$root/deploy/swarm" "$tmp/tree/deploy/swarm"
+cp -R "$root/deploy/common" "$tmp/tree/deploy/common"
 S="$tmp/state"; mkdir -p "$S"
 cp "$root/scripts/swarm-deploy.sh" "$tmp/tree/scripts/real-swarm-deploy.sh"
 # swarm-deploy.sh stub: notes the hand-over (token, tag in the env file, lock), releases the lock like the real script,
@@ -24,7 +25,7 @@ cp "$root/scripts/swarm-deploy.sh" "$tmp/tree/scripts/real-swarm-deploy.sh"
 cat > "$tmp/tree/scripts/swarm-deploy.sh" <<SEOF
 #!/usr/bin/env bash
 { echo "token=\${TODO_DEPLOY_LOCK_TOKEN:-}"; echo "envtag=\$(sed -n 's/^TODO_IMAGE_TAG=//p' "$tmp/stack.env")"
-  echo "lock=\$(cat "$S/config-\${STACK}_deployment-lock" 2>/dev/null)"; } >> "$S/deploy.log"
+  echo "lock=\$(cat "$S/config-\${STACK}_deployment-lock" 2>/dev/null)"; echo "skipmig=\${TODO_SKIP_MIGRATION:-}"; } >> "$S/deploy.log"
 rm -f "$S/config-\${STACK}_deployment-lock"
 exit "\$(cat "$S/deploy_rc" 2>/dev/null || echo 0)"
 SEOF
@@ -346,4 +347,85 @@ echo "ghcr.io/magicalwig34653/todo-backend:sha-old" > "$S/live_image"
 sd
 check "failed migration: German cause and next step (password, settings.sh, update.sh again), nothing rolled out" \
   '[ $lrc != 0 ] && has "$lout" "Datenbank-Migration ist fehlgeschlagen" && has "$lout" "nichts ausgerollt" && has "$lout" "Passwort" && has "$lout" "settings.sh --secret DB_PASSWORD" && has "$lout" "update.sh" && ! has "$lout" "Migration failed"'
+# ---- 4. --rollback, --redeploy, --skip-backup, automatic backup (card 9C84AFA3)
+old_tag="sha-${old_rev:0:7}"; new_tag="sha-${new_rev:0:7}"
+cat > "$tmp/tree/scripts/backup-db.sh" <<BEOF
+#!/usr/bin/env bash
+echo "backup container=\${DB_CONTAINER:-} name=\${DB_NAME:-} dir=\$1 envtag=\$(sed -n 's/^TODO_IMAGE_TAG=//p' "$tmp/stack.env")" >> "$S/backup.log"
+exit "\$(cat "$S/backup_rc" 2>/dev/null || echo 0)"
+BEOF
+chmod +x "$tmp/tree/scripts/backup-db.sh"
+prevtag() { sed -n 's/^TODO_IMAGE_TAG_PREVIOUS=//p' "$tmp/stack.env"; }
+nreg() { [ -s "$tmp/reg.log" ] && echo some || echo none; }
+# fresh STATE [extra env lines]: state as after setup.sh
+fresh() {
+  rm -rf "$S"; mkdir -p "$S"; rm -f "$tmp/reg.log" "$tmp/stack.env.bak"
+  printf '%s\n' "DB_HOST=db" "DB_NAME=todo" "DB_USER=todo" "RP_ID=todo.example" "TODO_IMAGE_TAG=$old_tag" "RP_ORIGIN=https://todo.example" "$@" > "$tmp/stack.env"
+}
+expect() { # NAME CONDITION...
+  local name="$1"; shift
+  if "$@"; then ok "$name"; else bad "$name"; sed 's/^/     | /' "$tmp/out"; fi
+}
+eq() { [ "$1" = "$2" ]; }
+logged() { grep -qF -- "$2" "$S/$1" 2>/dev/null; }
+
+fresh; lu "" --tag "$new_tag" --yes
+expect "update: remembers the previous tag" eq "$(envtag)/$(prevtag)" "$new_tag/$old_tag"
+expect "update: runs the migration" logged deploy.log "skipmig=0"
+rm -f "$S/deploy.log" "$tmp/reg.log"; lu "" --rollback --yes
+expect "rollback: previous tag is live again, the other one is now previous" eq "$(envtag)/$(prevtag)/$lrc" "$old_tag/$new_tag/0"
+expect "rollback: no migration" logged deploy.log "skipmig=1"
+expect "rollback: works without the registry" eq "$(nreg)" none
+expect "rollback: the step names fit going back" eq "$(grep -c 'Schritt 1/6: Vorigen Stand nachsehen\|Schritt 5/6: Rolling Update ohne Migration starten' "$tmp/out")" 2
+fresh; lu "" --rollback --yes
+expect "rollback without a previous tag: stops and changes nothing" eq "$lrc/$(envtag)/$([ -e "$S/deploy.log" ] && echo deployed)" "1/$old_tag/"
+expect "rollback without a previous tag: says why" grep -qF "Kein voriger Stand" "$tmp/out"
+fresh "TODO_IMAGE_TAG_PREVIOUS=$new_tag"; lu "" --redeploy --yes
+expect "redeploy: same tag, previous untouched, deployed" eq "$lrc/$(envtag)/$(prevtag)/$(grep -c '^envtag=' "$S/deploy.log")" "0/$old_tag/$new_tag/1"
+expect "redeploy: runs without the registry" eq "$(nreg)" none
+expect "redeploy: the first step does not claim a search" grep -qF "Schritt 1/6: Aktuellen Stand nachsehen" "$tmp/out"
+fresh; sed -i.x '/^TODO_IMAGE_TAG=/d' "$tmp/stack.env"; lu "" --redeploy --yes
+expect "redeploy without a tag in the env file: the stack default edge" eq "$lrc/$(envtag)" "0/edge"
+fresh; lu "" --rollback --redeploy --yes
+expect "rollback and redeploy exclude each other" eq "$([ "$lrc" != 0 ] && echo stopped)/$([ -e "$S/deploy.log" ] && echo deployed)" "stopped/"
+fresh "DB_CONTAINER=mydb"; lu "" --tag "$new_tag" --yes
+expect "backup: runs before the tag is written" logged backup.log "backup container=mydb name=todo dir=$tmp/tree/backups/"
+expect "backup: before the env file changes" logged backup.log "envtag=$old_tag"
+fresh "DB_CONTAINER=mydb"; echo 1 > "$S/backup_rc"; lu "" --tag "$new_tag" --yes
+expect "backup fails: nothing is deployed, lock released" eq "$([ "$lrc" != 0 ] && echo stopped)/$(envtag)/$([ -e "$S/deploy.log" ] && echo deployed)/$(haslock && echo locked)" "stopped/$old_tag//"
+rm -rf "$tmp/tree/backups"; cp "$tmp/tree/scripts/backup-db.sh" "$tmp/backup-stub"; sed -i.x 's|^exit|mkdir -p "$1"; exit|' "$tmp/tree/scripts/backup-db.sh"
+fresh "DB_CONTAINER=mydb"; echo 1 > "$S/backup_rc"; lu "" --tag "$new_tag" --yes
+expect "backup fails: the half written backup folder is removed" eq "$(ls "$tmp/tree/backups" | wc -l | tr -d ' ')" 0
+cp "$tmp/backup-stub" "$tmp/tree/scripts/backup-db.sh"
+fresh "DB_CONTAINER=mydb"; lu "" --tag "$new_tag" --yes --skip-backup
+expect "--skip-backup: no backup, update runs" eq "$lrc/$(envtag)/$([ -e "$S/backup.log" ] && echo backup)" "0/$new_tag/"
+fresh "DB_CONTAINER=mydb" "TODO_IMAGE_TAG_PREVIOUS=$new_tag"; lu "" --rollback --yes; lu "" --redeploy --yes
+expect "rollback and redeploy make no backup" eq "$([ -e "$S/backup.log" ] && echo backup)" ""
+fresh; lu "j\n" --tag "$new_tag" --skip-backup
+expect "--skip-backup: the confirmation no longer asks about a backup" eq "$lrc/$(grep -c 'gesichert' "$tmp/out")" "0/0"
+
+# The real swarm-deploy.sh leaves the migration alone on a rollback.
+fresh; lockfix 0 update.sh here lino $$ "$old_tag"
+( cd "$tmp/tree" && env -i PATH="$tmp/bin:$PATH" STACK=todo TODO_DEPLOY_LOCK_TOKEN=tok-other TODO_SKIP_MIGRATION=1 TODO_IMAGE_TAG="$old_tag" bash scripts/real-swarm-deploy.sh ) >"$tmp/out" 2>&1
+rc=$?
+expect "swarm-deploy.sh: the closing line is German" grep -qF "Migration übersprungen; Rolling Update" "$tmp/out"
+expect "swarm-deploy.sh with TODO_SKIP_MIGRATION: rolls out without a migration" eq "$rc/$(grep -c '_migrate=0\|--replicas 1 todo_migrate' "$S/docker.log")/$(grep -c 'docker stack deploy' "$S/docker.log")" "0/0/1"
+
+# ---- 5. the operating files fetch themselves (branch deploy)
+g="$tmp/git"; mkdir -p "$g"
+G() { git -c user.name=t -c user.email=t@example -c init.defaultBranch=deploy "$@"; }
+mkdir -p "$g/src"; cp -R "$tmp/tree/deploy" "$tmp/tree/scripts" "$g/src/"; cp "$root/deploy/branch/gitignore" "$g/src/.gitignore"
+( cd "$g/src" && G init -q && git add -A && G commit -qm one ) 
+git clone -q --depth 1 -b deploy "file://$g/src" "$g/server"
+sed -i.bak 's/^dc_check_options$/&\necho MARKER-NEW-VERSION/' "$g/src/deploy/swarm/update.sh"; rm "$g/src/deploy/swarm/update.sh.bak"
+( cd "$g/src" && G commit -qam two )
+gu() { lrc=0; env -i PATH="$tmp/bin:$PATH" bash "$g/server/deploy/swarm/update.sh" --env-file "$tmp/stack.env" "$@" </dev/null >"$tmp/out" 2>&1 || lrc=$?; }
+fresh; mv "$g/src" "$g/offline"; gu --redeploy --yes
+expect "redeploy works while the remote is unreachable" eq "$lrc" 0
+fresh; gu --tag "$new_tag" --yes
+expect "update stops without changes when the remote is unreachable" eq "$([ "$lrc" != 0 ] && echo stopped)/$(envtag)" "stopped/$old_tag"
+mv "$g/offline" "$g/src"
+fresh; gu --tag "$new_tag" --yes
+expect "update fetches the new scripts and runs them at once" eq "$lrc/$(grep -c MARKER-NEW-VERSION "$tmp/out")/$(envtag)" "0/1/$new_tag"
+
 exit $fail

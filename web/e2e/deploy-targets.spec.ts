@@ -750,7 +750,7 @@ test('real FTPS server: production uploads only after a person confirms it, and 
 	await expect(first.getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe');
 	await expect(approval()).toHaveCount(0);
 	await reviewPlan(id);
-	await expect(approval()).toContainText('sofort live');
+	await expect(approval().getByTestId('deploy-production-band')).toContainText('Änderungen sind sofort für alle sichtbar');
 	await expect(approval()).toContainText('Live');
 	expect(sh('ls -A /home/deploy/prod-pwa')).toBe('');
 	if (SHOTS) await shotBoth('prod-bestaetigen', approval());
@@ -769,7 +769,7 @@ test('real FTPS server: production uploads only after a person confirms it, and 
 	const backID = (await back.getAttribute('data-plan-id'))!;
 	await reviewPlan(backID);
 	expect(sh('cat /home/deploy/prod-pwa/index.php')).toBe('hi\n');
-	await expect(confirmPlan()).toHaveText('Freigeben: auf Live zurücknehmen');
+	await expect(confirmPlan()).toHaveText('Freigeben: auf Live · Prod zurücknehmen');
 	await confirmPlan().click();
 	await expect(planCard(backID).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
 	expect(sh('find /home/deploy/prod-pwa -type f')).toBe('');
@@ -922,8 +922,8 @@ test('real SFTP server: a person with the role Bearbeiten (like Vaty) approves, 
 		await expect(tab.getByTestId('deploy-transfer')).toBeVisible({ timeout: 60_000 });
 		await expect(tab.getByText('Mit deinen Projekt-Rechten kannst du den Stand ansehen')).toHaveCount(0);
 		await expect(tab.getByTestId('deploy-tab-manage')).toHaveCount(0);
-		// Abnahme f-6b118920: „Synchronisieren“ and „Prüfen“ are theirs, in the comparison and on the phone.
-		await expect(tab.getByTestId('deploy-transfer')).toContainText('synchronisieren');
+		// Abnahme f-6b118920: The transfer and check are theirs, in the comparison and on the phone.
+		await expect(tab.getByTestId('deploy-transfer')).toHaveText(/hochladen|synchronisieren/);
 		if (SHOTS) await shotPage(vaty, 'deploy-recht-abgleich', tab.getByTestId('deploy-transfer'));
 	} finally {
 		await vaty.context().close();

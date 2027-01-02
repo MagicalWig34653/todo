@@ -45,10 +45,10 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-test('without a recently opened project the desktop page lists the projects, and focus is visible', async () => {
+test('without a recently opened project the desktop page lists the projects by priority, and focus is visible', async () => {
 	await page.setViewportSize({ width: 1280, height: 860 });
 	await page.goto('/projects');
-	const row = page.getByRole('region', { name: 'Deine Projekte' }).getByRole('button', { name: /Vereinsfest/ });
+	const row = page.getByTestId('priority-name').filter({ hasText: 'Vereinsfest' });
 	await expect(row).toBeVisible();
 	await page.getByTestId('view-heading').click();
 	for (let i = 0; i < 40 && !(await row.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');

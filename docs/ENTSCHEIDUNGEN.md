@@ -1252,7 +1252,7 @@ Ausführlich in [ADR 0056](adr/0056-verbindungen-mit-unterprojekten.md). Selbst 
 - Grund: Ein wartender Deploy wurde übersehen, weil er nur im Projekt stand (Lino 5.12.). Ein zweiter Freigabeweg hätte eigene Rechteprüfungen gebraucht.
 - Nachtrag nach der Abnahme (f-e2a81ec2):
   - Der Eintrag nennt seine Karte(n), sonst die Plan-Notiz. Er ist kurz: Antragsteller steht in der Zusammenfassung vor dem Bestätigen, der ungeprüfte Stand heißt „(ungeprüft)“, gelb und rot bleiben Warnungen (gesperrt, Prod).
-  - Ein gescheiterter Plan sagt, wie ein neuer entsteht: Kommt er aus GitHub oder ist er ein Rückweg, führt ein Knopf in den Deploy-Reiter des Ziels (`?target=<id>` ohne `plan`); hochgeladene Dateien kann nur der Antragsteller neu schicken, dann führt der Knopf zur Karte.
+  - Ein gescheiterter Plan sagt, wie ein neuer entsteht: Kommt er aus GitHub oder ist er ein Rückweg, führt ein Knopf in den Deploy-Reiter des Ziels (`?target=<id>` ohne `plan`). Test öffnet direkt den Abgleich. Bei Prod muss die Person das Ziel selbst auswählen (Linos Entscheidung vom 31.12.2026, Karte 5AE9131E); hochgeladene Dateien kann nur der Antragsteller neu schicken, dann führt der Knopf zur Karte.
   - Der interne Schrittname („Beim Lesen: …“) steht hier nicht; der volle Plan zeigt ihn weiter.
 
 ## Runner-Geräteprüfung an einer Stelle (17.12.2026, Karte 0549D080)
@@ -1428,6 +1428,26 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Farbwerte weichen an drei Stellen vom Entwurf ab (`text-3`, `ok`, `warn`, `bad` etwas kräftiger), damit 4,5:1 auf allen Flächen gilt, auch auf Überfahr-Flächen (`web/tests/design-tokens.test.ts`).
 - Fließtext bleibt bei 15 px (Entwurf 14 px): keine Umbrüche auf allen Seiten auf einmal; die Unterkarten entscheiden je Bereich.
 
+## 22.12.2026: Prioliste der Projekte, erst Konzept (Karte 2A74BB01)
+
+- Stand: **Vorschlag, von Lino noch nicht entschieden.** `docs/konzepte/projekt-prioliste.md` empfiehlt: eine Vorrangliste je Konto auf „Projekte“ mit vier Abschnitten, Todolino als einzige Quelle; Verschieben per MCP nur mit eigener Berechtigung `priorities:write`. Vier offene Fragen stehen am Ende des Konzepts.
+- Entschieden (Bau-Session): Mockups im Repository zeigen Beispielnamen. Grund: Das Repository ist öffentlich, Projekt- und Kundennamen samt Rangfolge gehören nicht hinein. Die Fassung mit echten Namen geht nur an die Karte.
+- 25.12.2026 (f-d01958b5): Die heutige Stufe 3 bekommt keinen fünften Abschnitt; im Startbestand kommt sie unter „Wichtig“, ihre Wartezeit (48 h) bleibt als Betriebsangabe. Grund: Die vier Abschnitte sind Frage 2 an Lino, ein fünfter nur für den Übertrag wäre eine zweite Skala.
+- 01.01.2027 (f-1eac1139): Beim Wechsel des Abschnitts nennt die Meldung den Abschnitt, nicht nur den Platz. Leere Abschnitte bleiben sichtbar und nehmen Pfeile und Ziehen an. Beim Ziehen rollt die Liste am Rand mit; kein drittes Bedienmittel für weite Sprünge. Grund: Abnahme M3/M6; die Karte verlangt Ziehen und Knöpfe, jede Funktion gibt es einmal.
+- 01.01.2027 (f-1eac1139): Konzeptbilder entstehen aus der echten App (`mockup.svelte` ersetzt für einen lokalen Build die Seite „Projekte“, frisches Backend, erfundene Daten). Grund: Handgemaltes HTML zeigte nach dem Designwechsel das falsche Aussehen.
+- 01.01.2027 (f-1eac1139): Der Verlauf unter der Liste heißt „Verlauf der Reihenfolge“, damit er nicht mit der Karte „Zuletzt“ verwechselt wird. Das PDF zeigt eine Auswahl großer Bilder (höchstens 10 Seiten, Entscheidungen vorn); alle Bilder gibt es einzeln an der Karte.
+
+## 01.01.2027: Vorrangliste gebaut (Karte 3A730C9E, f-a143bf8d)
+
+- Lino hat das Konzept am 1.1. angenommen (Review 0484DF5B): Seitenleiste folgt der Liste, vier Abschnitte, eigene Liste je Konto, Unterprojekte wie das Oberprojekt.
+- Nummern laufen durch alle Abschnitte (1 bis n), wie in den Konzeptbildern. Unterprojekte ohne eigenen Platz teilen die Nummer des Oberprojekts.
+- Dritte Spalte `priority_parent_id`: Wird ein Projekt woanders eingehängt, zählt es wieder wie das neue Oberprojekt. Grund: sonst behielte ein verschobenes Projekt still seinen alten Platz.
+- `group: null` gibt den eigenen Platz zurück (Unterprojekt: wie Oberprojekt, sonst Ende von „Nebenbei“). Grund: „eigenen Platz geben“ braucht einen Rückweg.
+- `position` der Geschwister wird beim Verschieben mitgeschrieben. Grund: Die Apple-App und alte Clients sortieren danach; so folgen sie ohne Update.
+- Runner-Aufträge bekommen `priorities:write` nicht. Grund: Ein Auftrag soll nicht ändern, was als Nächstes bearbeitet wird.
+- Den Verlauf zeigt nur die Web-App (kein MCP-Werkzeug), wie im Konzept. Der Startbestand aus `BRIEFING.md` wird nicht per Migration eingetragen (öffentliches Repository), sondern nach dem Deploy in der Liste oder per MCP.
+- 01.01.2027: Sieht eine beschränkte Verbindung ein Unterprojekt, aber nicht dessen Oberprojekt, nennt sie trotzdem die geerbte Gruppe. Grund: Es ist der wirksame Vorrang, nach dem gearbeitet wird; Name und Platzzahl verborgener Projekte bleiben unsichtbar.
+
 ## 23.12.2026: PWA liest Kartenlisten schlank (Karte 39D94974, f-8c147932)
 
 - Die Kartenliste des Kontos lädt ohne Beschreibungen und nur mit den 200 zuletzt geänderten erledigten Karten. Grund: Sie wird bei jedem Öffnen und bei jeder Änderung gelesen und war mit 2600 Karten 3,9 MB groß. Wer alle erledigten Karten braucht (Fortschritt unter „Projekte“, Suche), liest sie selbst.
@@ -1589,6 +1609,14 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
   - Nachtrag 31.12. (f-fda215bc): Die Filterzeile zum Wischen ist im 375-px-Test (`mobile-wide-card`) als gewollter Streifen geführt (`deploy-filters`); der Test prüft, dass der Streifen im Bild bleibt und „Gleich“ erreichbar ist. Grund: E2E auf `main` war seit dem Umbau rot.
 - Grund: Vorlage v2 (Punkte und Gerät) bei unveränderten Funktionen.
 
+## 31.12.2026: Prod bewusst wählen und Aktionsfarben im Deploy-Reiter (Karte 5AE9131E, Teile 1–3)
+
+- Linos Freigabe vom 30.12.: Test-Ziele stehen vor Prod. Der Reiter beginnt mit einem Test-Ziel oder ohne Auswahl. Ein ausdrücklich verlinkter Prod-Vorschlag öffnet sein Ziel.
+- Prod ist durch Rot, Warndreieck und „Prod“ beziehungsweise „Produktion“ erkennbar. Grund: Das Schreiben wirkt auf das Live-System.
+- Das Punktefeld zeigt gewählte Aktionen in den Farben der Dateischalter und zählt jede abweichende Datei genau einmal. Die beschrifteten Zahlen stehen direkt unter den Punkten. Dies ersetzt die getrennten Balken und doppelten Zahlen aus Karte 1115D023. Verkleinert sich das Feld, steht für jede vorkommende Aktion mindestens ein Punkt. Lino, Review FB3A993C vom 31.12.: Das Raster bleibt auch bei wenigen Dateien gleich groß. Am Handy stehen drei Zeilen, ab Tabletbreite fünf. Freie Plätze bleiben als gedämpfte Punkte sichtbar. „Nicht gruppiert“ (31.12., f-800b0611) heißt: ein Feld ohne getrennte Balken je Unterschied. Passt jede Datei hinein, folgt die Farbe der Dateireihenfolge; anteilig stehen gleiche Farben nebeneinander wie im freigegebenen Bild `punkte.html`.
+- Bestätigt von Lino am 31.12.2026 (Frage 2ABA0BC6): „Prod danach selbst auswählen“. Nach einem fehlgeschlagenen Lauf öffnet „Neu vorschlagen“ bei Prod den Reiter ohne Zielauswahl. So startet weder Prod noch Test versehentlich einen Abgleich. Damit gilt der direkte Zielabgleich aus 6F74579B weiterhin für Test-Ziele.
+- Nachprüfung (31.12.2026, Rückmeldung des Brains zu f-82d7027d): Für reines Hochladen gilt der Entwurf vom 30.12. bei Test und Prod auch in Frage und Freigabe. Gemischte Aktionen behalten „synchronisieren“ und nennen das Holen zusätzlich, wenn es in der Auswahl steht. Grund: Ein Vorgang soll beim Wechsel in die Freigabe denselben Namen behalten.
+
 ## 29.12.2026: Zurückgehaltene Dateien stehen schon im Vergleich (Karte FCA347CA)
 
 - Entscheidung: Der Vergleich (PWA und MCP) prüft mit Repo-Stand aus GitHub den Inhalt abweichender Dateien wie der Plan und meldet `held: secret_content`. Fällt eine Datei erst beim Plan heraus, nennt die Seite Datei und Grund und bietet „Ohne diese Dateien hochladen“. Zugangsdaten gehen weiter nie hoch.
@@ -1632,6 +1660,7 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 
 - Technisch entschieden: Für Anmeldung, Einrichtung, Wiederherstellung und Zustimmung gibt es keine Vorlage v2. Sie nutzen denselben Aufbau wie das Gerät: Gehäuse (`.device`), Punkte-Bildschirm (`surface-screen`) mit dem Logo, darunter ein Modul (`Card`). Kein neuer Schmuck außerhalb des Katalogs.
 - Nachtrag 31.12.2026 (Abnahme f-fda215bc): Solange es noch kein Konto gibt (`bootstrapOpen`), ist „Ersteinrichtung starten“ die Haupttaste und steht über der Passkey-Anmeldung. Grund: Die Anmeldung kann dort noch nicht gelingen. Wiederherstellen zeigt die Meldung in Schritt 1 am Feld.
+- Nachtrag 31.12.2026 (f-d71c30eb): Es gibt genau eine Zustimmungsseite, die Server-Seite `Sources/TodoKit/OAuth/ConsentPage.swift` hinter `/oauth/authorize`; die PWA-Seite `/consent` ist entfernt. Grund: Nur die Server-Seite kann Gruppen, „alle außer“, Unterprojekte, Übernahme, Vollmacht und kritische Rechte, und sie hat die strengen Schutz-Header. Sie hat den Aufbau des Geräts und wiederholt die nötigen Tokens (Gleichstand prüft `web/tests/consent-page-design.test.ts`). Die CSP erlaubt dafür zusätzlich `img-src 'self'` (Logo) und `font-src 'self'` (`web/static/fonts`, Geist).
 
 ## 22.12.2026: Neue Katalogbausteine (Karte 92A55DE9, f-04a811c8)
 
@@ -2097,6 +2126,13 @@ Entscheidungen bei der Umsetzung (Begründung):
 - **Entscheidungen in „Für dich“** bleiben bei `settle.svelte.ts` (Karte 8D7100AF). Der Stapel kann `instant.run` für das Zurücknehmen übernehmen.
 - **Seite neu laden oder schließen:** Eine abgeschickte Änderung kommt trotzdem an (`keepalive`, bis 60 KB gleichzeitig). Solange etwas unterwegs ist oder abgelehnter Text wartet, fragt der Browser vor dem Verlassen nach. Grund: Früher hielt die gesperrte Taste so lange auf; ohne sie brach ein schnelles Neuladen die Speicherung ab (gefunden von `project-head.spec.ts`).
 - **Abgelehnter Text übersteht Neuladen** (27.12., Grund: „Text geht nie verloren“, Safari fragt am iPhone nicht nach): Er liegt je Konto im Speicher des Geräts, bis er gesendet oder verworfen wird; „Abmelden“ löscht ihn.
+
+## 01.01.2027: update.sh holt sich selbst, geht zurück und rollt neu aus (Karte 9C84AFA3)
+
+- Das Holen kommt aus dem gemeinsamen Teil `deploy/common/` (unveränderte Kopie aus `newsletter-rs`, Entscheidung 22.12. im Orchestrator), keine eigene zweite Lösung. PR 248 dort ist noch offen: kopiert ist Commit `483ad93`, die CI prüft dagegen, bis `main` den Ordner hat.
+- `--rollback` ohne Migration: ein altes Image läuft auf dem neueren Schema. Ein Rückbau der Datenbank bleibt Restore aus der Sicherung.
+- Automatische Sicherung nur mit `DB_CONTAINER`: die Datenbank ist extern, ohne Container auf dem Server kommt `backup-db.sh` nicht heran. Ohne die Variable bleibt die bisherige Nachfrage; `--yes` läuft wie bisher ohne Sicherung weiter.
+- `settings.sh` „Anwenden“ nutzt `--redeploy`: nur die Einstellungen, ohne neue Skripte oder neuen Tag.
 
 ## 31.12.2026: Passwortwechsel und Passkey-Widerruf beenden die anderen Sitzungen (Karte 43C53D00)
 

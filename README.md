@@ -7,6 +7,7 @@ Produktname: **Todolino** (technische Namen wie Repository, Module, Image und Do
 ## Produktüberblick
 
 - **Projekte und Aufgaben:** beliebig tiefe Projekthierarchie, jedes Projekt mit eigenen Kanban-Spalten und Darstellung (Liste oder Board), Unteraufgaben, Labels, Fälligkeit und geplante Bearbeitung getrennt, Priorität, Abhängigkeiten, Meilensteine, Wiederholungen, Suche mit gespeicherten Filtern.
+- **Vorrangliste:** eine Liste je Konto mit den Gruppen „Zuerst“, „Wichtig“, „Nebenbei“ und „Pausiert“; Projekte per Ziehen oder Pfeilen ordnen, die Seitenleiste und die Agenten folgen ihr ([Konzept](docs/konzepte/projekt-prioliste.md)).
 - **Zusammenarbeit:** Teams, Projektfreigaben mit vererbten Rechten (lesen, kommentieren, bearbeiten, verwalten), Aufgaben- und Projektkommentare, Aktivitätsfeed, Abnahmekriterien, Anhänge.
 - **Identität:** Passkeys (WebAuthn), mehrere benannte Passkeys, Sessions, Wiederherstellung per Einmalcode, Rate-Limits. Passwort-Login nur optional.
 - **Clients:** PWA (SvelteKit, vom Backend mit ausgeliefert) und SwiftUI-Apps für iOS, iPadOS, macOS und watchOS im [Apple-Repository](https://github.com/MagicalWig34653/todo-apple); beide nutzen dieselbe API und denselben Sync-Feed.
@@ -18,6 +19,10 @@ Produktname: **Todolino** (technische Namen wie Repository, Module, Image und Do
 ## Screenshots
 
 Echte Aufnahmen der PWA (Demo-Daten, Chromium mit virtuellem Passkey). Weitere unter [docs-site/screenshots/](docs-site/screenshots/).
+
+<img src="docs-site/screenshots/vorrang.png" alt="Vorrangliste der Projekte in vier Gruppen, die Seitenleiste in derselben Reihenfolge (Desktop)">
+
+*Vorrangliste der Projekte; die Seitenleiste folgt ihr (Desktop)*
 
 <img src="docs-site/screenshots/projekte-aufgaben.png" alt="Projektbaum mit frei verschachtelten Projekten und Aufgabenliste (Desktop)">
 
@@ -106,11 +111,12 @@ Produktiv läuft das Backend als Docker-Swarm-Stack mit externer MariaDB. Für d
 git clone --branch deploy --depth 1 https://github.com/MagicalWig34653/todo.git
 cd todo
 deploy/swarm/setup.sh --dry-run          # dann ohne --dry-run; interaktiv oder --non-interactive --answers-file
-# später: git pull --ff-only && deploy/swarm/update.sh
+# später: deploy/swarm/update.sh          (holt die Skripte selbst; zurück: --rollback)
+# nur einmal bei altem update.sh vorher: git pull --ff-only
 ```
 
 - **`deploy`-Branch:** wird von `.github/workflows/deploy-branch.yml` bei jedem relevanten Push auf `main` automatisch fortgeschrieben (nie von Hand ändern). Inhalt: Setup-/Update-/Backup-/Restore-Skripte, Stack-Dateien, `BETRIEB.md`.
-- **`setup.sh` / `update.sh`:** Einstellungen, Secrets, Migration, Rolling Update und Prüfung; `update.sh` nimmt das neueste `sha-<commit>`-Image. Vor einem Update die Datenbank sichern (`scripts/backup-db.sh`).
+- **`setup.sh` / `update.sh`:** Einstellungen, Secrets, Migration, Rolling Update und Prüfung; `update.sh` holt die neuesten Betriebsdateien selbst und nimmt das neueste `sha-<commit>`-Image; `--rollback` geht auf den vorigen Stand zurück (ohne Rückbau der Datenbank), `--redeploy` rollt mit der aktuellen `.env` neu aus. Vor einem Update die Datenbank sichern (`scripts/backup-db.sh`, automatisch mit `DB_CONTAINER`).
 - **Image:** `ghcr.io/magicalwig34653/todo-backend`, Multi-Arch (`linux/amd64`, `linux/arm64`), enthält die PWA. Tags `edge`, `sha-<commit>`, `<version>`.
 - **OAuth-Issuer:** `OAUTH_ISSUER` (sonst abgeleitet aus `RP_ORIGIN`, in Produktion nie localhost) bestimmt die öffentliche Basis-URL der OAuth-/MCP-Discovery (ADR 0016). Nach einem Wechsel müssen sich Clients neu verbinden.
 - **Cleanup und Sync-Aufbewahrung:** `CLEANUP_INTERVAL_MINUTES` (Standard 360, `0` = aus) steuert den periodischen Cleanup-Task der Replikate, `SYNC_RETENTION_DAYS` (Standard 90, `0` = alles behalten) die Aufbewahrung des Sync-Protokolls; Clients mit älterem Cursor erhalten 410 `cursor_expired` und laden neu (ADR 0019).

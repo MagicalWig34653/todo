@@ -17,13 +17,15 @@
 	import { attempt, notice } from '#lib/notice.svelte.js';
 	import PageHeader from './app/PageHeader.svelte';
 	import ProjectSections from './ProjectSections.svelte';
+	import PriorityList from './PriorityList.svelte';
+	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';
 
 	/**
-	 * Area "Projekte" (UX concept §3, step 3): recently opened projects, favourites and the tree. On the phone this is the
-	 * way to the projects (no drawer any more). On the desktop the tree is the sidebar's, so this page shows "Zuletzt" and
-	 * points there instead of repeating it (B4); without projects both show one hint with one button (N2).
+	 * Area "Projekte": the priority list (docs/konzepte/projekt-prioliste.md). On the phone a switch leads to "Ordner", the
+	 * recently opened projects and the tree (the way to the projects there, no drawer); on the desktop the tree is the
+	 * sidebar's (B4) and "Zuletzt" stands under the list. Without projects one hint with one button (N2).
 	 */
 	let { onproject, onshare, onteams }: { onproject: (id: string) => void; onshare: (p: Project) => void; onteams: (teamID: string) => void } = $props();
 
@@ -32,11 +34,25 @@
 			.map((id) => workspace.projects.find((p) => p.id === id))
 			.filter((p): p is Project => !!p)
 	);
-	/** Desktop without a recently opened project: the page still leads into one instead of only pointing at the sidebar. */
-	const rows = $derived(recent.length > 0 ? recent : ui.wide ? workspace.projects.slice(0, 8) : []);
-	const rowsTitle = $derived(t(recent.length > 0 ? 'projects.recent' : 'projects.yours'));
-	/** Without projects there is one way to add one: the hint's button, or with teams on the phone the "+" of the tree. */
-	const treeHidden = $derived(ui.wide || (workspace.projects.length === 0 && workspace.teams.length === 0));
+	const VIEW_KEY = 'todolino.projectsView';
+	const storedView = () => {
+		try {
+			return localStorage.getItem(VIEW_KEY) === 'folders' ? 'folders' : 'priority';
+		} catch {
+			return 'priority';
+		}
+	};
+	let view = $state<'priority' | 'folders'>(storedView());
+	function remember(next: 'priority' | 'folders') {
+		try {
+			localStorage.setItem(VIEW_KEY, next);
+		} catch {
+			// Private window: the list comes first again.
+		}
+	}
+	const listShown = $derived(ui.wide || view === 'priority');
+	/** The tree is on the page only under "Ordner" on the phone; without projects and teams it would be an empty box. */
+	const treeHidden = $derived(listShown || (workspace.projects.length === 0 && workspace.teams.length === 0));
 	let sections: ReturnType<typeof ProjectSections> | undefined = $state();
 
 	/** Done and all tasks per project. The workspace list leaves out old finished cards, so this page reads them itself. */
@@ -67,28 +83,41 @@
 </script>
 
 <section class="mx-auto flex w-full max-w-3xl flex-col gap-4" data-testid="projects-view">
-	<PageHeader title={t('projects.title')} testid="view-heading" />
+	<div class="flex flex-col gap-2">
+		<PageHeader title={t('projects.title')} testid="view-heading" />
+		{#if !ui.wide}
+			<Segmented class="self-start" label={t('priority.view')} bind:value={view} onchange={remember}
+				options={[{ value: 'priority', label: t('priority.tab'), testid: 'projects-priority' }, { value: 'folders', label: t('priority.folders'), testid: 'projects-folders' }]} />
+		{/if}
+		{#if listShown}
+			<p class="text-muted-foreground text-sm">{t('priority.intro')}{ui.wide ? ` ${t('priority.introAgents')}` : ''}</p>
+		{/if}
+	</div>
 
 	<!-- Phone and desktop alike (N2, round 2): without projects one hint with one labelled button; the big "+" in the
 	     phone bar creates a task, so it is no first step for a project. -->
 	{#if workspace.projectsFailed && !workspace.projectsLoaded}
 		<LoadFailed text={t('common.loadFailed')} onretry={() => attempt(() => workspace.reloadProjects())} testid="projects-failed" />
 	{:else if !workspace.projectsLoaded && workspace.projects.length === 0}
-		<div class="skeleton-wait" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="projects-loading"><Card loading aria-hidden="true" /></div>
+		<div class="skeleton-wait flex flex-col gap-3" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="projects-loading">
+			<Card loading aria-hidden="true" /><Card loading aria-hidden="true" /><Card loading aria-hidden="true" />
+		</div>
 	{:else if workspace.projects.length === 0}
-		<EmptyState title={t('projects.empty')} icon={FolderTree}>
-			{#if ui.wide || treeHidden}
+		<EmptyState title={t(listShown ? 'priority.empty' : 'projects.empty')} icon={FolderTree}>
+			{#if treeHidden}
 				<Button variant="outline" size="sm" onclick={() => sections?.openAdd()} data-testid="projects-add"><Plus aria-hidden="true" />{t('projects.addProject')}</Button>
 			{/if}
 		</EmptyState>
+	{:else if listShown}
+		<PriorityList {onproject} />
 	{/if}
 
-	{#if rows.length > 0}
-		<section aria-label={rowsTitle} data-testid="projects-recent">
+	{#if recent.length > 0 && (ui.wide || view === 'folders')}
+		<section aria-label={t('projects.recent')} data-testid="projects-recent">
 			<Card class="flex flex-col gap-1 p-2 sm:p-3">
-				<h2 class="label-mono px-2.5 pt-1">{rowsTitle}</h2>
+				<h2 class="label-mono px-2.5 pt-1">{t('projects.recent')}</h2>
 				<ul class="divide-border flex flex-col divide-y divide-dotted">
-					{#each rows as p (p.id)}
+					{#each recent as p (p.id)}
 						{@const state = progress(p.id)}
 						{@const summary = !state ? '\u00a0' : state.total === 0 ? t('projects.noTasks') : t('projects.progress', { done: state.done, total: state.total })}
 						<li class="py-0.5">
@@ -110,11 +139,8 @@
 		</section>
 	{/if}
 
-	{#if ui.wide && workspace.projects.length > 0}
-		<p class="text-muted-foreground px-2.5 text-sm" data-testid="projects-sidebar-hint">{t(ui.sidebarCollapsed ? 'projects.inSidebarCollapsed' : 'projects.inSidebar')}</p>
-	{/if}
-	<!-- Phone: the tree is a module of its own. One instance in every case, so its dialog survives the first project.
-	     Desktop: only the dialog, the tree is the sidebar's. -->
+	<!-- Phone: the tree is a module of its own under "Ordner". One instance in every case, so its dialog survives the first
+	     project. Otherwise only the dialog. -->
 	<div class={['flex flex-col gap-3', !treeHidden && 'surface-module rounded-2xl p-2']}>
 		<ProjectSections bind:this={sections} selectedID={null} {onproject} {onshare} {onteams} dialogOnly={treeHidden} emptyHint={false} />
 	</div>

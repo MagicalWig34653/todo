@@ -11,7 +11,7 @@ export function scopeLabel(scope: string): string {
 }
 
 // Order of OAuthController.scopes: rights read the same on every connection, whatever order the server stored them in.
-const SCOPE_ORDER = ['projects:read', 'projects:write', 'tasks:read', 'tasks:write', 'comments:write', 'attachments:read', 'attachments:write', 'agents:read', 'labels:read', 'labels:write', 'filters:read', 'filters:write', 'sharing:read', 'sharing:write', 'teams:read', 'teams:write', 'account:read', 'account:write', 'admin:read', 'admin:write', 'runs:read', 'runs:write', 'channels:read', 'channels:write', 'machines:write'];
+const SCOPE_ORDER = ['projects:read', 'projects:write', 'priorities:write', 'tasks:read', 'tasks:write', 'comments:write', 'attachments:read', 'attachments:write', 'agents:read', 'labels:read', 'labels:write', 'filters:read', 'filters:write', 'sharing:read', 'sharing:write', 'teams:read', 'teams:write', 'account:read', 'account:write', 'admin:read', 'admin:write', 'runs:read', 'runs:write', 'channels:read', 'channels:write', 'machines:write'];
 export function scopeLabels(scopes: string[]): string[] {
 	const rank = (s: string) => (SCOPE_ORDER.includes(s) ? SCOPE_ORDER.indexOf(s) : SCOPE_ORDER.length);
 	return [...scopes].sort((a, b) => rank(a) - rank(b)).map(scopeLabel);
@@ -31,29 +31,6 @@ export const scopeList = (scopes: string[]) => quoteList(scopeLabels(scopes));
 export function splitRevoked(grants: OAuthGrant[]): { active: OAuthGrant[]; revoked: OAuthGrant[] } {
 	const gone = (g: OAuthGrant) => g.revoked && g.revoked_reason !== 'replay' && g.revoked_reason !== 'brain';
 	return { active: grants.filter((g) => !gone(g)), revoked: grants.filter(gone) };
-}
-
-/** Schemes a consent redirect must never navigate to, even if a client registered them. */
-const FORBIDDEN_SCHEMES = new Set(['javascript:', 'data:', 'vbscript:', 'file:', 'blob:']);
-
-/** Returns the URL when it is safe to navigate to after consent, otherwise null. */
-export function safeRedirect(url: string): string | null {
-	try {
-		const parsed = new URL(url);
-		return FORBIDDEN_SCHEMES.has(parsed.protocol) ? null : parsed.toString();
-	} catch {
-		return null;
-	}
-}
-
-/** `host` of an http(s) redirect, or the whole scheme for app redirects; shown so users see where they return to. */
-export function redirectTarget(url: string): string {
-	try {
-		const parsed = new URL(url);
-		return parsed.host ? `${parsed.protocol}//${parsed.host}` : parsed.protocol;
-	} catch {
-		return url;
-	}
 }
 
 /** Active grants first (stable otherwise). */
