@@ -218,7 +218,8 @@ Erkenntnisse: Swift/Vapor/Fluent, MariaDB-Anbindung, Passkeys, Recovery, OAuth/M
 
 - Rechtsklick, Menütaste und Shift+F10 öffnen auf Board-Karten, Listenzeilen und Projekten in der Seitenleiste dasselbe Menü wie „⋯“ (`web/src/lib/contextMenu.ts`). Kein eigenes Kontextmenü, keine zusätzlichen Aktionen.
 - Fehlende Rechte: wie im „⋯“-Menü gesperrt mit Begründung, nicht ausgeblendet (gleiche Regel an beiden Wegen).
-- Die Tasten werden selbst abgefangen, weil macOS dafür kein `contextmenu`-Ereignis sendet. Das Menü sitzt an der Zeile (am „⋯“), nicht am Mauszeiger.
+- Die Tasten werden selbst abgefangen, weil macOS dafür kein `contextmenu`-Ereignis sendet. Über die Tasten sitzt das Menü an der Zeile (am „⋯“).
+- 02.01.2027 (Abnahme f-789c3eae): Beim Rechtsklick geht das Menü am Mauszeiger auf, an allen drei Orten. Grund: In breiten Listen erschien es sonst hunderte Pixel neben der Klickstelle; das widerspricht dem Plattformstandard. Ersetzt „nicht am Mauszeiger“ vom 27.12.
 
 ## Klartext statt „Forbidden“ (25.12.2026, Karte 5FB995A1, Umsetzung 2 zum Konzept C10D41E1)
 

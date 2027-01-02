@@ -4,6 +4,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { openProjectRoute } from '#lib/navigate.js';
+	import type { Point } from '#lib/contextMenu.js';
 	import Popover from './app/Popover.svelte';
 	import TaskMenuItems from './TaskMenuItems.svelte';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -15,6 +16,8 @@
 	interface Props {
 		task: Task;
 		open?: boolean;
+		/** Pointer position of a right click (see Popover). */
+		at?: Point | null;
 		canEdit?: boolean;
 		needEdit?: string;
 		onopen: () => void;
@@ -26,11 +29,12 @@
 		extra?: Snippet<[() => void]>;
 		class?: string;
 	}
-	let { task, open = $bindable(false), canEdit = true, needEdit, onopen, onstatus, ondelete, extra, class: className }: Props = $props();
+	let { task, open = $bindable(false), at = $bindable(null), canEdit = true, needEdit, onopen, onstatus, ondelete, extra, class: className }: Props = $props();
 </script>
 
 <Popover
 	bind:open
+	bind:at
 	label={t('row.menu', { title: task.title })}
 	align="end"
 	testid="task-menu"

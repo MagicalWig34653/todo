@@ -1,10 +1,10 @@
-import { expect, test, type Page } from './support/systemprotokolle';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { openView } from './support/project';
 
 // Right click and keyboard open the menus that already exist: project rows in the sidebar, board cards, list rows.
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   E2E_BASE_URL=... npx playwright test e2e/context-menu.spec.ts --project=chromium
-// SHOT_DIR=... additionally writes a light and a dark picture per place.
+// E2E_PICTURES=... additionally writes a light and a dark picture per place.
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 
 test.describe.configure({ mode: 'serial' });
@@ -38,15 +38,41 @@ const cardMenu = (p: Page, title: string) => p.getByRole('dialog', { name: `Akti
 const boardCard = (p: Page, title: string) => p.getByTestId('board-card').filter({ hasText: title });
 const listRow = (p: Page, title: string) => p.getByTestId('task-item').filter({ hasText: title });
 
-async function shoot(page: Page, name: string) {
-	const dir = process.env.SHOT_DIR;
+async function shoot(page: Page, name: string, pointer: { x: number; y: number }) {
+	const dir = process.env.E2E_PICTURES;
 	if (!dir) return;
+	// Screenshots have no mouse pointer: mark the clicked point and say what to look at.
+	await page.evaluate(({ x, y }) => {
+		const mark = document.createElement('div');
+		mark.id = 'shot-mark';
+		mark.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99';
+		mark.innerHTML = `<i style="position:absolute;left:${x - 11}px;top:${y - 11}px;width:18px;height:18px;border:2px solid #e11d48;border-radius:50%"></i><b style="position:absolute;left:50%;bottom:12px;transform:translateX(-50%);white-space:nowrap;background:#e11d48;color:#fff;padding:6px 12px;border-radius:8px;font:600 14px system-ui">Hier prüfen: Rechtsklick am roten Kreis, das Menü geht dort auf.</b>`;
+		document.body.append(mark);
+	}, pointer);
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
 		await page.waitForTimeout(800); // colour transitions of the theme switch
 		await page.screenshot({ path: `${dir}/${name}-${scheme}.png`, animations: 'disabled' });
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
+	await page.evaluate(() => document.getElementById('shot-mark')?.remove());
+}
+
+/** Right click at a point inside `target`; the menu has to open at that point (beside or above it near the window edge). */
+async function rightClickAtPointer(page: Page, target: Locator, menu: Locator) {
+	await target.scrollIntoViewIfNeeded();
+	const t = (await target.boundingBox())!;
+	const x = t.x + Math.min(40, t.width / 2);
+	const y = t.y + t.height / 2;
+	await page.mouse.click(x, y, { button: 'right' });
+	await expect(menu).toBeVisible();
+	await expect
+		.poll(async () => {
+			const m = (await menu.boundingBox())!;
+			return Math.max(m.x - x, x - (m.x + m.width), m.y - y, y - (m.y + m.height), 0);
+		}, { message: `menu away from the pointer at ${Math.round(x)},${Math.round(y)}` })
+		.toBeLessThanOrEqual(8);
+	return { x, y };
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -73,9 +99,8 @@ test.afterAll(async () => {
 
 test('sidebar project: right click opens the project menu and its actions work', async () => {
 	const menu = projectMenu(a, 'Gartenfest');
-	await projectButton(a, 'Gartenfest').click({ button: 'right' });
-	await expect(menu).toBeVisible();
-	await shoot(a, 'sidebar-project');
+	const pointer = await rightClickAtPointer(a, projectButton(a, 'Gartenfest'), menu);
+	await shoot(a, 'sidebar-project', pointer);
 	await menu.getByRole('button', { name: 'Zu Favoriten hinzufügen' }).click();
 	await expect(menu).toBeHidden();
 	// The favourites row is the same component, so it has the menu too.
@@ -100,9 +125,22 @@ test('sidebar project: Shift+F10 and the menu key open the menu, Escape returns 
 test('list row: right click and keyboard open the card menu and its actions work', async () => {
 	await openView(a, 'list');
 	const title = 'Einladungen schreiben';
-	await listRow(a, title).click({ button: 'right' });
-	await expect(cardMenu(a, title)).toBeVisible();
-	await shoot(a, 'list-row');
+	const pointer = await rightClickAtPointer(a, listRow(a, title).getByTestId('task-title'), cardMenu(a, title));
+	await shoot(a, 'list-row', pointer);
+	// A second right click while the menu is open moves it to the new point (upwards: the menu covers the rows below).
+	await a.keyboard.press('Escape');
+	await rightClickAtPointer(a, listRow(a, 'Getränke bestellen').getByTestId('task-title'), cardMenu(a, 'Getränke bestellen'));
+	await rightClickAtPointer(a, listRow(a, title).getByTestId('task-title'), cardMenu(a, title));
+	await expect(cardMenu(a, 'Getränke bestellen')).toBeHidden();
+	await a.keyboard.press('Escape');
+	// "⋯" still opens at the button, also after a right click.
+	const more = listRow(a, title).getByTestId('task-menu');
+	await listRow(a, title).hover();
+	await more.click();
+	const [button, panel] = [(await more.boundingBox())!, (await cardMenu(a, title).boundingBox())!];
+	expect(Math.abs(panel.x + panel.width - (button.x + button.width))).toBeLessThanOrEqual(2);
+	await a.keyboard.press('Escape');
+	await rightClickAtPointer(a, listRow(a, title).getByTestId('task-title'), cardMenu(a, title));
 	await cardMenu(a, title).getByRole('button', { name: 'In Arbeit' }).click();
 	await expect(listRow(a, title).getByTestId('task-status')).toHaveText('In Arbeit');
 	await listRow(a, title).getByTestId('task-title').focus();
@@ -112,12 +150,20 @@ test('list row: right click and keyboard open the card menu and its actions work
 	await expect(cardMenu(a, title)).toBeHidden();
 });
 
+test('list row in a wide window: the menu opens at the pointer', async () => {
+	await a.setViewportSize({ width: 1920, height: 1000 });
+	const title = 'Lichterkette aufhängen';
+	const pointer = await rightClickAtPointer(a, listRow(a, title).getByTestId('task-title'), cardMenu(a, title));
+	await shoot(a, 'list-row-wide', pointer);
+	await a.keyboard.press('Escape');
+	await a.setViewportSize({ width: 1280, height: 800 });
+});
+
 test('board card: right click and keyboard open the card menu and its actions work', async () => {
 	await openView(a, 'board');
 	const title = 'Getränke bestellen';
-	await boardCard(a, title).click({ button: 'right' });
-	await expect(cardMenu(a, title)).toBeVisible();
-	await shoot(a, 'board-card');
+	const pointer = await rightClickAtPointer(a, boardCard(a, title), cardMenu(a, title));
+	await shoot(a, 'board-card', pointer);
 	await a.keyboard.press('Escape');
 	await boardCard(a, title).getByRole('button', { name: title, exact: true }).focus();
 	await a.keyboard.press('Shift+F10');
@@ -129,11 +175,11 @@ test('board card: right click and keyboard open the card menu and its actions wo
 
 test('read access: the same menus open, entries without the right are locked with the reason', async () => {
 	await b.reload();
-	await projectButton(b, 'Gartenfest').click({ button: 'right' });
 	const menu = projectMenu(b, 'Gartenfest');
+	const pointer = await rightClickAtPointer(b, projectButton(b, 'Gartenfest'), menu);
 	await expect(menu.getByTestId('project-item-lock')).toBeVisible();
 	for (const name of ['Umbenennen', 'Unterprojekt', 'Löschen']) await expect(menu.getByRole('button', { name })).toBeDisabled();
-	await shoot(b, 'sidebar-project-read-only');
+	await shoot(b, 'sidebar-project-read-only', pointer);
 	await b.keyboard.press('Escape');
 
 	await projectButton(b, 'Gartenfest').click();
