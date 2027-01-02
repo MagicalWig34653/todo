@@ -336,7 +336,9 @@
 	/** Larger browser text needs wider segments; the views that do not fit move into the menu. */
 	const textScale = $derived(headWidth ? parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 : 1);
 	const room = $derived(ui.wide && headWidth ? Math.max(3, Math.floor((headWidth - 10) / (SEGMENT_WIDTH * textScale))) : Infinity);
-	const switchViews = $derived(fitViews(everyday, shownView, room));
+	/** An opened view that joins the switch takes its desktop place, not the end (card 64F20CC2). */
+	const VIEW_ORDER: View[] = ['board', 'list', 'overview', 'chat', 'deploy', 'graph'];
+	const switchViews = $derived(fitViews(everyday, shownView, room).sort((a, b) => VIEW_ORDER.indexOf(a) - VIEW_ORDER.indexOf(b)));
 	const menuViews = $derived((['graph', ...(management ? ['overview'] : []), 'chat', 'deploy'] as (keyof typeof VIEW_ICON)[]).filter((v) => !switchViews.includes(v)));
 	function chooseView(next: View) {
 		if (next === 'overview' || next === 'chat' || next === 'deploy') return selectTab(next);

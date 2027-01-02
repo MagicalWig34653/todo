@@ -154,7 +154,7 @@ der Sprechtaste und der Abspieltaste gesprochener Antworten. Bildlauf über alle
   Seitenleiste lässt sich an ihrem rechten Rand breiter und schmaler ziehen (`ui/resize-handle`). Am
   Handy ist der ganze Bildschirm das Gehäuse; oben steht keine Leiste, die Seite beginnt mit ihrem Titel.
 - **Kopf einer Projektseite:** eine Zeile. Name mit „⋯“ daneben, rechts der Umschalter (Board, Liste, Überblick im
-  Projektmanagement, Chat, Deploy mit Ziel; am Handy Board, Liste, Chat). Was nicht passt oder nicht im Umschalter steht,
+  Projektmanagement, Chat, Deploy mit Ziel; am Handy Board, Liste, Chat; eine geöffnete weitere Ansicht an ihrem Platz wie am Rechner). Was nicht passt oder nicht im Umschalter steht,
   steht im Menü „⋯“, nie beides; eine dort geöffnete Ansicht erscheint im Umschalter.
 - **Board:** Spalten so hoch wie das Fenster, die Karten rollen in ihrer Spalte (`data-fill`). Am Handy zwei Spalten
   nebeneinander. Vorn auf der Karte stehen Titel, Tag, Fortschritt und, wer oder was wartet; Nummer, Zeiten und Herkunft

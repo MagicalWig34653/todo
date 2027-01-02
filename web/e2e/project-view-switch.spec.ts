@@ -173,6 +173,34 @@ test('phone: board, list and chat in the switch, the rest in the menu', async ()
 	await nothingSquashed('390');
 });
 
+test('phone: the open overview takes the same place as on the desktop, all keys in one row', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto(`/project/${withTarget}/overview`);
+	await isChosen(page, 'overview');
+	await expect(segments()).toHaveText(['Board', 'Liste', 'Überblick', 'Chat']);
+	for (const width of [430, 390, 375, 360]) {
+		await page.setViewportSize({ width, height: 844 });
+		await waitForStableVisuals(page);
+		const tops = await segments().evaluateAll((keys) => keys.map((k) => Math.round(k.getBoundingClientRect().top)));
+		expect(new Set(tops).size, `${width}: key rows at ${tops}`).toBe(1);
+		await nothingSquashed(`${width} overview`);
+	}
+	await page.setViewportSize({ width: 390, height: 844 });
+	if (shots) {
+		mkdirSync(shots, { recursive: true });
+		for (const scheme of ['light', 'dark'] as const) {
+			await page.emulateMedia({ colorScheme: scheme });
+			await waitForStableVisuals(page);
+			await page.screenshot({ path: `${shots}/view-switch-overview-390-${scheme}.png`, animations: 'disabled' });
+		}
+		await page.emulateMedia({ colorScheme: 'light' });
+	}
+	// The other views from here: the switch is the way back.
+	await segments().filter({ hasText: 'Chat' }).click();
+	await isChosen(page, 'chat');
+	await expect(segments()).toHaveText(['Board', 'Liste', 'Chat']);
+});
+
 test('pictures: light and dark at four widths, with and without a deploy target', async () => {
 	test.skip(!shots, 'only on request');
 	mkdirSync(shots!, { recursive: true });

@@ -1967,6 +1967,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Entscheidung:** Am Rechner stehen Board, Liste, Überblick (nur Projektmanagement), Chat und Deploy (nur mit Deploy-Ziel) im Umschalter, am Handy Board, Liste, Chat. Im Menü „⋯“ steht nur, was nicht im Umschalter steht. Grund: Lino 23.12. („da fehlt Überblick und Deploy … und Chat“). Ändert den Eintrag „Projektkopf ist eine Zeile“ (3B035C44): Umschalter mehr als Board und Liste. „Neue Aufgabe“ steht seit 92A55DE9 nicht mehr im Kopf.
 - **Schmales Fenster:** Die Zahl der Segmente richtet sich nach der Breite des Projektkopfs (92 px je Segment, mindestens 3); hintere fallen ins Menü, die offene Ansicht bleibt immer im Umschalter.
 - **Nichts springt:** Ob ein Projekt ein Deploy-Ziel hat, merkt sich das Gerät im Ansichtsspeicher. Beim allerersten Besuch wird der Umschalter erst gezeichnet, wenn die Ziele gelesen sind (kein zusätzlicher Aufruf vor dem ersten Inhalt, Karte 2DAB7BBE).
+- **02.01.2027 (Karte 64F20CC2, f-475f10b8):** Eine Ansicht, die nur geöffnet im Umschalter steht (am Handy z. B. Überblick), erscheint an ihrem Platz wie am Rechner (Board, Liste, Überblick, Chat, Deploy, Graph), nicht hinten. Grund: Karte 64F20CC2, gleiche Reihenfolge auf beiden Geräten. Am Handy bleibt es sonst bei Board, Liste, Chat.
 
 ## 25.12.2026: Deploy-Nacharbeiten (Karte D091535A, f-d39b52e5)
 
