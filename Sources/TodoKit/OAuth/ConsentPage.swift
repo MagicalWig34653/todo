@@ -76,8 +76,10 @@ enum ConsentPage {
         location.replace('/login?next=' + encodeURIComponent('/oauth/authorize' + q));
         return;
       }
+      // A server that cannot answer is no verdict on the request.
+      if (r.status === 429 || r.status >= 500) throw new Error('unavailable');
       root.textContent = '';
-      if (!r.ok) { const c = card(); c.classList.add('head'); el('h1', 'Anfrage ungültig', c); el('p', 'Die Autorisierungsanfrage ist ungültig oder abgelaufen.', c, 'muted'); return; }
+      if (!r.ok) { const c = card(); c.classList.add('head'); el('h1', 'Anfrage ungültig', c); el('p', 'Diese Anfrage zum Verbinden ist ungültig oder abgelaufen.', c, 'muted'); el('p', 'Schließe diese Seite und starte das Verbinden im Programm noch einmal.', c, 'muted'); return; }
       const d = await r.json();
 
       const head = card();
@@ -228,7 +230,6 @@ enum ConsentPage {
         else { chosen.delete(id); withSubs.delete(id); }
       }
       const count = el('p', '', pc, 'count'); count.setAttribute('aria-live', 'polite');
-      const msg = el('p', '', root, 'msg'); msg.setAttribute('role', 'alert');
       if (d.projects.length === 0) {
         el('p', 'Keine lesbaren Projekte vorhanden.', pc, 'muted');
       } else {
@@ -300,6 +301,8 @@ enum ConsentPage {
       const picked = () => d.projects.filter(p => chosen.has(key(p.id))).map(p => p.id);
       const summary = el('p', '', root, 'card summary'); summary.id = 'summary'; summary.setAttribute('aria-live', 'polite');
       const bar = el('div', '', root, 'bar');
+      // In the sticky bar, so it is in view wherever the person tapped a button.
+      const msg = el('p', '', bar, 'msg'); msg.setAttribute('role', 'alert');
       const no = el('button', 'Ablehnen', bar, 'btn secondary'); no.type = 'button';
       const ok = el('button', 'Erlauben', bar, 'btn primary'); ok.type = 'button';
       const effective = el('div', '', pc, 'effective'); effective.id = 'effective'; effective.setAttribute('aria-live', 'polite');
@@ -444,22 +447,31 @@ enum ConsentPage {
         const ids = picked();
         const selection = rule();
         if (approve && ids.length === 0 && selection.mode === 'selected' && !selection.groupIDs.length && !d.scopes.includes('projects:write')) { msg.textContent = 'Bitte mindestens ein Projekt oder eine Gruppe wählen.'; return; }
+        const locked = ok.disabled;
         msg.textContent = ''; ok.disabled = true; no.disabled = true;
-        const res = await fetch('/oauth/consent', { method: 'POST', credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ consent_token: d.consent_token, approve: approve, project_ids: approve ? ids : [], connection_name: approve ? nameInput.value : undefined,
-            takeover_grant_id: approve && take && take.checked ? old.grant_id : undefined, selection: approve ? selection : undefined }) });
-        if (!res.ok) {
-          msg.textContent = res.status === 409 ? 'Die bisherige Verbindung hat sich inzwischen geändert. Lade die Seite neu und prüfe die Übernahme.' : 'Fehlgeschlagen (' + res.status + ').';
-          no.disabled = false; update(); return;
+        try {
+          const res = await fetch('/oauth/consent', { method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ consent_token: d.consent_token, approve: approve, project_ids: approve ? ids : [], connection_name: approve ? nameInput.value : undefined,
+              takeover_grant_id: approve && take && take.checked ? old.grant_id : undefined, selection: approve ? selection : undefined }) });
+          if (res.status === 401) { location.replace('/login?next=' + encodeURIComponent('/oauth/authorize' + q)); return; }
+          if (!res.ok) {
+            msg.textContent = res.status === 409 ? 'Die bisherige Verbindung hat sich inzwischen geändert. Lade die Seite neu und prüfe die Übernahme.'
+              : res.status === 429 || res.status >= 500 ? 'Das hat nicht geklappt. Versuche es in einem Moment noch einmal.'
+              : 'Das hat nicht geklappt. Lade die Seite neu. Hilft das nicht, starte das Verbinden im Programm noch einmal.';
+            no.disabled = false; update(); return;
+          }
+          location.href = (await res.json()).redirect_uri;
+        } catch (e) {
+          // No update() here: its preview would fail too and keep the button locked.
+          msg.textContent = 'Keine Verbindung. Prüfe dein Netz und versuche es noch einmal.';
+          ok.disabled = locked; no.disabled = false;
         }
-        const out = await res.json();
-        location.href = out.redirect_uri;
       }
       ok.onclick = () => send(true);
       no.onclick = () => send(false);
     }
-    main().catch(() => { root.textContent = ''; el('p', 'Fehler beim Laden.'); });
+    main().catch(() => { root.textContent = ''; el('p', 'Die Seite konnte nicht geladen werden. Prüfe dein Netz und lade sie neu.'); });
     """
 
     static var csp: String {
@@ -507,7 +519,7 @@ enum ConsentPage {
     .screen span:last-child{font-size:1.875rem;font-weight:200;letter-spacing:-.03em}
     .module{display:flex;flex-direction:column;min-width:0;padding:1.25rem;border-radius:1rem;background:linear-gradient(180deg,var(--module-top),var(--module-bottom)) var(--raised);box-shadow:var(--edge)}
     .card{margin:0;min-width:0;padding:1.25rem 0 0;border:0;background:radial-gradient(circle,color-mix(in srgb,currentColor 35%,transparent) .9px,transparent 1.1px) 0 0 / 5px 2px repeat-x}
-    .card+.card,.card+.msg,.msg+.card{margin-top:1.25rem}
+    .card+.card{margin-top:1.25rem}
     .head{padding-top:0;background:none}
     h1{font-size:1.75rem;line-height:1.2;font-weight:300;letter-spacing:-.025em;margin:0 0 .75rem;overflow-wrap:anywhere}
     h2,legend{font-size:1.125rem;font-weight:500;margin:0 0 .5rem;padding:0}
@@ -538,7 +550,6 @@ enum ConsentPage {
     .fieldlabel{display:block;margin-bottom:.5rem}
     .namefield{width:100%}
     .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-    .plist{max-height:18rem;overflow:auto}
     .prow{display:flex;align-items:center;gap:.75rem;min-height:2.75rem;padding:.25rem .75rem;cursor:pointer}
     .prow[hidden]{display:none}
     .prow+.prow{border-top:1px solid var(--line)}
@@ -559,7 +570,7 @@ enum ConsentPage {
     .mandate{font-size:.9375rem;overflow-wrap:anywhere}
     .warning{margin-top:.75rem;padding:.75rem .875rem;border-radius:.875rem;background:color-mix(in srgb,var(--warn) 10%,var(--raised));border:1px solid var(--warn);font-weight:600;font-size:.9375rem}
     .count{font-size:.875rem;font-weight:600;color:var(--text-2)}
-    .msg{color:var(--warn);font-weight:600}
+    .msg{flex-basis:100%;margin:0;color:var(--warn);font-weight:600}
     .msg:empty{display:none}
     .bar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:.75rem;margin:.75rem -1.25rem -1.25rem;padding:.75rem 1.25rem calc(1rem + env(safe-area-inset-bottom));border-radius:0 0 1rem 1rem;background:var(--module-bottom);border-top:1px solid var(--line)}
     .btn{font:inherit;font-size:.875rem;font-weight:600;min-height:2.75rem;min-width:2rem;padding:.5rem 1.25rem;border-radius:.75rem;border:1px solid var(--key-rim);background:linear-gradient(180deg,var(--key-top),var(--key-bottom));box-shadow:0 3px 0 var(--key-rim);margin-bottom:3px;color:var(--text);cursor:pointer}

@@ -21,10 +21,11 @@ let savedCookies: Cookie[] = [];
 let verifier = '';
 let appOrigin = '';
 
-async function shot(name: string) {
+// fullPage: false shows what a device shows; a full-page picture would draw the sticky bar across the middle.
+async function shot(name: string, fullPage = true) {
 	if (!SHOTS) return;
 	mkdirSync(SHOTS, { recursive: true });
-	await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+	await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage });
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -163,9 +164,72 @@ test('consent page renders cleanly in all sizes and themes', async () => {
 		return [...outside, ...tight].map((e) => e.textContent || e.tagName);
 	});
 	expect(clipped).toEqual([]);
-	await shot('consent-light-200pct');
+	await shot('consent-light-200pct-top', false);
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+	await shot('consent-light-200pct-end', false);
+	await page.evaluate(() => window.scrollTo(0, 0));
 	await page.evaluate(() => (document.documentElement.style.fontSize = ''));
 	await page.emulateMedia({ colorScheme: 'light' });
+	await page.setViewportSize({ width: 1280, height: 900 });
+});
+
+test('a failed request says what to do next and keeps the page usable', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.getByRole('checkbox', { name: 'Haushalt', exact: true }).check();
+	const message = page.getByRole('alert');
+	const allow = page.getByRole('button', { name: 'Erlauben' });
+	const deny = page.getByRole('button', { name: 'Ablehnen' });
+	const pictures = async (name: string) => {
+		for (const scheme of ['light', 'dark'] as const) {
+			await page.emulateMedia({ colorScheme: scheme });
+			await shot(`${name}-${scheme}`, false);
+		}
+		await page.emulateMedia({ colorScheme: 'light' });
+	};
+
+	// The connection drops: both buttons come back.
+	await page.route('**/oauth/consent', (route) => route.abort('internetdisconnected'));
+	for (const button of [allow, deny]) {
+		await button.click();
+		await expect(message).toHaveText('Keine Verbindung. Prüfe dein Netz und versuche es noch einmal.');
+		await expect(message).toBeInViewport();
+		await expect(allow).toBeEnabled();
+		await expect(deny).toBeEnabled();
+	}
+	await pictures('consent-offline');
+	await page.unroute('**/oauth/consent');
+
+	for (const [status, text, name] of [
+		[500, 'Das hat nicht geklappt. Versuche es in einem Moment noch einmal.', 'consent-server-error'],
+		[400, 'Das hat nicht geklappt. Lade die Seite neu. Hilft das nicht, starte das Verbinden im Programm noch einmal.', 'consent-rejected']
+	] as const) {
+		await page.route('**/oauth/consent', (route) => route.fulfill({ status, contentType: 'application/json', body: '{}' }));
+		await deny.click();
+		await expect(message).toHaveText(text);
+		await expect(message).toBeInViewport();
+		await expect(deny).toBeEnabled();
+		await pictures(name);
+		await page.unroute('**/oauth/consent');
+	}
+
+	// A request the server does not know.
+	await page.goto(`${appOrigin}/oauth/authorize?client_id=unknown`);
+	await expect(page.getByRole('heading', { name: 'Anfrage ungültig' })).toBeVisible();
+	await expect(page.getByText('Schließe diese Seite und starte das Verbinden im Programm noch einmal.')).toBeVisible();
+	await pictures('consent-invalid');
+
+	// The server cannot answer while the page loads.
+	await page.route('**/oauth/authorize?*', (route) =>
+		route.request().resourceType() === 'document' ? route.continue() : route.fulfill({ status: 503, body: '' })
+	);
+	await page.goto(authorizeUrl);
+	await expect(page.getByText('Die Seite konnte nicht geladen werden. Prüfe dein Netz und lade sie neu.')).toBeVisible();
+	await page.unroute('**/oauth/authorize?*');
+
+	// The long list is part of the page, not a scroll box inside it.
+	await page.goto(authorizeUrl);
+	await expect(allow).toBeVisible();
+	expect(await page.locator('.plist').first().evaluate((e) => getComputedStyle(e).overflowY)).toBe('visible');
 	await page.setViewportSize({ width: 1280, height: 900 });
 });
 
